@@ -14,7 +14,14 @@ const signalSchema = z.object({
     message: "payload too large",
   }),
 });
-const leaveSchema = z.object({ op: z.literal("leave"), room: ID, peer: ID });
+/**
+ * `drop`: a deliberate goodbye (a party's Leave), not a refresh. Whatever is
+ * still waiting for the peer is for the page that left, and the same peer
+ * coming back (Back, a new tab) must not read it as news: a host who ended a
+ * party would otherwise seat the old guests in their next room. A refresh
+ * keeps its mail, so nothing sent during the reload is lost.
+ */
+const leaveSchema = z.object({ op: z.literal("leave"), room: ID, peer: ID, drop: z.boolean().optional() });
 const mailSchema = z.object({
   op: z.literal("mail"),
   room: ID,
@@ -26,6 +33,12 @@ const mailSchema = z.object({
 });
 const postSchema = z.discriminatedUnion("op", [signalSchema, leaveSchema, mailSchema]);
 
+/**
+ * The most peers a roster lists. A party seats twenty; the headroom is for
+ * refreshed tabs whose old ids have not yet expired and for visitors the room
+ * turned away, so a seated player (or the host) is never cut from the list.
+ */
+const ROSTER_LIMIT = 64;
 const PEER_TTL_MS = 30_000;
 const SIGNAL_TTL_MS = 60_000;
 // Keep ownership through a refresh or short network interruption. Only the
@@ -113,7 +126,7 @@ async function handleGet(url: URL): Promise<Response> {
   const peers: PeerRow[] = [...s.peers.values()]
     .filter((p) => p.room === room)
     .sort((a, b) => a.id.localeCompare(b.id))
-    .slice(0, 32)
+    .slice(0, ROSTER_LIMIT)
     .map((p) => ({ id: p.id, name: p.name }));
   // One ordered page for both channels: separate limits can skip older mail.
   const page = s.signals
@@ -176,6 +189,11 @@ async function handlePost(request: Request): Promise<Response> {
     });
   } else {
     s.peers.delete(`${msg.room}:${msg.peer}`);
+    if (msg.drop) {
+      for (let i = s.signals.length - 1; i >= 0; i--) {
+        if (s.signals[i].room === msg.room && s.signals[i].to === msg.peer) s.signals.splice(i, 1);
+      }
+    }
   }
   return json({ ok: true });
 }
@@ -225,7 +243,7 @@ async function sqlGet(room: string, peer: string, name: string, since: number): 
   const roster = await sql.query<{ peer_id: string; name: string }>(
     `SELECT peer_id, name FROM webrtc_peers
      WHERE room = $1 AND last_seen > now() - make_interval(secs => 30)
-     ORDER BY peer_id LIMIT 32`,
+     ORDER BY peer_id LIMIT ${ROSTER_LIMIT}`,
     [room],
   );
   const body: RtcPollResponse = {
@@ -271,6 +289,8 @@ async function sqlPost(
       msg.room,
       msg.peer,
     ]);
+    // A deliberate goodbye drops what was waiting for the leaver (leaveSchema).
+    if (msg.drop) await sql.query(`DELETE FROM webrtc_signals WHERE room = $1 AND to_peer = $2`, [msg.room, msg.peer]);
   }
   return json({ ok: true });
 }

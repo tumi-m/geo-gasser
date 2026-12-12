@@ -11,6 +11,7 @@ import {
   Flame,
   Globe2,
   MapPin,
+  PartyPopper,
   Settings as SettingsIcon,
   SlidersHorizontal,
   Trophy,
@@ -29,6 +30,7 @@ import {
   DIFFICULTY_SECONDS,
   EMPTY_STATS,
   levelOf,
+  PARTY_MAX_PLAYERS,
   loadSettings,
   loadStats,
   planCounts,
@@ -127,12 +129,12 @@ export function HomeScreen() {
   }, [settings, loaded]);
   // Where the name prompt leads once answered: a solo game or a streak.
   const afterName = useRef<"/play" | "/streak">("/play");
-  const play = (to: "/play" | "/duel" | "/streak") => {
+  const play = (to: "/play" | "/duel" | "/streak" | "/party") => {
     audio.unlock();
     audio.play("click");
     // First solo game: ask what to call the player, so rounds and results say
     // their name rather than "Traveler". Asked once; skipping is fine.
-    if (to !== "/duel" && !settings.namePrompted) {
+    if ((to === "/play" || to === "/streak") && !settings.namePrompted) {
       afterName.current = to;
       setPanel("name");
       return;
@@ -387,6 +389,21 @@ export function HomeScreen() {
           </span>
           <Button variant="secondary" onClick={() => play("/streak")}>
             Start a streak <ArrowRight size={15} />
+          </Button>
+        </div>
+        {/* Party: one room for up to twenty players. */}
+        <div className="streak-strip party-strip" data-reveal style={{ "--i": 4 } as React.CSSProperties}>
+          <span className="streak-strip-icon" aria-hidden>
+            <PartyPopper size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <strong>Party</strong>
+            <small>
+              Up to {PARTY_MAX_PLAYERS} players in one room. The same places for everyone, one table to climb.
+            </small>
+          </span>
+          <Button variant="secondary" onClick={() => play("/party")}>
+            Start a party <ArrowRight size={15} />
           </Button>
         </div>
       </section>

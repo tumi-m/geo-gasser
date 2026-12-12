@@ -17,6 +17,8 @@ export interface MatchIdentity {
   /** The creator's movement rule and duel rule (rules.ts). */
   movement?: string;
   duelRule?: string;
+  /** The creator opens a party room (up to twenty players). */
+  party?: boolean;
 }
 
 /**
@@ -46,6 +48,7 @@ export function matchSocketUrl(base: string, room: string, identity: MatchIdenti
   if (identity.streetView) url.searchParams.set("streetView", "1");
   if (identity.movement && identity.movement !== "moving") url.searchParams.set("movement", identity.movement);
   if (identity.duelRule && identity.duelRule !== "points") url.searchParams.set("duelRule", identity.duelRule);
+  if (identity.party) url.searchParams.set("party", "1");
   if (identity.atlas) {
     try {
       url.searchParams.set("atlas", JSON.stringify(identity.atlas));

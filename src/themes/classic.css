@@ -1414,6 +1414,9 @@ html.reduce-motion .street-view-hint {animation:sv-hint-out .01s linear 7s forwa
 .host-silent {position:absolute;left:50%;top:calc(var(--atlas-hud-h,72px) + 12px);z-index:40;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 32px);transform:translateX(-50%);padding:10px 12px 10px 16px;border-radius:14px;border:1px solid var(--color-danger);background:#140d10f2;font-size:13px;line-height:1.4;color:var(--color-fg);box-shadow:0 10px 30px #0009}
 .host-silent button {flex-shrink:0;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--color-border);font-weight:600;font-size:12px}
 @media (max-width: 480px) {.host-silent {flex-direction:column;align-items:stretch;text-align:center}}
+/* The party is over (its host closed it): the last word, centred over a dimmed room. */
+.host-silent.is-final {position:fixed;top:50%;z-index:70;flex-direction:column;align-items:stretch;gap:16px;width:min(340px,calc(100% - 32px));padding:24px 22px 20px;transform:translate(-50%,-50%);border-color:var(--color-border);background:#141414;text-align:center;font-size:16px;font-weight:600;box-shadow:0 0 0 100vmax #000000b3,0 24px 60px #000c}
+.host-silent.is-final button {min-height:46px;background:var(--color-accent);border-color:transparent;color:var(--color-accent-fg);font-size:14px}
 .rematch-note {margin-top:24px;margin-bottom:-12px;padding:10px 14px;border-radius:var(--radius-md);border:1px solid color-mix(in oklab,var(--color-accent) 45%,transparent);background:color-mix(in oklab,var(--color-accent) 10%,transparent);font-size:14px;color:var(--color-fg);text-align:center}
 
 /* Settings → Picture: Street View refused, why, and a retry. */
@@ -1756,10 +1759,14 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .tut-score-flag {position:absolute;left:calc(80% - 4px);top:calc(31% - 20px);color:#ffd166;animation:reveal-pop .45s 1s cubic-bezier(.34,1.56,.64,1) backwards}
 .tut-score-km {position:absolute;left:46%;top:38%;padding:2px 8px;border-radius:999px;font-size:11px;color:var(--color-fg);background:#000a}
 .tut-score-points {position:absolute;right:14px;bottom:10px;font-family:var(--font-display);font-size:30px;font-weight:700;color:var(--color-accent)}
-/* 5 Three ways to win. */
+/* 5 Four ways to play. */
 .tut-ways {display:grid;align-content:center;gap:8px;padding:0 18px}
 .tut-ways span {display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--color-border);border-radius:12px;font-size:14px;font-weight:600;background:#262626;animation:medal-in .5s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(.15s + var(--i) * .18s)}
 .tut-ways svg {color:var(--color-accent)}
+/* Four rows in the step's 150 px: a little tighter than three needed. */
+.tut-ways {gap:6px}
+.tut-ways span {padding:5px 12px;font-size:13px}
+.tut-ways svg {width:18px;height:18px}
 .tut-rules summary {cursor:pointer;font-size:13px;color:var(--color-muted)}
 .tut-rules summary:hover {color:var(--color-fg)}
 .tut-rules dl {display:grid;gap:10px;margin-top:10px}
@@ -1844,7 +1851,8 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @keyframes fab-in {from{opacity:0;transform:translate(-50%,24px)}}
 .result-fab button {display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:999px;font-size:14px;font-weight:600}
 .result-fab-home {width:44px;color:var(--color-fg);background:var(--color-bg-subtle)}
-.result-fab-main {padding:0 22px;color:var(--color-accent-fg);background:var(--color-accent)}
+.result-fab-main {padding:0 22px;white-space:nowrap;color:var(--color-accent-fg);background:var(--color-accent)}
+@media (max-width:360px) {.result-fab-main {padding:0 16px}}
 .result-fab-main:disabled {opacity:.5}
 .reduce-motion .result-fab {animation:none}
 @media (prefers-reduced-motion: reduce) {.result-fab {animation:none}}
@@ -1915,3 +1923,127 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
   .faceoff-vs {width:90px;height:90px;margin:-45px 0 0 -45px;font-size:40px}
   .faceoff-rule {bottom:40px}
 }
+/* ══ Party rooms ══════════════════════════════════════════════════════════ */
+/* Waiting room: everyone who has arrived, two to a row where there is room. */
+.party-roster {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+@media (min-width:520px) {.party-roster {grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Twenty seats push the room's last word far down a phone: Start (or who we
+   are waiting for) stays in reach at the foot of the screen. */
+.party-room-foot {position:sticky;bottom:0;z-index:5;margin:20px -8px 0;padding:14px 8px max(12px,env(safe-area-inset-bottom));background:linear-gradient(to top,var(--color-bg) 72%,transparent)}
+.party-seat {display:flex;align-items:center;gap:10px;min-height:54px;padding:8px 12px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#1c1c1ccc;font-size:14px;animation:medal-in .45s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(var(--i,0) * 40ms)}
+.party-seat.is-you {border-color:color-mix(in oklab,var(--color-accent) 65%,transparent);background:color-mix(in oklab,var(--color-accent) 10%,#1c1c1c)}
+.party-seat.is-away {opacity:.5}
+.party-seat.is-empty {border-style:dashed;color:var(--color-muted);background:transparent;animation:none}
+.party-seat-tag {color:var(--color-muted)}
+.party-seat-host {display:inline-flex;align-items:center;gap:4px;flex:none;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;color:#2a1a00;background:linear-gradient(100deg,#ffd166,#ffb21a)}
+.party-setup {display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:100%;font-size:12px;color:var(--color-muted)}
+.party-setup:hover {color:var(--color-fg)}
+/* The table: rank, who, this round, total, and who moved. */
+.party-board {display:grid;gap:4px;text-align:left}
+.party-row {display:grid;grid-template-columns:1.6em auto minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--color-border);border-radius:12px;font-size:13px;background:#1b1b1bcc;animation:party-row .45s cubic-bezier(.2,.9,.3,1) backwards;animation-delay:calc(var(--i,0) * 70ms)}
+@keyframes party-row {from{opacity:0;transform:translateX(-14px)}}
+.party-row.is-you {border-color:color-mix(in oklab,var(--color-accent) 70%,transparent);background:color-mix(in oklab,var(--color-accent) 12%,#1b1b1b)}
+.party-row.is-first .party-rank {color:#ffd166}
+.party-row.is-away {opacity:.55}
+.party-row.is-apart {margin-top:6px}
+.party-rank {font-family:var(--font-display);font-size:15px;font-weight:700;text-align:center;color:var(--color-muted)}
+.party-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--color-fg)}
+.party-you {color:var(--color-muted)}
+.party-round {font-size:12px;color:var(--color-accent)}
+.party-total {font-family:var(--font-display);font-size:14px;font-weight:600;color:var(--color-fg)}
+.party-move {display:inline-flex;align-items:center;justify-content:center;gap:1px;min-width:2.2em;font-size:11px;font-weight:700;color:var(--color-subtle)}
+.party-move.is-up {color:#5fd08a}
+.party-move.is-down {color:#ff6b5e}
+/* The HUD chip: your place, your total, who has locked. */
+.party-hud {display:flex;align-items:center;gap:8px;padding:5px 10px 5px 6px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:color-mix(in oklab,var(--color-bg) 72%,transparent);backdrop-filter:blur(12px)}
+.party-hud-rank {font-size:11px;line-height:1.1;color:var(--color-muted);white-space:nowrap}
+.party-hud-rank strong {font-family:var(--font-display);font-size:16px;color:var(--color-fg)}
+.party-hud-total {font-size:11px;line-height:1.2;color:var(--color-muted)}
+.party-hud-locked {position:relative;display:inline-flex;align-items:center;gap:4px;padding:4px 8px 7px;border-radius:8px;font-size:11px;color:var(--color-fg);background:#ffffff12;overflow:hidden}
+.party-hud-locked i {position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--color-accent);transform-origin:left;transform:scaleX(var(--share,0));transition:transform .4s var(--ease-out)}
+/* The reveal: guests wait for the room; the host's button counts down. */
+.reveal-wait {flex:none;align-self:center;padding:8px 12px;border:1px dashed var(--color-border);border-radius:12px;font-size:12px;color:var(--color-muted);white-space:nowrap}
+.reveal-countdown {display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;margin-left:8px;border-radius:999px;font-size:12px;background:#0003}
+/* Everyone's pin lands on the reveal map, one after another. */
+.atlas-pin-party {animation:reveal-pop .4s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(.5s + var(--i,0) * 70ms)}
+.atlas-pin-party:not(.is-named) .atlas-pin-dot {transform:scale(.72);opacity:.85}
+/* A name on the map is a tag, not a sentence: long ones are cut short
+   (your own pin's too: names run to 24 letters). */
+.atlas-pin-party .atlas-pin-label {max-width:11ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.atlas-pin-label {max-width:16ch;overflow:hidden;text-overflow:ellipsis}
+/* On a phone the reveal card shares the screen with the map: the top three and your own row. */
+@media (max-width:639px) {.reveal-card .party-board .party-row:nth-child(n+4):not(.is-you) {display:none}}
+/* Roll call: the party arrives before the first place. */
+.rollcall {position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:max(2rem,env(safe-area-inset-top)) 18px max(2rem,env(safe-area-inset-bottom));overflow:hidden;text-align:center;cursor:pointer;background:radial-gradient(ellipse at 50% 30%,color-mix(in oklab,var(--color-accent) 28%,#101010),#0d0d0d 70%);animation:faceoff-out .35s calc(var(--hold,2700ms) - 350ms) ease-in forwards}
+.rollcall-kicker {font-size:11px;font-weight:600;letter-spacing:.3em;text-transform:uppercase;color:#ffffffb0;animation:splash-fade .4s backwards}
+.rollcall-count {font-family:var(--font-display);font-size:clamp(34px,9vw,56px);font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:-.02em;color:#fff;animation:win-slam .6s .1s cubic-bezier(.2,1.5,.35,1) backwards}
+.rollcall-count strong {color:var(--color-accent)}
+.rollcall-grid {display:flex;flex-wrap:wrap;justify-content:center;gap:12px 10px;max-width:560px;margin-top:10px}
+.rollcall-grid li {display:flex;flex-direction:column;align-items:center;gap:4px;width:72px;animation:rollcall-pop .5s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(.35s + var(--i,0) * 70ms)}
+@keyframes rollcall-pop {from{opacity:0;transform:translateY(26px) scale(.4)}}
+.rollcall-face {position:relative;display:grid;place-items:center}
+.rollcall-grid li.is-you .rollcall-face {border-radius:50%;box-shadow:0 0 0 3px var(--color-accent),0 0 22px color-mix(in oklab,var(--color-accent) 70%,transparent)}
+.rollcall-host {position:absolute;right:-6px;top:-8px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#2a1a00;background:#ffd166}
+.rollcall-name {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#ffffffd0}
+.rollcall-grid li.is-you .rollcall-name {font-weight:700;color:#fff}
+.rollcall.is-crowded .rollcall-grid {gap:8px 6px}
+.rollcall.is-crowded .rollcall-grid li {width:56px}
+.rollcall.is-crowded .rollcall-name {font-size:10px}
+.rollcall-rule {margin-top:10px;font-size:12px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#fff;animation:splash-fade .4s .9s backwards}
+.rollcall-hint {font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#ffffff80}
+.rollcall.is-reduced,.rollcall.is-reduced * {animation:none!important}
+.rollcall.is-reduced {animation:faceoff-out .3s 1.3s ease-in forwards!important}
+@media (prefers-reduced-motion: reduce) {.rollcall * {animation:none!important}}
+@media (max-height:520px) {.rollcall {gap:4px}.rollcall-grid {margin-top:2px;gap:6px}.rollcall-grid li {width:56px}.rollcall-name {display:none}.rollcall-count {font-size:30px}}
+/* After every round: the winner, the round's top three, then the table. */
+.party-splash {position:absolute;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:max(1.5rem,env(safe-area-inset-top)) 16px max(1.5rem,env(safe-area-inset-bottom));overflow:hidden;cursor:pointer;background:radial-gradient(ellipse at 50% 40%,#1a1a1af7 0%,#141414ee 60%,#101010e6 100%);animation:splash-fade .3s backwards}
+.party-splash-inner {position:relative;width:100%;max-width:440px;text-align:center}
+/* The headline is a name of any length in a narrow column: it is sized to
+   fit (--chars is its length, --per the font's width per letter in em). */
+.party-splash-banner {margin-top:6px;--per:1.05;--fit:calc(min(440px,100vw - 32px) / (var(--chars,8) * var(--per)))}
+.party-splash .win-banner .win-big {font-size:max(20px,min(clamp(36px,10vw,68px),var(--fit)))}
+.party-splash .splash-hint {margin-top:12px}
+/* The shared hint waits for a crown; a party's shows with the table. */
+.party-splash.is-table .splash-hint {opacity:1}
+.party-splash-mine {margin-top:10px;font-size:13px;color:var(--color-muted)}
+.party-splash-mine strong {color:var(--color-accent)}
+.party-splash-table {margin-top:14px;animation:splash-fade .35s backwards}
+.party-splash-heading {margin-bottom:6px;font-size:10px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--color-subtle)}
+/* Podiums: a small one for the round, a rising one for the end. */
+.party-podium {display:flex;align-items:flex-end;justify-content:center;gap:10px}
+.party-podium li {display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;flex:1 1 0;max-width:120px}
+.party-podium-face {position:relative;display:grid;place-items:center}
+.party-podium-crown {position:absolute;left:50%;top:-15px;margin-left:-8px;color:#ffd166;filter:drop-shadow(0 2px 4px #0008);animation:crown-drop .6s .5s cubic-bezier(.34,1.56,.64,1) backwards}
+.party-podium-name {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--color-fg)}
+.party-podium-points {font-family:var(--font-display);font-size:14px;font-weight:700;color:var(--color-accent)}
+.party-podium.is-round {margin-top:14px}
+.party-podium.is-round li {animation:rollcall-pop .5s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(.45s + var(--i,0) * .16s)}
+.party-podium.is-round li.is-place-1 {order:2;transform:translateY(-8px)}
+.party-podium.is-round li.is-place-2 {order:1}
+.party-podium.is-round li.is-place-3 {order:3}
+.party-podium li.is-you .party-podium-name {font-weight:700;color:var(--color-accent)}
+.party-podium.is-final {gap:8px;padding-top:22px}
+.party-podium.is-final li {max-width:150px}
+.party-podium.is-final .party-podium-name {font-size:13px}
+.party-podium.is-final .party-podium-points {font-size:16px;color:var(--color-fg)}
+.party-podium-step {display:grid;place-items:start center;width:100%;margin-top:6px;padding-top:6px;border-radius:10px 10px 0 0;font-family:var(--font-display);font-size:22px;font-weight:800;color:#0b0b0b;background:linear-gradient(#d0d0d0,#8f8f8f);transform-origin:bottom;animation:podium-rise .7s cubic-bezier(.2,.9,.3,1) backwards;animation-delay:calc(.3s + (2 - var(--i,0)) * .25s)}
+.party-podium li.is-place-1 .party-podium-step {height:96px;background:linear-gradient(#ffe08a,#f0a020)}
+.party-podium li.is-place-2 .party-podium-step {height:68px}
+.party-podium li.is-place-3 .party-podium-step {height:48px;background:linear-gradient(#e0a878,#a8683a)}
+@keyframes podium-rise {from{transform:scaleY(0)}}
+.party-podium.is-final li > :not(.party-podium-step) {animation:splash-fade .4s backwards;animation-delay:calc(.9s + (2 - var(--i,0)) * .25s)}
+.reduce-motion .party-seat,.reduce-motion .party-row,.reduce-motion .atlas-pin-party,.reduce-motion .party-podium li,.reduce-motion .party-podium-step,.reduce-motion .party-podium-crown,.reduce-motion .party-podium.is-final li > *,.party-splash.is-reduced * {animation:none!important}
+@media (prefers-reduced-motion: reduce) {.party-seat,.party-row,.atlas-pin-party,.party-podium li,.party-podium-step,.party-podium-crown,.party-podium.is-final li > * {animation:none!important}}
+/* A landscape phone has no room for the podium and the table together: the
+   table (with the player's own row) takes over from the podium. */
+@media (max-height:600px) {.party-splash.is-table .party-podium.is-round,.party-splash.is-table .party-splash-mine {display:none}}
+@media (max-height:600px) {.party-splash .party-podium.is-round {margin-top:6px}.party-splash-mine {margin-top:4px}.party-splash-table {margin-top:6px}.party-splash .splash-hint {display:none}.party-splash .win-banner .win-big {font-size:max(18px,min(10vw,11vh,var(--fit)))}}
+@media (max-width:400px) {.party-hud-total {display:none}}
+/* The smallest phones: the clock needs the room more than your face does. */
+@media (max-width:360px) {.party-hud > :first-child {display:none}.party-hud {padding-left:10px;gap:6px}.party-hud-rank span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+/* Home: the Party row sits under Country Streak; its icon gives a little shake. */
+.party-strip {margin-top:10px}
+.party-strip .streak-strip-icon svg {animation:party-pop 2.6s ease-in-out infinite;transform-origin:30% 80%}
+@keyframes party-pop {0%,70%,100%{transform:none}78%{transform:rotate(-14deg) scale(1.1)}86%{transform:rotate(10deg) scale(1.12)}94%{transform:rotate(-4deg)}}
+.reduce-motion .party-strip .streak-strip-icon svg {animation:none}
+@media (prefers-reduced-motion: reduce) {.party-strip .streak-strip-icon svg {animation:none}}

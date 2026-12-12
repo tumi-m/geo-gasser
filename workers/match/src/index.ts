@@ -7,6 +7,7 @@ import type { DuelRule, MatchState, MovementRule } from "../../../src/lib/game/t
 import {
   applyRoomCommand,
   roomSnapshot,
+  partyAdvanceMs,
   roundDeadlineMs,
   type RoomCommand,
 } from "../../../src/lib/multiplayer/room.ts";
@@ -39,6 +40,8 @@ interface Attachment {
   playerId: string;
   name: string;
   avatarId?: string;
+  /** Said goodbye: closing this socket schedules nothing more. */
+  left?: boolean;
 }
 
 function serverMessage(msg: ServerMessage): string {
@@ -109,8 +112,10 @@ export class MatchRoom extends DurableObject<Env> {
     // deadline still has to win over a later leave grace.
     const state = await this.hydrate();
     const round = roundDeadlineMs(state);
+    // A party moves itself on once a reveal has had its time.
+    const advance = partyAdvanceMs(state);
     const leaves = await this.pendingLeaves();
-    const deadlines = [round, ...Object.values(leaves)].filter((v): v is number => v !== null);
+    const deadlines = [round, advance, ...Object.values(leaves)].filter((v): v is number => v !== null);
     if (deadlines.length === 0) {
       await this.ctx.storage.deleteAlarm();
       return;
@@ -182,6 +187,7 @@ export class MatchRoom extends DurableObject<Env> {
       streetView: url.searchParams.get("streetView") === "1",
       movement: parseMovement(url.searchParams.get("movement")),
       duelRule: parseDuelRule(url.searchParams.get("duelRule")),
+      party: url.searchParams.get("party") === "1",
       now: Date.now(),
     });
     const state = await this.hydrate();
@@ -209,10 +215,27 @@ export class MatchRoom extends DurableObject<Env> {
       playerId: "unknown",
       name: "?",
     };
+    // A socket that said goodbye has no say in the room any more.
+    if (att.left) return;
     const now = Date.now();
     switch (msg.t) {
-      case "hello":
-        return;
+      case "hello": {
+        // Seats are given when a socket connects. A party visitor who was
+        // turned away then (full, or already playing) and is still watching
+        // asks again once a seat frees up or the host calls the party back.
+        // Only then: a hello must never open a room or touch one in play.
+        const state = await this.hydrate();
+        if (!state.party || !state.hostId) return;
+        if (state.phase !== "waiting_for_players" && state.phase !== "rematch_pending") return;
+        if (state.players.some((p) => p.id === att.playerId)) return;
+        return this.apply({
+          t: "join",
+          playerId: att.playerId,
+          name: att.name,
+          avatarId: att.avatarId,
+          now,
+        });
+      }
       case "start":
         return this.apply({ t: "start", playerId: att.playerId, now });
       case "intro":
@@ -255,17 +278,25 @@ export class MatchRoom extends DurableObject<Env> {
       case "ping":
         ws.send(serverMessage({ t: "pong" }));
         return;
+      case "leave":
+        // A player pressing Leave frees the seat at once; the grace below is
+        // for a refresh or a dropped connection, not for someone who went.
+        ws.serializeAttachment({ ...att, left: true } satisfies Attachment);
+        await this.cancelLeave(att.playerId);
+        return this.apply({ t: "leave", playerId: att.playerId, now });
     }
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
     const att = ws.deserializeAttachment() as Attachment | null;
-    if (!att) return;
+    if (!att || att.left) return;
     // A refresh reconnects with the same player id; hold the seat for a few
     // seconds so a reload does not forfeit a live match.
+    // A socket that said goodbye is not a connection, even while its close
+    // is still on the way.
     const remaining = this.ctx
       .getWebSockets(att.playerId)
-      .filter((socket) => socket !== ws);
+      .filter((socket) => socket !== ws && !(socket.deserializeAttachment() as Attachment | null)?.left);
     if (remaining.length > 0) return;
     await this.scheduleLeave(att.playerId);
   }
@@ -291,6 +322,11 @@ export class MatchRoom extends DurableObject<Env> {
     const deadline = roundDeadlineMs(state);
     if (deadline !== null && now >= deadline) {
       await this.apply({ t: "timeout", now });
+      return;
+    }
+    const advance = partyAdvanceMs(state);
+    if (advance !== null && now >= advance) {
+      await this.apply({ t: "advance", now });
       return;
     }
     await this.armAlarm();

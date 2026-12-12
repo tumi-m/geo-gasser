@@ -52,6 +52,12 @@ export interface P2PRoomOptions {
   room: string;
   selfId: string;
   name?: string;
+  /**
+   * Star instead of mesh: everyone connects to the room's host and to no one
+   * else. A party of twenty is 19 connections, not 190, and the host is the
+   * only peer a guest ever talks to anyway.
+   */
+  star?: boolean;
   /** Defaults to VITE_STUN_URLS (comma-separated) or Google public STUN. */
   iceServers?: RTCIceServer[];
   onPeersChanged?: (peers: PeerInfo[]) => void;
@@ -85,6 +91,8 @@ interface PeerSlot {
 
 const FAST_POLL_MS = 400;
 const IDLE_POLL_MS = 2000;
+/** A star guest linked to its host only renews its place on the roster. */
+const STAR_GUEST_POLL_MS = 6000;
 const PING_INTERVAL_MS = 2000;
 const STALL_MS = 10_000;
 const MAX_RECOVERY_ATTEMPTS = 3;
@@ -110,6 +118,20 @@ class RoomStorageUnavailable extends Error {
   }
 }
 
+/**
+ * Leave a room for good (a party's Leave, not a refresh): the relay forgets
+ * this peer at once and drops whatever is still waiting for it, so the same
+ * peer returning later starts clean.
+ */
+export function leaveRoomForGood(room: string, selfId: string): void {
+  void fetch("/api/rtc", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ op: "leave", room, peer: selfId, drop: true }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 export class P2PRoom {
   private readonly opts: P2PRoomOptions;
   private readonly peers = new Map<string, PeerSlot>();
@@ -121,6 +143,8 @@ export class P2PRoom {
   private closed = false;
   private everPolled = false;
   private lastPeersFingerprint = "";
+  /** The relay's room owner, from the latest poll (the hub of a star). */
+  private hostId: string | null = null;
 
   constructor(opts: P2PRoomOptions) {
     this.opts = opts;
@@ -179,7 +203,10 @@ export class P2PRoom {
     const wire = JSON.stringify({ t: "d", d: data });
     const targets = peerId ? [this.peers.get(peerId)] : [...this.peers.values()];
     if (!targets.length) {
-      void this.postMail(data, peerId);
+      // No pair yet: the relay carries it. A star guest only ever speaks to
+      // the host, so its mail goes to the host and not to the whole room.
+      const hub = this.opts.star && this.hostId && this.hostId !== this.opts.selfId ? this.hostId : undefined;
+      void this.postMail(data, peerId ?? hub);
       return;
     }
     for (const slot of targets) {
@@ -259,7 +286,10 @@ export class P2PRoom {
       this.everPolled = true;
       this.opts.onConnected?.();
     }
-    if (body.hostId) this.opts.onRoomHost?.(body.hostId);
+    if (body.hostId) {
+      this.hostId = body.hostId;
+      this.opts.onRoomHost?.(body.hostId);
+    }
     this.reconcileRoster(body.peers);
     const roster = new Set(body.peers.map((p) => p.id));
     for (const sig of body.signals) {
@@ -286,13 +316,36 @@ export class P2PRoom {
       );
       // Transient poll failures are expected (tab sleep, deploy roll); retry.
     }
-    this.schedulePoll(this.anyPairConnecting() ? FAST_POLL_MS : IDLE_POLL_MS);
+    this.schedulePoll(this.anyPairConnecting() ? FAST_POLL_MS : this.idlePollMs());
+  }
+
+  /**
+   * How often to poll the relay once every pair is up. A star guest's game
+   * runs over its link with the host, so it only polls to stay on the roster
+   * (well inside the relay's 30 s lease): twenty players polling every two
+   * seconds for a whole match is a lot of requests for nothing.
+   */
+  private idlePollMs(): number {
+    const guest = this.opts.star && this.hostId !== null && this.hostId !== this.opts.selfId;
+    if (!guest) return IDLE_POLL_MS;
+    const linked = this.peers.get(this.hostId!)?.info.connectionState === "connected";
+    return linked ? STAR_GUEST_POLL_MS : IDLE_POLL_MS;
   }
 
   private reconcileRoster(peers: { id: string; name: string }[]): void {
     const alive = new Set(peers.map((p) => p.id));
     for (const p of peers) {
       if (p.id === this.opts.selfId) continue;
+      if (!this.wants(p.id)) {
+        // A star guest drops any pair that is not with the host (the host
+        // changed, or the room turned into a star after it was dialled).
+        const stale = this.peers.get(p.id);
+        if (stale) {
+          stale.pc.close();
+          this.peers.delete(p.id);
+        }
+        continue;
+      }
       const existing = this.peers.get(p.id);
       if (existing) {
         existing.info.name = p.name;
@@ -308,6 +361,14 @@ export class P2PRoom {
       }
     }
     this.emitPeers();
+  }
+
+  /** Whether this peer keeps a connection with `peerId` (always, in a mesh). */
+  private wants(peerId: string): boolean {
+    if (!this.opts.star) return true;
+    // Until the relay has named a host there is no hub to dial.
+    if (!this.hostId) return false;
+    return this.hostId === this.opts.selfId || this.hostId === peerId;
   }
 
   // ── per-pair connection ────────────────────────────────────────────────────
@@ -439,6 +500,8 @@ export class P2PRoom {
       // New peers dial us in the same poll that adds them to the roster.
       // Signals outlive membership, so drop senders the roster doesn't vouch for.
       if (!roster.has(from)) return;
+      // In a star, only the pair with the host exists.
+      if (!this.wants(from)) return;
       const created = this.connectTo(from, "", false);
       if (!created) return;
       slot = created;

@@ -7,7 +7,10 @@ import {
   formatMiss,
   getLocation,
   isHealthDuel,
+  isParty,
   loadStats,
+  ordinal,
+  partyStandings,
   locationCountryLabel,
   MATCH_LENGTH_NAME,
   START_HEALTH,
@@ -18,6 +21,7 @@ import {
   type MatchState,
 } from "@/lib/game";
 import { CareerResult, MedalsUnlocked } from "./career-bits";
+import { PartyBoard, PartyPodium } from "./party-bits";
 import { MusicHudButton } from "./music-player";
 import { Sparks } from "./round-splash";
 import { useCountUp } from "./use-count-up";
@@ -62,8 +66,13 @@ export function FinalResults({
   const navigate = useNavigate();
   const you = state.players.find((p) => p.id === selfId);
   const other = state.players.find((p) => p.id !== selfId);
-  const duel = state.mode === "duel" && Boolean(other);
-  const escape = state.matchLength === "escape";
+  // A party is ranked on a table; a duel is one player against another.
+  const party = isParty(state);
+  const standings = party ? partyStandings(state.players, true) : [];
+  const myPlace = standings.find((s) => s.id === selfId);
+  const duel = state.mode === "duel" && Boolean(other) && !party;
+  // Every place its own row: an Escape, or a party (5 or 10 places).
+  const escape = state.matchLength === "escape" || party;
   const health = isHealthDuel(state);
   const streak = Boolean(state.streak);
   const run = streak ? streakCount(state) : 0;
@@ -87,13 +96,16 @@ export function FinalResults({
   const avgResponse =
     you && state.roundHistory.length ? you.totalResponseMs / state.roundHistory.length / 1000 : 0;
   // A streak reads like a solo game: your name, then the run as the big figure.
+  const partyWinner = party ? state.players.find((p) => p.id === state.winnerIds[0]) : undefined;
   const headline = streak
     ? you?.name
     : shared
       ? "Draw"
-      : state.mode === "solo" || youWin
-        ? you?.name
-        : other?.name;
+      : party
+        ? partyWinner?.name
+        : state.mode === "solo" || youWin
+          ? you?.name
+          : other?.name;
   // The kicker names what the headline is: the headline shows the winner, so
   // it reads "Champion" either way (it used to say "Runner up" above the
   // winner's name when you lost, as if they had come second).
@@ -101,12 +113,14 @@ export function FinalResults({
     ? "Country Streak"
     : shared
       ? "Shared victory"
-      : state.mode === "solo"
-        ? "Match complete"
-        : "Champion";
+      : party
+        ? "Party champion"
+        : state.mode === "solo"
+          ? "Match complete"
+          : "Champion";
   const winnerName = youWin ? you?.name : other?.name;
   // A duel's winner wears the crown, whoever it is.
-  const crowned = duel && !shared;
+  const crowned = (duel || party) && !shared;
   // Confetti when this screen has news worth it: you won the duel (or, in
   // pass-and-play, someone at this device did), or you set a new best.
   const fanfare =
@@ -182,7 +196,7 @@ export function FinalResults({
         >
           <span className="result-burst result-avatar-pop">
             <PlayerAvatar
-              id={(youWin || state.mode === "solo" ? you : other)?.avatarId}
+              id={(party ? (partyWinner ?? you) : youWin || state.mode === "solo" ? you : other)?.avatarId}
               size={56}
               live
               mood={shared ? "neutral" : "happy"}
@@ -190,11 +204,37 @@ export function FinalResults({
             {!reducedMotion && !shared && <Sparks count={20} spread={130} />}
             {crowned && <CrownDrop />}
           </span>
-          <h1 className="font-display text-5xl leading-none tracking-tight sm:text-6xl">
+          {/* A champion's name can be 24 letters: it steps down and wraps rather than widen the page. */}
+          <h1
+            className={cn(
+              "min-w-0 font-display leading-none tracking-tight [overflow-wrap:anywhere]",
+              party && (headline?.length ?? 0) > 16
+                ? "text-3xl sm:text-5xl"
+                : party && (headline?.length ?? 0) > 9
+                  ? "text-4xl sm:text-6xl"
+                  : "text-5xl sm:text-6xl",
+            )}
+          >
             <WordRise text={headline ?? ""} delay={180} />
           </h1>
         </div>
-        {duel ? (
+        {party ? (
+          <div className="atlas-rise atlas-rise-2 mt-6">
+            <PartyPodium standings={standings} selfId={selfId} />
+            {myPlace && (
+              <p className="mt-4 text-sm text-muted" role="status">
+                You finished{" "}
+                <strong className="text-fg">
+                  {ordinal(myPlace.rank)} of {standings.length}
+                </strong>{" "}
+                with {myPlace.total.toLocaleString()} points.
+              </p>
+            )}
+            {standings.length > 3 && (
+              <PartyBoard standings={standings} selfId={selfId} showRound={false} className="mt-4" />
+            )}
+          </div>
+        ) : duel ? (
           <div className="atlas-rise atlas-rise-2 mt-6">
             <ScoreTally players={state.players} selfId={selfId} winnerIds={state.winnerIds} health={health} />
             {health && !shared ? (
@@ -304,7 +344,7 @@ export function FinalResults({
           <Button className="rematch-nudge sm:flex-1" onClick={onRematch} disabled={rematchPending}>
             {rematchLabel ?? "Rematch"}
           </Button>
-          {state.mode === "duel" && (
+          {state.mode === "duel" && !party && (
             <Button variant="secondary" className="sm:flex-1" onClick={() => navigate("/duel")}>
               New opponent
             </Button>

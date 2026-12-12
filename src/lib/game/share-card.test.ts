@@ -73,4 +73,19 @@ describe("share card", () => {
     assert.match(text, /Tumi 7,500 · Grok 5,250/);
     assert.doesNotMatch(text, /loc-/);
   });
+
+  it("gives a party player their place on the table, not one rival", () => {
+    const text = shareCard(
+      {
+        mode: "duel",
+        party: true,
+        atlas: sanitizeAtlas({ preset: "za" }),
+        players: [player("a", "Tumi", 7500), player("b", "Sam", 9000), player("c", "Lerato", 5000), player("d", "Jo", 100)],
+        roundHistory: [record(0, { a: [4500, 1], b: [4800, 2], c: [3000, 40], d: [100, 900] })],
+      },
+      "a",
+    );
+    assert.match(text, /2nd of 4 · 7,500 pts/);
+    assert.doesNotMatch(text, /Sam|Lerato/);
+  });
 });

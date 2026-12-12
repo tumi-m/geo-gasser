@@ -62,6 +62,25 @@ test("two invite-only players elect one host and exchange a playable match witho
   assert.equal(guestState.players.length, 2);
 });
 
+test("a deliberate goodbye drops the mail waiting for the leaver; a refresh keeps it", async () => {
+  const room = `test-${crypto.randomUUID()}`;
+  await poll(room, "host");
+  await poll(room, "guest");
+  const hello = { t: "hello", peerId: "guest", name: "Guest" };
+  // A refresh: the reloaded page still gets what was sent while it was away.
+  await post({ op: "mail", room, from: "guest", to: "host", payload: hello });
+  await post({ op: "leave", room, peer: "host" });
+  assert.equal((await poll(room, "host")).mail.length, 1);
+  // A host who ended the party and comes back starts clean.
+  await post({ op: "mail", room, from: "guest", to: "host", payload: hello });
+  await post({ op: "leave", room, peer: "host", drop: true });
+  assert.equal((await poll(room, "host")).mail.length, 0);
+  // Mail for everyone else is left alone.
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "bye" } });
+  await post({ op: "leave", room, peer: "host", drop: true });
+  assert.equal((await poll(room, "guest")).mail.length, 1);
+});
+
 test("refresh keeps host ownership while a guest polls between leave and rejoin", async () => {
   const room = `test-${crypto.randomUUID()}`;
   await poll(room, "host");
@@ -114,4 +133,21 @@ test("Vercel without shared storage fails explicitly instead of splitting player
       else process.env[key] = value;
     }
   }
+});
+
+test("twenty players in one room share one host and all appear on the roster", async () => {
+  const room = `party-${crypto.randomUUID()}`;
+  const ids = Array.from({ length: 20 }, (_, i) => `player-${String(i).padStart(2, "0")}`);
+  const first = await poll(room, ids[0]);
+  const rest = await Promise.all(ids.slice(1).map((id) => poll(room, id)));
+  assert.ok(rest.every((r) => r.hostId === first.hostId));
+  const again = await poll(room, ids[19]);
+  assert.equal(again.peers.length, 20);
+  assert.ok(again.peers.some((p: { id: string }) => p.id === first.hostId));
+  // A guest's mail to the host reaches the host and no one else.
+  await post({ op: "mail", room, from: ids[5], to: first.hostId, payload: { t: "hello" } });
+  const hostMail = await poll(room, first.hostId);
+  assert.equal(hostMail.mail.length, 1);
+  const otherMail = await poll(room, ids[7]);
+  assert.equal(otherMail.mail.length, 0);
 });

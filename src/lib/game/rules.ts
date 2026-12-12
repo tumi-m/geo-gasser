@@ -1,3 +1,4 @@
+import type { MatchLengthId } from "./timer.ts";
 import type { DuelRule, MatchState, MovementRule, PlayerState } from "./types.ts";
 
 /**
@@ -38,6 +39,38 @@ export function duelDamage(
   return { playerId: loser.id, amount: Math.round(Math.abs(sa - sb) * multiplier), multiplier };
 }
 
+/** Party rooms: the most players one room seats, and the fewest that can start. */
+export const PARTY_MAX_PLAYERS = 20;
+export const PARTY_MIN_PLAYERS = 2;
+
+/**
+ * Party rooms play 5 places (Escape) or 10 (any longer setting). Twenty
+ * players' guesses for every place ride in the room's catch-up snapshot, and
+ * forty places of them would not fit the relay.
+ */
+export function partyLength(matchLength: MatchLengthId | undefined): MatchLengthId {
+  return matchLength === "escape" ? "escape" : "quick";
+}
+
+/** Party rooms: seconds a reveal stays up before the next place starts by itself. */
+export const PARTY_ADVANCE_SEC = 14;
+
+/**
+ * Party rooms: the longest a title card can hold the room before the clock
+ * starts by itself (the host's own card is done in about four seconds).
+ */
+export const PARTY_INTRO_MAX_SEC = 10;
+
+/** True for a party room: one online room, many players, ranked on points. */
+export function isParty(state: Partial<Pick<MatchState, "mode" | "party">>): boolean {
+  return state.mode === "duel" && Boolean(state.party);
+}
+
+/** How many players a room seats: two for a duel, twenty for a party. */
+export function seatLimit(state: Partial<Pick<MatchState, "mode" | "party">>): number {
+  return isParty(state) ? PARTY_MAX_PLAYERS : 2;
+}
+
 /** Country Streak: the most places a run can deal before it has seen them all. */
 export const STREAK_DECK_MAX = 400;
 
@@ -69,10 +102,11 @@ export function isHealthDuel(state: Partial<Pick<MatchState, "mode" | "duelRule"
 
 /**
  * True when every place is its own round, with its own intro: Escape, health
- * duels and Country Streak. Longer matches group ten places to a round.
+ * duels, Country Streak and parties (a leaderboard follows every place).
+ * Other longer matches group ten places to a round.
  */
 export function placeByPlace(
-  state: Pick<MatchState, "matchLength"> & Partial<Pick<MatchState, "streak" | "duelRule" | "mode">>,
+  state: Pick<MatchState, "matchLength"> & Partial<Pick<MatchState, "streak" | "duelRule" | "mode" | "party">>,
 ): boolean {
-  return state.matchLength === "escape" || Boolean(state.streak) || isHealthDuel(state);
+  return state.matchLength === "escape" || Boolean(state.streak) || isHealthDuel(state) || isParty(state);
 }

@@ -4,9 +4,9 @@ import { environmentById } from "./environments.ts";
 import { getLocation, needsStreetView, playableLocations } from "./locations.ts";
 import { mulberry32 } from "./rng.ts";
 import { sceneCandidates } from "./scene.ts";
-import { NO_GUESS_KM, rankPlayers, scoreGuess } from "./scoring.ts";
+import { rankPlayers, scoreGuess, tieBreakKm } from "./scoring.ts";
 import { countryAt, pinInNation } from "../map/country-at.ts";
-import { duelDamage, isHealthDuel, placeByPlace, START_HEALTH } from "./rules.ts";
+import { duelDamage, isHealthDuel, isParty, partyLength, placeByPlace, seatLimit, START_HEALTH } from "./rules.ts";
 import { currentEnvId, currentLocationId, isRound4Question, planHealthDuel, planMatch, planStreak, PHOTO_QUESTIONS, QUESTIONS_PER_ROUND, roundOf, TOTAL_QUESTIONS } from "./selection.ts";
 import { DIFFICULTY_SECONDS, MATCH_LENGTH, remainingSeconds, ROUND_DURATION_SEC, type MatchLengthId, type TimeDifficulty } from "./timer.ts";
 import type { DuelRule, LatLng, MatchPhase, MatchState, MovementRule, PlayerState, PublicSnapshot, RoundRecord, SceneInfo } from "./types.ts";
@@ -58,24 +58,27 @@ export type MatchEvent =
   | { type: "HOME"; now: number };
 
 /** Rule sets a match can be created with (rules.ts). Absent means the defaults. */
-type Rules = { movement?: MovementRule; duelRule?: DuelRule };
+type Rules = { movement?: MovementRule; duelRule?: DuelRule; party?: boolean };
 
 /** Only the rules that differ from the defaults are stored, so old states read the same. */
 function rulesOf(
   mode: "solo" | "duel",
   rules: Rules & { streak?: boolean },
-): Pick<MatchState, "movement" | "duelRule" | "streak"> {
+): Pick<MatchState, "movement" | "duelRule" | "streak" | "party"> {
+  const party = mode === "duel" && rules.party ? true : undefined;
   return {
     movement: rules.movement && rules.movement !== "moving" ? rules.movement : undefined,
-    duelRule: mode === "duel" && rules.duelRule === "health" ? "health" : undefined,
+    // A party is always a points race: health is a head-to-head rule.
+    duelRule: mode === "duel" && !party && rules.duelRule === "health" ? "health" : undefined,
     streak: mode === "solo" && rules.streak ? true : undefined,
+    party,
   };
 }
 
 /** The deck for a match: a streak, a health duel or the chosen length. */
 function planFor(
   mode: "solo" | "duel",
-  rules: Pick<MatchState, "duelRule" | "streak">,
+  rules: Pick<MatchState, "duelRule" | "streak" | "party">,
   seed: number,
   matchLength: MatchLengthId | undefined,
   atlas: AtlasSpec | undefined,
@@ -85,7 +88,9 @@ function planFor(
   if (rules.streak) return planStreak(seed, matchLength ?? "escape", avoid, { streetView });
   if (mode === "duel" && rules.duelRule === "health")
     return planHealthDuel(seed, matchLength ?? "escape", atlas, avoid, { streetView });
-  return planMatch(seed, matchLength, atlas, avoid, { streetView });
+  const plan = planMatch(seed, matchLength, atlas, avoid, { streetView });
+  // A party plays place by place: every place is a round with its own leaderboard.
+  return mode === "duel" && rules.party ? { ...plan, totalRounds: plan.totalQuestions } : plan;
 }
 
 /** Health duels start every seat at full health; other matches carry none. */
@@ -125,7 +130,32 @@ function finalWinners(state: MatchState): string[] {
     if (alive.length === 1) return [alive[0].id];
     return rankPlayers(alive).winnerIds;
   }
+  // A party is won by someone still at it: a player who left cannot be
+  // crowned in an empty chair.
+  if (isParty(state)) {
+    const here = state.players.filter((p) => p.connected);
+    return rankPlayers(here.length ? here : state.players).winnerIds;
+  }
   return rankPlayers(state.players).winnerIds;
+}
+
+/** `name`, or `name 2`, `name 3`… when another seat already goes by it. */
+function distinctName(players: readonly PlayerState[], playerId: string, name: string): string {
+  const taken = new Set(players.filter((p) => p.id !== playerId).map((p) => p.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
+  const base = name.slice(0, 21).trimEnd();
+  for (let n = 2; n <= players.length + 1; n++) {
+    if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
+  }
+  return name;
+}
+
+/** The match's result: who won, and (in a party) who was still there to see it. */
+function settled(state: MatchState, winnerIds: string[]): Pick<MatchState, "winnerIds" | "players"> {
+  return {
+    winnerIds,
+    players: isParty(state) ? state.players.map((p) => ({ ...p, out: !p.connected })) : state.players,
+  };
 }
 
 function bump(state: MatchState, phase: MatchPhase, now: number): MatchState {
@@ -162,6 +192,16 @@ function resetRoundFlags(players: PlayerState[]): PlayerState[] {
   }));
 }
 
+/**
+ * A party's title card times out a fixed while after it went up (the server
+ * counts from `lastEventAt`). Someone dropping or reconnecting during the
+ * card must not restart that count, or a flaky phone could hold the whole
+ * room on the card for as long as it keeps flapping.
+ */
+function keepCardClock(state: MatchState, now: number): number {
+  return state.phase === "round_intro" ? state.lastEventAt : now;
+}
+
 function locationForQuestion(state: MatchState, questionIndex: number) {
   const id = currentLocationId({ locationIds: state.locationIds }, questionIndex);
   return getLocation(id);
@@ -187,13 +227,7 @@ function applyScores(state: MatchState, now: number): MatchState {
       responseMs,
       durationSec,
     });
-    // A cosmic miss is counted in decades for the tie-break: its real gap in
-    // km would swamp every map round.
-    const distance = !Number.isFinite(roundScore.distanceKm)
-      ? NO_GUESS_KM
-      : roundScore.decades != null
-        ? Math.min(NO_GUESS_KM, roundScore.decades * 2000)
-        : roundScore.distanceKm;
+    const distance = tieBreakKm(roundScore);
     return {
       ...p,
       roundScore,
@@ -237,6 +271,7 @@ function applyScores(state: MatchState, now: number): MatchState {
     ...state,
     players: hurt,
     revealed: true,
+    revealedAtMs: now,
     roundHistory: [...state.roundHistory, record],
     seq: state.seq + 1,
     lastEventAt: now,
@@ -305,6 +340,7 @@ function beginQuestion(state: MatchState, now: number, intro: boolean): MatchSta
     envId,
     revealed: false,
     truth: loc ? { latitude: loc.latitude, longitude: loc.longitude } : undefined,
+    revealedAtMs: undefined,
     players: resetRoundFlags(state.players),
     activeSeatId: state.duelKind === "hotseat" ? firstHuman?.id : undefined,
     roundIndex: placeByPlace(state) ? state.questionIndex : roundOf(state.questionIndex),
@@ -377,8 +413,10 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
     }
     case "CREATE_DUEL": {
       const rules = rulesOf("duel", event);
-      const plan = planFor("duel", rules, event.seed, event.matchLength, event.atlas, event.avoidLocationIds, event.streetView);
-      const opts = matchOptions(event.difficulty, event.matchLength);
+      // A party is 5 or 10 places, whatever length its creator usually plays.
+      const length = rules.party ? partyLength(event.matchLength) : event.matchLength;
+      const plan = planFor("duel", rules, event.seed, length, event.atlas, event.avoidLocationIds, event.streetView);
+      const opts = matchOptions(event.difficulty, length);
       return {
         ...rules,
         seq: 1,
@@ -400,7 +438,8 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
       };
     }
     case "CREATE_LOCAL_DUEL": {
-      const rules = rulesOf("duel", event);
+      // A party is an online room: a bot or pass-and-play duel never is one.
+      const rules = rulesOf("duel", { ...event, party: false });
       const plan = planFor("duel", rules, event.seed, event.matchLength, event.atlas, event.avoidLocationIds, event.streetView);
       const opts = matchOptions(event.difficulty, event.matchLength);
       const seats = withHealth(
@@ -430,58 +469,91 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
     }
     case "PLAYER_JOIN": {
       if (state.phase !== "waiting_for_players" && state.phase !== "rematch_pending" && !state.players.some(p => p.id === event.playerId)) return state;
+      // Twenty people on one table need telling apart: a second "Traveler" is "Traveler 2".
+      const name = isParty(state) ? distinctName(state.players, event.playerId, event.name) : event.name;
+      // A party whose host has gone (and found nobody to hand the room to)
+      // gives the role to whoever walks in next, or nobody could start it.
+      const hostId =
+        isParty(state) && !state.players.some((p) => p.id === state.hostId && p.connected)
+          ? event.playerId
+          : state.hostId;
       if (state.players.some((p) => p.id === event.playerId)) {
         return {
           ...state,
+          hostId,
           seq: state.seq + 1,
           players: state.players.map((p) =>
             p.id === event.playerId
               ? {
                   ...p,
-                  name: event.name,
+                  name,
                   avatarId: event.avatarId ?? p.avatarId,
                   kind: event.kind ?? p.kind,
                   connected: true,
                 }
               : p,
           ),
-          lastEventAt: event.now,
+          lastEventAt: keepCardClock(state, event.now),
         };
       }
-      if (state.players.length >= 2) return state;
+      if (state.players.length >= seatLimit(state)) return state;
       return {
         ...state,
+        hostId,
         seq: state.seq + 1,
         players: [
           ...state.players,
-          ...withHealth([emptyPlayer(event.playerId, event.name, event.avatarId, event.kind ?? "human")], state),
+          ...withHealth([emptyPlayer(event.playerId, name, event.avatarId, event.kind ?? "human")], state),
         ],
         lastEventAt: event.now,
       };
     }
     case "PLAYER_LEAVE": {
+      if (!state.players.some((p) => p.id === event.playerId)) return state;
       const players = state.players.map((p) =>
         p.id === event.playerId ? { ...p, connected: false } : p,
       );
-      if (state.phase === "waiting_for_players" || state.phase === "lobby") {
-        return { ...state, players: players.filter((p) => p.id !== event.playerId), seq: state.seq + 1 };
+      // A party's host hands the room on when they go, so someone can still
+      // start it and move it along.
+      const hostId =
+        isParty(state) && state.hostId === event.playerId
+          ? (players.find((p) => p.connected)?.id ?? state.hostId)
+          : state.hostId;
+      // Before a match (or between two), a leaver gives the seat back.
+      if (
+        state.phase === "waiting_for_players" ||
+        state.phase === "lobby" ||
+        (isParty(state) && state.phase === "rematch_pending")
+      ) {
+        return { ...state, hostId, players: players.filter((p) => p.id !== event.playerId), seq: state.seq + 1 };
       }
       if (state.mode === "duel" && !["match_complete", "final_reveal", "rematch_pending"].includes(state.phase)) {
         const remaining = players.filter((p) => p.connected);
         if (remaining.length === 1) {
           return {
             ...bump(state, "match_complete", event.now),
-            players,
-            winnerIds: [remaining[0].id],
+            hostId,
+            ...settled({ ...state, players }, [remaining[0].id]),
           };
         }
+        // A party plays on without the leaver: if everyone still here has
+        // locked, there is no one left to wait for.
+        const ticking =
+          state.phase === "round_active" ||
+          state.phase === "waiting_for_opponent" ||
+          state.phase === "player_locked";
+        if (isParty(state) && ticking && remaining.length > 1 && remaining.every((p) => p.locked)) {
+          return applyScores({ ...state, hostId, players, phase: "round_reveal" }, event.now);
+        }
       }
-      return { ...state, players, seq: state.seq + 1, lastEventAt: event.now };
+      return { ...state, hostId, players, seq: state.seq + 1, lastEventAt: keepCardClock(state, event.now) };
     }
     case "START_MATCH": {
       if (state.mode === "duel" && state.players.filter((p) => p.connected).length < 2) return state;
       if (!["waiting_for_players", "match_starting", "rematch_pending"].includes(state.phase)) return state;
-      return beginRound({ ...state, roundIndex: 0, questionIndex: 0, roundHistory: [], winnerIds: [], players: withHealth(state.players.map((p) => ({
+      // Only the players who are here take a seat: a rematch never deals in a ghost.
+      const seated = isParty(state) ? state.players.filter((p) => p.connected) : state.players;
+      return beginRound({ ...state, roundIndex: 0, questionIndex: 0, roundHistory: [], winnerIds: [], players: withHealth(seated.map((p) => ({
         ...emptyPlayer(p.id, p.name, p.avatarId, p.kind),
       })), state) }, event.now);
     }
@@ -628,7 +700,7 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
       // `0` means the plan held no questions: end instead of grinding blanks.
       // A health duel ends on zero health, a streak on its first miss.
       if (matchOver(state)) {
-        return { ...bump(state, "final_reveal", event.now), winnerIds: finalWinners(state) };
+        return { ...bump(state, "final_reveal", event.now), ...settled(state, finalWinners(state)) };
       }
       const advancing: MatchState = {
         ...state,
@@ -646,9 +718,12 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
         movement: event.movement ?? state.movement,
         duelRule: event.duelRule ?? state.duelRule,
         streak: state.streak,
+        party: state.party,
       });
-      const plan = planFor(state.mode, rules, event.seed, event.matchLength ?? state.matchLength, event.atlas ?? state.atlas, event.avoidLocationIds, streetView);
-      const opts = matchOptions(event.difficulty ?? state.timeDifficulty, event.matchLength ?? state.matchLength);
+      const wanted = event.matchLength ?? state.matchLength;
+      const length = rules.party ? partyLength(wanted) : wanted;
+      const plan = planFor(state.mode, rules, event.seed, length, event.atlas ?? state.atlas, event.avoidLocationIds, streetView);
+      const opts = matchOptions(event.difficulty ?? state.timeDifficulty, length);
       // A rematch never resurrects an absent seat: disconnected players are
       // dropped so the room waits for a real opponent instead of a ghost.
       const players = withHealth(
@@ -671,6 +746,7 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
         winnerIds: [],
         truth: undefined,
         roundStartedAtMs: undefined,
+        revealedAtMs: undefined,
         lastEventAt: event.now,
       };
       if (state.mode === "solo" || state.duelKind === "bot" || state.duelKind === "hotseat") return beginRound(next, event.now);
@@ -761,6 +837,8 @@ export function toPublicSnapshot(state: MatchState): PublicSnapshot {
     movement: state.movement,
     duelRule: state.duelRule,
     streak: state.streak,
+    party: state.party,
+    revealedAtMs: state.revealedAtMs,
   };
 }
 

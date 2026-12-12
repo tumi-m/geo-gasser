@@ -149,3 +149,29 @@ describe("career medals", () => {
     assert.equal(award.levelsUp, 1);
   });
 });
+
+describe("career in a party", () => {
+  const party = (place: number, of: number, over: Partial<MatchSummary> = {}): MatchSummary =>
+    solo({ kind: "duel", opponent: "online", party: { place, of }, won: place === 1, ...over });
+
+  it("pays for each player beaten, and for winning", () => {
+    assert.deepEqual(matchXp(party(1, 8)).slice(2), [
+      { label: "Beat 7 players", xp: 84 },
+      { label: "Party win", xp: 60 },
+    ]);
+    assert.deepEqual(matchXp(party(7, 8)).slice(2), [{ label: "Beat 1 player", xp: 12 }]);
+    assert.equal(matchXp(party(8, 8)).length, 2, "last place earns the places and points only");
+    // Two players level in last place of three share 2nd and beat nobody.
+    assert.equal(matchXp(party(2, 3, { party: { place: 2, of: 3, beaten: 0 } })).length, 2);
+    assert.deepEqual(matchXp(party(1, 3, { party: { place: 1, of: 3, beaten: 2 } }))[2], { label: "Beat 2 players", xp: 24 });
+  });
+
+  it("has its own medals and leaves duel ones alone", () => {
+    const win = recordCareer(EMPTY_STATS, party(1, 12)).award.medals.map((m) => m.id);
+    assert.ok(win.includes("life-of-the-party") && win.includes("full-house"));
+    assert.ok(!win.includes("head-to-head"));
+    const small = recordCareer(EMPTY_STATS, party(1, 3)).award.medals.map((m) => m.id);
+    assert.ok(!small.includes("life-of-the-party") && !small.includes("full-house"));
+    assert.equal(recordCareer({ ...EMPTY_STATS, duelRun: 2 }, party(1, 5)).stats.duelRun, 2);
+  });
+});

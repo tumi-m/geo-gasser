@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Flag, Flame, Hand, Heart, Lock, MapPin, Trophy, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Flag, Flame, Hand, Heart, Lock, MapPin, Trophy, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ModalShell } from "./modal-shell";
 import { useCountUp } from "./use-count-up";
@@ -28,8 +28,8 @@ const STEPS = [
     body: "The closer your pin, the more you score. The points on offer step down as the clock runs, so a quick, close guess pays best.",
   },
   {
-    title: "Three ways to win",
-    body: "Race for points, wear a rival down in a health duel, or see how many countries you can name in a row. Every match earns XP and medals.",
+    title: "Four ways to play",
+    body: "Race for points, wear a rival down in a health duel, see how many countries you can name in a row, or throw a party for up to 20 friends. Every match earns XP and medals.",
   },
 ] as const;
 
@@ -57,6 +57,10 @@ const RULES: { title: string; body: string }[] = [
   {
     title: "Duels",
     body: "Points race: the highest total wins; ties go to the shorter total distance, then the faster time. Health: both start on 6,000, and each place the lower score loses the gap, times a multiplier that grows after the fourth place. First to zero loses.",
+  },
+  {
+    title: "Party",
+    body: "One room for 2 to 20 players: share the code or the link, and the host starts. Everyone gets the same 5 or 10 places, a table after each one shows who climbed, and the highest total wins. The room moves on by itself a few seconds after each reveal. Players can't join once it has started, and if the host leaves the party ends.",
   },
   {
     title: "Country Streak",
@@ -173,6 +177,9 @@ function TutorialArt({ step }: { step: number }) {
       </span>
       <span style={{ "--i": 2 } as React.CSSProperties}>
         <Flame size={22} /> Country Streak
+      </span>
+      <span style={{ "--i": 3 } as React.CSSProperties}>
+        <Users size={22} /> Party of 20
       </span>
     </div>
   );

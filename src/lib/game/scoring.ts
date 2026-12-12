@@ -18,6 +18,15 @@ export const WORLD_MAP_KM = 14_916.862;
 /** Half WGS84 circumference. A missed pin must lose distance tie-breaks to any real guess. */
 export const NO_GUESS_KM = 20_015.0868;
 
+/**
+ * What one round adds to a player's distance tie-break. A cosmic miss counts
+ * in decades: its real gap in km would swamp every map round.
+ */
+export function tieBreakKm(score: Pick<RoundScore, "distanceKm" | "decades">): number {
+  if (!Number.isFinite(score.distanceKm)) return NO_GUESS_KM;
+  return score.decades != null ? Math.min(NO_GUESS_KM, score.decades * 2000) : score.distanceKm;
+}
+
 const diagonalKm = (b: { south: number; north: number; west: number; east: number }) =>
   haversineKm({ latitude: b.south, longitude: b.west }, { latitude: b.north, longitude: b.east });
 

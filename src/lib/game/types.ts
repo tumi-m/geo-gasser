@@ -142,6 +142,12 @@ export interface PlayerState {
   roundScore?: RoundScore;
   /** Health duels: what is left of the starting health (rules.ts). */
   health?: number;
+  /**
+   * Parties: whether this player had left when the match ended. Written with
+   * the result, so someone leaving the results screen afterwards does not
+   * move on the final table.
+   */
+  out?: boolean;
 }
 
 export interface RoundRecord {
@@ -227,6 +233,10 @@ export interface MatchState {
   duelRule?: DuelRule;
   /** Country Streak: a solo run that ends on the first wrong country. */
   streak?: boolean;
+  /** A party room: up to PARTY_MAX_PLAYERS seats, started and moved on by its host. */
+  party?: boolean;
+  /** When the current place was revealed (the party's next-place countdown runs from it). */
+  revealedAtMs?: number;
 }
 
 export interface PublicSnapshot {
@@ -266,6 +276,8 @@ export interface PublicSnapshot {
   movement?: MovementRule;
   duelRule?: DuelRule;
   streak?: boolean;
+  party?: boolean;
+  revealedAtMs?: number;
 }
 
 export interface SceneDescriptor {

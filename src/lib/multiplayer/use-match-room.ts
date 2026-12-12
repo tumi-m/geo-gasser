@@ -24,6 +24,7 @@ export function useMatchRoom(options: {
   streetView?: boolean;
   movement?: string;
   duelRule?: string;
+  party?: boolean;
   enabled: boolean;
 }) {
   const [selfId, setSelfId] = useState("");

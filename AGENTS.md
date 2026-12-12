@@ -226,3 +226,52 @@ Rules this repo has already paid for:
 - **A celebration that grows is checked on the shortest screens.** The
   round-end moment fitted 390×844 but ran past the foot at 844×390 and
   320×568 once the scoreboard and stamps were added.
+- **A message that every client repeats grows with the room.** Duels sent
+  the whole match, round history included, on every change and every 2.5 s.
+  At 20 players × 40 places that is past the relay's 256,000-character
+  mail. Parties send the newest record and a heartbeat, a guest that is
+  missing a record asks for the whole match, and party length is capped at
+  ten places.
+- **Code that assumes two players hides in helpers, not just in the seat
+  cap.** "The opponent" (the first other seat), "both have asked", win
+  flags, share text, round labels, the end sound and a whoosh "when the
+  second player arrives" all needed a party answer. Make a duel-only value
+  `undefined` in a party at its source, then follow every consumer.
+- **A rule enforced in one transport must hold in the other.** Host-only
+  start and continue lived in the match server's room rules while the
+  peer-to-peer host dispatched straight to the reducer. Check both paths for
+  every party rule (start, intro, continue, rematch, pins, leaving).
+- **Anything that waits for "the host" needs a deadline.** A server room's
+  title card waited for the host's intro; a host dropping during it froze
+  the room for good. Parties now start the clock after 10 s on their own.
+- **Who left must be fixed when the match ends.** Ranking leavers last by
+  live connection state reshuffled the final table each time someone left
+  the results. The result now writes an `out` flag per seat.
+- **`overflow: hidden` on a page turns off sticky children.** The party
+  room's sticky Start bar scrolled away with the roster until the page used
+  `overflow: clip`.
+- **A splash that takes keys must take them first.** The round splash's
+  Enter also reached the match screen's Enter (continue) and skipped the
+  host's reveal. The splash listens in the capture phase and marks every
+  key it sees handled, the ones it ignores too (a held Enter, a double tap).
+- **Test the screens with real names.** "Guest1" fitted everywhere;
+  "Wilhelmina van der Merwe" widened the results page, cut the splash
+  headline and covered pins on the map.
+- **A goodbye has to silence the sender too.** Leaving sent `bye` and kept
+  the page for 150 ms. The host's answer (seat removed) read on the leaver
+  as "not seated yet", and its own hello sat it straight back down. Once a
+  player has said goodbye, nothing from that page may announce them again.
+- **"Seated" is not "present".** A party guest the host had marked gone
+  came back, kept playing and was never waited for, because the client only
+  re-announced when it had no seat at all. Check the seat's `connected` too.
+- **A notice belongs on every screen of the flow.** "The host ended the
+  party" showed only mid-round; guests in the waiting room or on the
+  results waited forever. When a state can arise anywhere, show it
+  anywhere.
+- **A relay's mailbox outlives the page.** Mail waits up to a minute for
+  its peer id, and the same id coming back reads it all again. A host who
+  ended a party and pressed Back was handed the old guests' hellos. A
+  deliberate goodbye now drops the leaver's mail; a refresh keeps it.
+- **Both transports need the same way back in.** P2P re-announces a
+  turned-away visitor when a seat frees; the match server seated people only
+  when the socket opened. The server now seats such a visitor on `hello`.

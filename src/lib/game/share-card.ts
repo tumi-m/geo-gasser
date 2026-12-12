@@ -1,5 +1,7 @@
 import { atlasLabel } from "./atlas.ts";
 import { formatDistance } from "./geo.ts";
+import { ordinal, partyStandings } from "./party.ts";
+import { isParty } from "./rules.ts";
 import { ROUND_MAX } from "./scoring.ts";
 import type { MatchState } from "./types.ts";
 
@@ -28,7 +30,7 @@ export function scoreMark(score: number | undefined): string {
 }
 
 export function shareCard(
-  state: Pick<MatchState, "mode" | "atlas" | "players" | "roundHistory">,
+  state: Pick<MatchState, "mode" | "atlas" | "players" | "roundHistory"> & Partial<Pick<MatchState, "party">>,
   selfId: string,
   url?: string,
 ): string {
@@ -41,7 +43,13 @@ export function shareCard(
 
   const total = (you?.totalScore ?? 0).toLocaleString("en-US");
   let score: string;
-  if (state.mode === "duel" && other) {
+  if (isParty(state)) {
+    // A party is a table, not a rival: where you came, out of how many.
+    const place = partyStandings(state.players, true).find((row) => row.id === selfId)?.rank;
+    score = place
+      ? `${ordinal(place)} of ${state.players.length} · ${total} pts`
+      : `${total} pts`;
+  } else if (state.mode === "duel" && other) {
     const them = other.totalScore.toLocaleString("en-US");
     score = `${you?.name ?? "Me"} ${total} · ${other.name} ${them}`;
   } else {

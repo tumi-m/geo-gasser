@@ -167,6 +167,23 @@ const ok =
     if (bars !== 2) throw new Error(`${bars} health bars, not 2`);
     return "two health bars in the header";
   })) &&
+  (await step("party link asks a newcomer's name first", async () => {
+    // A room needs the match relay, which this static server does not run:
+    // this checks the screens around it. Someone who has never picked a name
+    // opens a party link and lands on its doorstep, not in the room as
+    // "Traveler".
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    guest.on("pageerror", (e) => pageErrors.push(e.message));
+    try {
+      await guest.goto(`${base}/party/SMOKE1`, { waitUntil: "domcontentloaded" });
+      await guest.getByRole("button", { name: /Join the party/ }).waitFor({ timeout: 15000 });
+      await page.goto(`${base}/party`, { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: /Start a party/ }).waitFor({ timeout: 15000 });
+      return "doorstep for a newcomer; the party lobby offers Start";
+    } finally {
+      await guest.close();
+    }
+  })) &&
   (await step("Mono theme loads", async () => {
     // The second look is a separate chunk loaded on demand: pick it the way
     // a player does, in Settings → Picture, and check it is on the page.

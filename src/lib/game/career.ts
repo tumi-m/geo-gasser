@@ -29,6 +29,12 @@ export interface MatchSummary {
   run?: number;
   /** Health duels: your health at the end. */
   healthLeft?: number;
+  /**
+   * Party rooms: where you finished, out of how many, and how many finished
+   * strictly below you (players level with you share your place and are not
+   * beaten; without it, everyone after your place counts).
+   */
+  party?: { place: number; of: number; beaten?: number };
   movement: MovementRule;
   /** ISO codes of the places played. */
   nations: string[];
@@ -41,6 +47,10 @@ export interface XpLine {
   xp: number;
 }
 
+/** Party rooms: XP for each player you finish ahead of, and for winning. */
+export const PARTY_XP_PER_PLAYER = 12;
+export const PARTY_WIN_XP = 60;
+
 /** Harder movement rules pay more. */
 export const MOVEMENT_XP_BONUS: Record<MovementRule, number> = { moving: 1, "no-move": 1.1, nmpz: 1.25 };
 
@@ -49,6 +59,7 @@ export const MOVEMENT_XP_BONUS: Record<MovementRule, number> = { moving: 1, "no-
  *  - 10 for each place played;
  *  - 1 for every 100 points (a Country Streak pays 25 for each right country);
  *  - 100 for winning a duel;
+ *  - in a party, 12 for each player you finished ahead of and 60 for winning;
  *  - +10% on No move, +25% on NMPZ.
  */
 export function matchXp(m: MatchSummary): XpLine[] {
@@ -59,7 +70,11 @@ export function matchXp(m: MatchSummary): XpLine[] {
   } else if (m.score > 0) {
     lines.push({ label: "Points", xp: Math.floor(m.score / 100) });
   }
-  if (m.kind === "duel" && m.won) lines.push({ label: "Win", xp: 100 });
+  if (m.party) {
+    const beaten = Math.max(0, m.party.beaten ?? m.party.of - m.party.place);
+    if (beaten > 0) lines.push({ label: beaten === 1 ? "Beat 1 player" : `Beat ${beaten} players`, xp: beaten * PARTY_XP_PER_PLAYER });
+    if (m.won) lines.push({ label: "Party win", xp: PARTY_WIN_XP });
+  } else if (m.kind === "duel" && m.won) lines.push({ label: "Win", xp: 100 });
   const bonus = MOVEMENT_XP_BONUS[m.movement] ?? 1;
   if (bonus > 1) {
     const base = lines.reduce((sum, line) => sum + line.xp, 0);
@@ -134,6 +149,8 @@ export type MedalIcon =
   | "trophy"
   | "zap"
   | "bot"
+  | "party"
+  | "users"
   | "globe"
   | "swords"
   | "heart"
@@ -208,7 +225,21 @@ export const MEDALS: Medal[] = [
     name: "Head to head",
     hint: "Win an online duel.",
     icon: "globe",
-    earned: (m) => m.kind === "duel" && m.opponent === "online" && m.won,
+    earned: (m) => m.kind === "duel" && m.opponent === "online" && m.won && !m.party,
+  },
+  {
+    id: "life-of-the-party",
+    name: "Life of the party",
+    hint: "Win a party of four or more.",
+    icon: "party",
+    earned: (m) => Boolean(m.party && m.party.of >= 4 && m.won),
+  },
+  {
+    id: "full-house",
+    name: "Full house",
+    hint: "Finish a party of ten or more.",
+    icon: "users",
+    earned: (m) => Boolean(m.party && m.party.of >= 10),
   },
   {
     id: "hat-trick",
@@ -320,7 +351,9 @@ export function recordCareer(
   const before = stats.xp ?? 0;
   const after = before + gained;
   const nations = [...new Set([...(stats.nations ?? []), ...m.nations.map((n) => n.toUpperCase())])].sort();
-  const duelRun = m.kind === "duel" ? (m.won ? (stats.duelRun ?? 0) + 1 : 0) : (stats.duelRun ?? 0);
+  // A party is not a duel: it leaves the run of duel wins alone.
+  const duelRun =
+    m.kind === "duel" && !m.party ? (m.won ? (stats.duelRun ?? 0) + 1 : 0) : (stats.duelRun ?? 0);
   const next: PlayerStats = { ...stats, xp: after, nations, duelRun };
   const owned = stats.medals ?? {};
   const fresh = MEDALS.filter((medal) => !owned[medal.id] && medal.earned(m, next));

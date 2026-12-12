@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { RoundVerdictCard } from "./round-verdict";
 import { useCountUp } from "./use-count-up";
 import { useMoreBelow } from "./use-more-below";
+import { useSaidLater } from "./use-said-later";
 import { cn } from "@/lib/utils";
 import { useMono } from "@/lib/theme";
 
@@ -30,7 +31,16 @@ export function RevealOverlay({
   markSelf,
   streak = 0,
   ruleNote,
+  board,
+  countdown,
+  waitNote,
 }: {
+  /** Party rooms: the standings, in place of the head-to-head verdict. */
+  board?: React.ReactNode;
+  /** Party rooms: seconds until the room moves on by itself. */
+  countdown?: number | null;
+  /** Party guests cannot move the room on: this line takes the button's place. */
+  waitNote?: string;
   /**
    * A line from the match's rule: a health duel's damage, or a streak's
    * verdict. "hit" and "miss" are bad news, "keep" good news.
@@ -53,6 +63,8 @@ export function RevealOverlay({
   streak?: number;
 }) {
   const mono = useMono();
+  // The wait note's sentence goes into its live region once the region is there.
+  const said = useSaidLater();
   const hasPin = Number.isFinite(score.distanceKm);
   const headline = !hasPin
     ? "TIME’S UP"
@@ -76,7 +88,14 @@ export function RevealOverlay({
           : "bottom-[calc(var(--atlas-map-reveal-h)+1.5rem)]",
       )}
     >
-      <div ref={cardRef} className={cn("reveal-card atlas-rise pointer-events-auto max-h-[calc(100dvh-var(--atlas-map-reveal-h)-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-border p-3 shadow-[var(--shadow-panel)] sm:p-4", mono ? "bg-bg" : "bg-bg/92")}>
+      {/* The card can scroll on a short screen, and a guest in a party has no
+          button in it: it takes focus itself so the keyboard can scroll it. */}
+      <div
+        ref={cardRef}
+        role="region"
+        aria-label={`${roundLabel} result`}
+        tabIndex={0}
+        className={cn("reveal-card atlas-rise focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-events-auto max-h-[calc(100dvh-var(--atlas-map-reveal-h)-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-border p-3 shadow-[var(--shadow-panel)] sm:p-4", mono ? "bg-bg" : "bg-bg/92")}>
         {/* Very short screens (iPhone SE): Continue sits beside the title, not under it. */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between [@media(max-height:700px)]:flex-row [@media(max-height:700px)]:items-start [@media(max-height:700px)]:justify-between">
           <div className="min-w-0 text-left">
@@ -102,12 +121,26 @@ export function RevealOverlay({
               <span className="shrink-0 font-medium text-fg">{country}</span>
             </p>
           </div>
-          <Button
-            className="w-full sm:w-auto sm:shrink-0 [@media(max-height:700px)]:w-auto [@media(max-height:700px)]:shrink-0"
-            onClick={onContinue}
-          >
-            {lastRound ? "See results" : "Continue"}
-          </Button>
+          {waitNote ? (
+            <>
+              {/* The seconds tick on screen; read aloud once, not every second. */}
+              <p className="reveal-wait" aria-hidden>
+                {waitNote}
+              </p>
+              <p className="sr-only" role="status">
+                {said ? (lastRound ? "The results come up by themselves." : "The next place starts by itself.") : ""}
+              </p>
+            </>
+          ) : (
+            <Button
+              className="w-full sm:w-auto sm:shrink-0 [@media(max-height:700px)]:w-auto [@media(max-height:700px)]:shrink-0"
+              onClick={onContinue}
+            >
+              {lastRound ? "See results" : "Continue"}
+              {/* The host can go sooner; the room goes by itself at zero. */}
+              {countdown != null && <span className="reveal-countdown tabular">{countdown}</span>}
+            </Button>
+          )}
         </div>
         {/* The ledger drops under the distance when a phone has no room for both. */}
         <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
@@ -122,8 +155,8 @@ export function RevealOverlay({
           </div>
         </div>
         {hasPin && clock < 1 ? (
-          // In a duel on a phone the rows below say enough; room goes to them.
-          <p className={cn("ledger-note", opponent && "max-sm:hidden")}>
+          // In a duel or a party on a phone the rows below say enough; room goes to them.
+          <p className={cn("ledger-note", (opponent || board) && "max-sm:hidden")}>
             Locked in the {tierPot.toLocaleString("en-US")}{" "}
             tier: the clock kept{" "}
             {Math.round(clock * 100)}% of your {score.accuracyPoints.toLocaleString("en-US")}.
@@ -164,12 +197,14 @@ export function RevealOverlay({
           </div>
         )}
         <div className="mt-3">
-          <RoundVerdictCard
-            players={opponent ? [you, opponent] : [you]}
-            selfId={you.id}
-            markSelf={markSelf}
-            reducedMotion={reducedMotion}
-          />
+          {board ?? (
+            <RoundVerdictCard
+              players={opponent ? [you, opponent] : [you]}
+              selfId={you.id}
+              markSelf={markSelf}
+              reducedMotion={reducedMotion}
+            />
+          )}
         </div>
       </div>
     </div>

@@ -5,6 +5,8 @@ export interface UseP2PRoomOptions {
   room?: string;
   name?: string;
   enabled?: boolean;
+  /** Guests connect to the host only (party rooms). */
+  star?: boolean;
 }
 
 export interface P2PRoomHandle {
@@ -59,6 +61,7 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
       room,
       selfId,
       name,
+      star: options.star,
       onPeersChanged: setPeers,
       onRoomHost: setHostId,
       onMessage: (from, data, channel) => {
@@ -76,7 +79,7 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
       roomRef.current = null;
       p2p.close();
     };
-  }, [room, selfId, name, enabled]);
+  }, [room, selfId, name, enabled, options.star]);
 
   const broadcast = useCallback((data: unknown) => roomRef.current?.broadcast(data), []);
   const send = useCallback(

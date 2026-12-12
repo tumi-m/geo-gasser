@@ -109,7 +109,14 @@ export function GuessMap({
   urgent,
   atlas,
   selfName,
+  others,
 }: {
+  /**
+   * Party reveals: every other player's pin. The closest few carry a name
+   * (`label`) and are kept in the frame (`frame`); the rest are plain pins,
+   * or nineteen names would bury the map.
+   */
+  others?: { id: string; guess: LatLng; name: string; label?: boolean; frame?: boolean }[];
   guess?: LatLng;
   onGuess: (p: LatLng) => void;
   disabled?: boolean;
@@ -156,6 +163,8 @@ export function GuessMap({
   truthRef.current = truth;
   const opponentRef = useRef(opponent);
   opponentRef.current = opponent;
+  const othersRef = useRef(others);
+  othersRef.current = others;
   const selfNameRef = useRef(selfName);
   selfNameRef.current = selfName;
   const atlasRef = useRef(atlas);
@@ -185,6 +194,9 @@ export function GuessMap({
   const truthKey = truth ? `${truth.latitude},${truth.longitude}` : "";
   const guessKey = guess ? `${guess.latitude},${guess.longitude}` : "";
   const opponentKey = opponent ? `${opponent.guess.latitude},${opponent.guess.longitude},${opponent.name}` : "";
+  const othersKey = (others ?? [])
+    .map((o) => `${o.id}:${o.guess.latitude},${o.guess.longitude}:${o.label ? o.name : ""}:${o.frame ? 1 : 0}`)
+    .join("|");
 
   /** Padding that keeps framed content clear of the toolbar / bottom bar. */
   function framePad(): { paddingTopLeft: [number, number]; paddingBottomRight: [number, number] } {
@@ -482,7 +494,8 @@ export function GuessMap({
     revealRafs.current = [];
     for (const layer of revealLayers.current) layer.remove();
     revealLayers.current = [];
-    for (const key of ["truth", "opp"] as const) {
+    for (const key of Object.keys(pins.current)) {
+      if (key !== "truth" && key !== "opp" && !key.startsWith("other:")) continue;
       pins.current[key]?.remove();
       delete pins.current[key];
     }
@@ -541,6 +554,18 @@ export function GuessMap({
     if (guessKey && currentGuess) placePin("you", currentGuess, "you", selfNameRef.current || "You");
     placePin("truth", currentTruth, "truth", "Answer");
     if (opponentKey && currentOpponent) placePin("opp", currentOpponent.guess, "opp", currentOpponent.name);
+    // A party's other pins land one after another (classic.css: .atlas-pin-party).
+    const currentOthers = othersKey ? (othersRef.current ?? []) : [];
+    currentOthers.forEach((other, i) => {
+      const key = `other:${other.id}`;
+      placePin(key, other.guess, "opp", other.label ? other.name : undefined);
+      const el = pins.current[key]?.getElement()?.querySelector<HTMLElement>(".atlas-pin");
+      if (el) {
+        el.classList.add("atlas-pin-party");
+        el.classList.toggle("is-named", Boolean(other.label));
+        el.style.setProperty("--i", String(Math.min(i, 19)));
+      }
+    });
 
     const animateArc = (
       pts: [number, number][],
@@ -621,6 +646,7 @@ export function GuessMap({
     const framePts: LatLng[] = [currentTruth];
     if (guessKey && currentGuess) framePts.push(currentGuess);
     if (opponentKey && currentOpponent) framePts.push(currentOpponent.guess);
+    for (const other of currentOthers) if (other.frame) framePts.push(other.guess);
     const b = L.latLngBounds(toLatLngs(framePts));
     if (guessKey && currentGuess) {
       const arc = toLatLngs(geodesicPoints(currentGuess, currentTruth, 64));
@@ -668,7 +694,9 @@ export function GuessMap({
       window.clearTimeout(settle);
       revealFrameRef.current = null;
     };
-  }, [reveal, truthKey, guessKey, opponentKey, reducedMotion]);
+    // `status`: a map built while a reveal is already up (a reload or a
+    // reconnect mid-reveal) draws its pins once it is ready.
+  }, [reveal, truthKey, guessKey, opponentKey, othersKey, reducedMotion, status]);
 
   const regionButtons: { id: "ZA" | "NL" | "world"; label: string; name: string }[] = [
     ...((!atlas || atlasIncludes(atlas, "ZA"))

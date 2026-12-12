@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { matchSocketUrl, queueCommand } from "./transport.ts";
-import type { ClientMessage } from "./wire.ts";
+import { parseClientMessage, type ClientMessage } from "./wire.ts";
 
 const identity = { playerId: "p-1", name: "Traveler" };
 
@@ -93,3 +93,22 @@ describe("room URL rules", () => {
   });
 });
 
+
+describe("party rooms", () => {
+  it("say so in the socket URL; a duel does not", () => {
+    const base = { playerId: "p1", name: "Ada" };
+    assert.equal(
+      new URL(matchSocketUrl("https://m.example", "abc234", { ...base, party: true })).searchParams.get("party"),
+      "1",
+    );
+    assert.equal(new URL(matchSocketUrl("https://m.example", "abc234", base)).searchParams.has("party"), false);
+  });
+
+  it("accept a goodbye that is sent once and never replayed", () => {
+    // Leave gives the seat up at once; replaying it after a reconnect would
+    // throw the same player out of the room they just came back to.
+    const bye = parseClientMessage({ t: "leave" });
+    assert.deepEqual(bye, { t: "leave" });
+    assert.deepEqual(queueCommand([], bye!), []);
+  });
+});

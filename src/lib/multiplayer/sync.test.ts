@@ -39,3 +39,43 @@ test('wire protocol rejects unknown messages, invalid coordinates, malformed sna
  assert.equal(isWireMessage({t:'snapshot',state:{}}),false);
  assert.equal(isWireMessage({t:'snapshot',state:toPublicSnapshot(room()),sentAt:100}),true);
 });
+import {missesHistory, slimSnapshot} from './sync.ts';
+function party(n:number){
+ let s=reduce(createLobbyState(),{type:'CREATE_DUEL',playerId:'host',name:'Host',seed:11,roomCode:'PARTY9',matchLength:'escape',party:true,now:0});
+ for(let i=1;i<n;i++)s=reduce(s,{type:'PLAYER_JOIN',playerId:`g${i}`,name:`G${i}`,now:i});
+ return reduce(s,{type:'START_MATCH',now:50});
+}
+function playRound(s:ReturnType<typeof party>,t:number){
+ if(s.phase==='round_intro')s=reduce(s,{type:'INTRO_DONE',now:t});
+ for(const p of s.players){s=reduce(s,{type:'PLACE_PIN',playerId:p.id,guess:s.truth!,now:t+1000});s=reduce(s,{type:'LOCK',playerId:p.id,now:t+1000});}
+ return s;
+}
+test('slim party snapshots carry one round record and rebuild the full history on the guest',()=>{
+ let host=party(4);let guest=createLobbyState();
+ for(let q=0;q<4;q++){
+  host=playRound(host,1000+q*100000);
+  const slim=slimSnapshot(toPublicSnapshot(host));
+  assert.equal(slim.state.roundHistory.length,1);assert.equal(slim.historyBase,q);
+  assert.equal(missesHistory(guest,slim),false);
+  guest=mergeHostSnapshot(guest,slim.state,'g1',slim.historyBase);
+  assert.deepEqual(guest.roundHistory,host.roundHistory);
+  host=reduce(host,{type:'CONTINUE',now:2000+q*100000});
+ }
+});
+test('a guest who missed a round, or holds another match, asks for a whole snapshot',()=>{
+ let host=party(3);const late=createLobbyState();
+ host=playRound(host,1000);host=reduce(host,{type:'CONTINUE',now:50000});host=playRound(host,100000);
+ const slim=slimSnapshot(toPublicSnapshot(host));
+ assert.equal(slim.historyBase,1);assert.equal(missesHistory(late,slim),true);
+ const other={roundHistory:[{...host.roundHistory[0],locationId:'somewhere_else'}]};
+ assert.equal(missesHistory(other,slim),true);
+ const whole=toPublicSnapshot(host);
+ assert.equal(mergeHostSnapshot(late,whole,'g1').roundHistory.length,2);
+});
+test('wire protocol knows beats and slim snapshots',()=>{
+ assert.equal(isWireMessage({t:'beat',seq:4,sentAt:10}),true);
+ assert.equal(isWireMessage({t:'beat',seq:-1,sentAt:10}),false);
+ const slim=slimSnapshot(toPublicSnapshot(playRound(party(3),1000)));
+ assert.equal(isWireMessage({t:'snapshot',sentAt:1,...slim}),true);
+ assert.equal(isWireMessage({t:'snapshot',sentAt:1,state:slim.state,historyBase:-2}),false);
+});

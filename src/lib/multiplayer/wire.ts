@@ -33,6 +33,8 @@ export const clientMessageSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("continue"), questionIndex }),
   z.object({ t: z.literal("rematch") }),
   z.object({ t: z.literal("ping") }),
+  /** Leaving on purpose (a party's Leave): the seat is given up now, not after the grace. */
+  z.object({ t: z.literal("leave") }),
 ]);
 
 export type ClientMessage = z.infer<typeof clientMessageSchema>;

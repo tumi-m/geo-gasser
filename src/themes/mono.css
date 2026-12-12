@@ -722,6 +722,8 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .street-view-home {background:#000;border:1px solid #fff;color:#fff;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
 .street-view-missing {background:#000}
 .host-silent {background:#000;border:1px solid #fff;color:#fff}
+.host-silent.is-final {background:#000;border:1px solid #fff;box-shadow:0 0 0 100vmax #000000cc}
+.host-silent.is-final button {background:#fff;color:#000;border-color:#fff}
 .view-source {background:#000;border:1px solid #fff;padding:0}
 .view-source button {height:36px;padding:0 14px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#fff}
 .view-source button + button {border-left:1px solid #fff}
@@ -867,3 +869,43 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .faceoff-rule,.faceoff-hint {left:50%;right:auto;width:max-content;max-width:calc(100% - 32px);padding:6px 12px;transform:translateX(-50%);color:#fff;background:#000;border:1px solid #fff;text-shadow:none}
 .hud-streak-flame {border-radius:0;color:#000;background:var(--color-accent);box-shadow:none}
 .tally-damage {font-family:var(--font-mono);color:var(--color-accent);text-shadow:none}
+/* Party rooms in Mono: hairlines, squares, ink. */
+.party-seat,.party-row,.party-hud,.party-hud-locked,.reveal-wait {border-radius:0}
+.party-seat {border-color:var(--color-rule);background:var(--color-bg)}
+.party-seat.is-you {border-color:var(--color-fg);background:var(--color-bg);box-shadow:inset 3px 0 0 var(--color-accent)}
+.party-seat-host {border-radius:0;color:var(--color-bg);background:var(--color-fg);font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.08em;font-size:10px}
+.party-row {border-color:var(--color-rule);background:var(--color-bg)}
+.party-row.is-you {border-color:var(--color-fg);background:var(--color-bg);box-shadow:inset 3px 0 0 var(--color-accent)}
+.party-row.is-first .party-rank {color:var(--color-fg)}
+.party-rank,.party-total,.party-round,.party-move {font-family:var(--font-mono)}
+.party-round {color:#c24000}
+/* On the black playing screen the deep orange is too dim: the brighter one reads. */
+.match-stage .party-round {color:var(--color-accent)}
+.party-move.is-up {color:#0a7a3a}
+.party-move.is-down {color:#c0271b}
+/* The same arrows on the black playing screen need the bright pair. */
+.match-stage .party-move.is-up {color:#6fe39a}
+.match-stage .party-move.is-down {color:#ff8a7e}
+.party-hud {background:#000;border-color:#ffffff59}
+.party-hud-rank strong,.party-hud-rank,.party-hud-total {color:#fff;font-family:var(--font-mono)}
+.party-hud-locked {color:#fff;background:#ffffff1f}
+.reveal-countdown {border-radius:0}
+.rollcall {background:#000}
+.rollcall-count,.rollcall-rule,.rollcall-kicker,.rollcall-hint {font-family:var(--font-mono)}
+.rollcall-grid li.is-you .rollcall-face {border-radius:0;box-shadow:0 0 0 3px var(--color-accent)}
+.rollcall-host {border-radius:0;color:#000;background:#fff}
+.party-splash {background:#000000f2}
+.party-splash-banner {--per:.62}
+.party-splash .party-row {border-color:#ffffff40;background:#000}
+.party-splash .party-row.is-you {border-color:#fff;box-shadow:inset 3px 0 0 var(--color-accent)}
+.party-splash .party-name,.party-splash .party-total,.party-splash .party-podium-name {color:#fff}
+.party-splash .party-rank,.party-splash .party-you,.party-splash-mine,.party-splash-heading {color:#ffffffb0}
+.party-splash .party-round,.party-splash .party-podium-points,.party-splash-mine strong {color:var(--color-accent)}
+.party-splash .party-move.is-up {color:#6fe39a}
+.party-splash .party-move.is-down {color:#ff8a7e}
+.party-podium-crown {color:var(--color-accent)}
+.party-podium-step,.party-podium li.is-place-1 .party-podium-step,.party-podium li.is-place-3 .party-podium-step {border-radius:0;color:var(--color-bg);background:var(--color-fg);font-family:var(--font-mono)}
+.party-podium li.is-place-1 .party-podium-step {background:var(--color-accent);color:#000}
+.party-podium.is-final .party-podium-points {font-family:var(--font-mono)}
+.party-podium li.is-you .party-podium-name {color:#c24000}
+.party-splash .party-podium li.is-you .party-podium-name {color:var(--color-accent)}
