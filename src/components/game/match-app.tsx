@@ -230,18 +230,22 @@ export function MatchApp({
   const matchServerUrl =
     (import.meta.env.VITE_MATCH_SERVER_URL as string | undefined)?.trim() || "";
   const serverMode = mode === "duel" && duelKind === "online" && Boolean(matchServerUrl);
-  const playerIdRef = useRef<string>("");
-  if (!playerIdRef.current && typeof window !== "undefined") {
-    const key = "atlas-player-id";
+  // This browser's secret for the match server, which hashes it into the
+  // player id everyone sees. It is a credential: never shown, never sent to
+  // another player, and not an id (the server's welcome gives that).
+  const playerKeyRef = useRef<string>("");
+  if (!playerKeyRef.current && typeof window !== "undefined") {
+    const key = "atlas-player-key";
     try {
-      playerIdRef.current = sessionStorage.getItem(key) ?? "";
+      playerKeyRef.current = sessionStorage.getItem(key) ?? "";
     } catch {
       /* Storage may be unavailable. */
     }
-    if (!playerIdRef.current) {
-      playerIdRef.current = `p-${Math.random().toString(36).slice(2, 10)}`;
+    if (!playerKeyRef.current) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      playerKeyRef.current = `k-${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
       try {
-        sessionStorage.setItem(key, playerIdRef.current);
+        sessionStorage.setItem(key, playerKeyRef.current);
       } catch {
         /* Keep the in-memory identity. */
       }
@@ -256,13 +260,16 @@ export function MatchApp({
     enabled: mode === "duel" && duelKind === "online" && Boolean(roomCode) && !serverMode,
     // A party's guests connect to the host only: 19 links, not 190.
     star: party,
+    // Once the room exists, its host is whoever the game says, not whoever
+    // holds the relay's lease: the lease only decides who opens a room.
+    hub: state.hostId || null,
   });
   const socket = useMatchRoom({
     url: matchServerUrl || undefined,
     room: roomCode && party ? `PARTY${roomCode}` : roomCode,
     name,
     avatarId,
-    playerId: playerIdRef.current,
+    playerKey: playerKeyRef.current,
     difficulty: settings.difficulty,
     matchLength: settings.matchLength,
     atlas: settings.atlas,
@@ -291,7 +298,8 @@ export function MatchApp({
   const selfId =
     mode === "duel" && duelKind === "online"
       ? serverMode
-        ? socketSelfId || playerIdRef.current
+        ? // Until the server's welcome names this player, nobody is "me".
+          socketSelfId || "p-unseated"
         : p2pSelfId
       : selfIdRef.current;
   const hostRef = useRef(false);
@@ -313,8 +321,8 @@ export function MatchApp({
   }, [settings]);
 
   const adoptSnapshot = useCallback(
-    (incoming: MatchState) => {
-      setState((prev) => mergeHostSnapshot(prev, incoming, selfId));
+    (incoming: MatchState, as = selfId) => {
+      setState((prev) => mergeHostSnapshot(prev, incoming, as));
     },
     [selfId],
   );
@@ -504,11 +512,13 @@ export function MatchApp({
   // Rematch handshake: the guest asks, the host accepts.
   const [rematchAsk, setRematchAsk] = useState<string | null>(null);
   const [rematchSent, setRematchSent] = useState(false);
+  const rematchWord = useRef<WireMessage | null>(null);
   const finished = state.phase === "final_reveal" || state.phase === "match_complete";
   useEffect(() => {
     if (finished) return;
     setRematchAsk(null);
     setRematchSent(false);
+    rematchWord.current = null;
   }, [finished]);
 
   // The host speaks every 2.5 s (the snapshot heartbeat below). A guest who
@@ -523,6 +533,18 @@ export function MatchApp({
   // (the seat removed) would otherwise read as "not seated yet" and the
   // hello that follows would sit them straight back down.
   const leaving = useRef(false);
+  // A rematch request is said again until the host acts on it or the results
+  // are left. Said once, it was lost for good when the host's page happened
+  // to be reloading (a page reads no mail until its room is back), and the
+  // guest's button stayed on "Waiting…". The host ties the request to the
+  // match it was made in, so a repeat can never ask for the wrong one.
+  useEffect(() => {
+    if (!rematchSent || serverMode || hostGone) return;
+    const id = window.setInterval(() => {
+      if (rematchWord.current && !leaving.current) p2pSend(rematchWord.current);
+    }, 2500);
+    return () => window.clearInterval(id);
+  }, [rematchSent, serverMode, hostGone, p2pSend]);
   useEffect(() => {
     if (mode !== "duel" || duelKind !== "online" || serverMode) return;
     const id = window.setInterval(() => {
@@ -549,8 +571,13 @@ export function MatchApp({
       const msg = data as WireMessage;
       if (msg.t === "snapshot") {
         if (hostRef.current || msg.state.hostId !== _from) return;
-        if (p2pHostId && p2pHostId !== _from) return;
-        if (stateRef.current.hostId && stateRef.current.hostId !== _from) return;
+        // A room this page already follows is its host's, whatever the relay
+        // says now: the relay's lease lapses when a host's phone sleeps for
+        // two minutes, and guests who then stopped listening to that host
+        // never heard it again. Before any room is known, the relay's host
+        // is the one to listen to.
+        const follows = stateRef.current.hostId;
+        if (follows ? follows !== _from : p2pHostId && p2pHostId !== _from) return;
         clockOffset.current = msg.sentAt - Date.now();
         lastHostWord.current = Date.now();
         // A slim snapshot leaves out round records this guest should already
@@ -564,7 +591,7 @@ export function MatchApp({
       }
       if (msg.t === "beat") {
         if (hostRef.current) return;
-        if (stateRef.current.hostId !== _from || (p2pHostId && p2pHostId !== _from)) return;
+        if (stateRef.current.hostId !== _from) return;
         clockOffset.current = msg.sentAt - Date.now();
         lastHostWord.current = Date.now();
         // The host has moved on past what this guest has seen: catch up.
@@ -580,6 +607,11 @@ export function MatchApp({
           dispatch({ type: "PLAYER_LEAVE", playerId: _from, now: Date.now() });
         return;
       }
+      // Mail read before this page has its room is not kept for later: the
+      // relay holds a minute of it, and to a host opening a fresh room that
+      // minute is the last room's (a broadcast hello would seat a guest who
+      // was told the party ended). Whoever still wants something says it
+      // again: hellos, locks and rematch requests all repeat until answered.
       if (!hostRef.current) return;
       const now = Date.now();
       if (msg.t === "hello") {
@@ -618,9 +650,11 @@ export function MatchApp({
   useEffect(() => {
     if (!serverMode) return;
     return socketOnMessage({
-      onWelcome: (_id, snapshot, sentAt) => {
+      onWelcome: (id, snapshot, sentAt) => {
         if (sentAt) clockOffset.current = sentAt - Date.now();
-        adoptSnapshot(snapshot as MatchState);
+        // The welcome is what names this player: the first one arrives
+        // before this screen has rendered with the id it carries.
+        adoptSnapshot(snapshot as MatchState, id);
       },
       onSnapshot: (snapshot, sentAt) => {
         if (leaving.current) return;
@@ -724,11 +758,11 @@ export function MatchApp({
   }, [mode, duelKind, serverMode, p2pSend, selfId, name, avatarId, seated, away, p2pHostId, refusal, hostGone]);
 
   // On the match server a seat is given when the socket connects. A visitor
-  // the party turned away (full, or already playing) who is still watching
-  // asks again once a seat frees up or the host calls the party back.
+  // the room turned away (full, or already playing) who is still watching
+  // asks again once a seat frees up or the room is called back for another
+  // match: a duel as much as a party.
   const onlooker =
     serverMode &&
-    isParty(state) &&
     Boolean(state.hostId) &&
     !seated &&
     !refusal &&
@@ -1014,6 +1048,17 @@ export function MatchApp({
     state.phase === "round_intro" &&
     state.questionIndex === 0 &&
     faceoffDone !== state.seed;
+  // A guest never learns the seed (every match it sees reads 0), so the
+  // per-match flags are also cleared as a match ends and the next begins: a
+  // rematch gets its face-off, and last match's record stamp stays with it.
+  const inResults = state.phase === "final_reveal" || state.phase === "match_complete";
+  useEffect(() => {
+    if (inResults) setFaceoffDone(null);
+    else {
+      setBeatBest(null);
+      setCareerAward(null);
+    }
+  }, [inResults]);
   const showingReveal =
     state.phase === "round_reveal" ||
     state.phase === "round_expired" ||
@@ -1440,11 +1485,15 @@ export function MatchApp({
       });
   }, [mode, duelKind, serverMode, socketSend, dispatch, p2pSend, selfId]);
 
-  // P2P has no delivery guarantee, so an unacknowledged lock is retried until
-  // the host's snapshot shows it. The socket transport replays from its own
-  // outbox instead, and needs no polling.
+  // Neither transport guarantees delivery, so an unacknowledged lock is said
+  // again until the room shows it. The socket's outbox only holds what was
+  // issued while the socket was down: a lock written to a socket whose link
+  // then died under it was lost, and the player sat on "Sending your guess"
+  // with no button until the round expired and scored nothing. Saying it
+  // twice is safe: a locked seat ignores a second lock, and a lock for a
+  // place the room has left is dropped.
   useEffect(() => {
-    if (serverMode || !pendingLock || you?.locked || state.revealed) return;
+    if (!pendingLock || you?.locked || state.revealed) return;
     if (
       !matchesQuestion(
         { roundStartedAtMs: state.roundStartedAtMs, questionIndex: state.questionIndex },
@@ -1452,7 +1501,10 @@ export function MatchApp({
       )
     )
       return;
-    const id = window.setInterval(() => p2pSend({ t: "lock", ...pendingLock }), 900);
+    const again = serverMode
+      ? () => socketSend({ t: "lock", lat: pendingLock.lat, lng: pendingLock.lng, questionIndex: pendingLock.questionIndex })
+      : () => p2pSend({ t: "lock", ...pendingLock });
+    const id = window.setInterval(again, serverMode ? 2000 : 900);
     return () => window.clearInterval(id);
   }, [
     serverMode,
@@ -1462,6 +1514,7 @@ export function MatchApp({
     state.revealed,
     you?.locked,
     p2pSend,
+    socketSend,
   ]);
 
   const quit = () => {
@@ -1605,6 +1658,7 @@ export function MatchApp({
         roomCode={roomCode}
         onHome={quit}
         onOwn={() => navigate(isParty(state) ? "/party" : "/duel")}
+        notice={hostNotice ? { text: hostNotice, final: hostGone } : null}
       />
     );
   }
@@ -1646,6 +1700,9 @@ export function MatchApp({
     const failed = p2pPeers.some((peer) => peer.connectionState === "failed");
     const lobbyRival =
       state.players.length === 2 ? state.players.find((p) => p.id !== selfId) : undefined;
+    // A match starts with two players who are here: a seat whose player has
+    // dropped away is not one, and Start did nothing when pressed.
+    const lobbyReady = state.players.filter((p) => p.connected).length >= 2;
     return (
       <main className="relative min-h-dvh overflow-hidden bg-bg px-5 py-10 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         {/* The world waits with you: a dotted Earth turns behind the room. */}
@@ -1777,18 +1834,28 @@ export function MatchApp({
           <p className="sr-only" role="status">
             {lobbyRival ? `${lobbyRival.name} is here` : ""}
           </p>
-          {!hostRef.current && state.players.length === 2 && !serverMode && (
-            <p role="status" className="mt-6 text-center text-sm text-muted">
-              Both players are here. Waiting for the host to start.
+          {/* A guest whose host has gone quiet is told so here too, not left
+              reading "waiting for the host to start" for good. */}
+          {!hostRef.current && !serverMode && hostNotice ? (
+            <p role="status" className="mt-6 text-center text-sm text-fg">
+              {hostNotice}
             </p>
+          ) : (
+            !hostRef.current &&
+            state.players.length === 2 &&
+            !serverMode && (
+              <p role="status" className="mt-6 text-center text-sm text-muted">
+                Both players are here. Waiting for the host to start.
+              </p>
+            )
           )}
           {hostRef.current && !serverMode && (
             <Button
-              className={cn("mt-8 w-full", state.players.length === 2 && "start-ready")}
-              disabled={state.players.length < 2}
+              className={cn("mt-8 w-full", lobbyReady && "start-ready")}
+              disabled={!lobbyReady}
               onClick={() => dispatch({ type: "START_MATCH", now: Date.now() })}
             >
-              {state.players.length < 2 ? "Start when they join" : "Start match"}
+              {lobbyReady ? "Start match" : "Start when they join"}
             </Button>
           )}
           <Button variant="secondary" className="mt-3 w-full" onClick={() => navigate("/duel/bot")}>
@@ -1821,12 +1888,13 @@ export function MatchApp({
             return;
           }
           if (mode === "duel" && duelKind === "online" && !hostRef.current) {
-            p2pSend({
+            rematchWord.current = {
               t: "rematch",
               nextSeed: seed,
               roundStartedAtMs: state.roundStartedAtMs,
               questionIndex: state.questionIndex,
-            });
+            };
+            p2pSend(rematchWord.current);
             setRematchSent(true);
             return;
           }

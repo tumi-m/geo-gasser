@@ -519,11 +519,14 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
         isParty(state) && state.hostId === event.playerId
           ? (players.find((p) => p.connected)?.id ?? state.hostId)
           : state.hostId;
-      // Before a match (or between two), a leaver gives the seat back.
+      // Before a match (or between two), a leaver gives the seat back, in a
+      // duel as in a party: a seat kept for a rival who dropped away looked
+      // taken (Start enabled, "both players are here") while the rival, back
+      // on the page, saw itself seated and never asked to be let in again.
       if (
         state.phase === "waiting_for_players" ||
         state.phase === "lobby" ||
-        (isParty(state) && state.phase === "rematch_pending")
+        state.phase === "rematch_pending"
       ) {
         return { ...state, hostId, players: players.filter((p) => p.id !== event.playerId), seq: state.seq + 1 };
       }
@@ -722,7 +725,12 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
       });
       const wanted = event.matchLength ?? state.matchLength;
       const length = rules.party ? partyLength(wanted) : wanted;
-      const plan = planFor(state.mode, rules, event.seed, length, event.atlas ?? state.atlas, event.avoidLocationIds, streetView);
+      // The places just played are the freshest of all, whoever deals: the
+      // match server knows no one's recent list, and everyone in the room has
+      // just seen these answers.
+      const justPlayed = state.roundHistory.map((r) => r.locationId).reverse();
+      const avoid = [...new Set([...justPlayed, ...(event.avoidLocationIds ?? [])])];
+      const plan = planFor(state.mode, rules, event.seed, length, event.atlas ?? state.atlas, avoid, streetView);
       const opts = matchOptions(event.difficulty ?? state.timeDifficulty, length);
       // A rematch never resurrects an absent seat: disconnected players are
       // dropped so the room waits for a real opponent instead of a ghost.

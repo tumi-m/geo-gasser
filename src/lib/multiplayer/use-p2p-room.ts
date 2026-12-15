@@ -7,6 +7,8 @@ export interface UseP2PRoomOptions {
   enabled?: boolean;
   /** Guests connect to the host only (party rooms). */
   star?: boolean;
+  /** The host this game follows, once known (see P2PRoom.setHub). */
+  hub?: string | null;
 }
 
 export interface P2PRoomHandle {
@@ -54,6 +56,12 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
   );
 
   const enabled = options.enabled !== false;
+  const hub = options.hub ?? null;
+  const hubRef = useRef(hub);
+  hubRef.current = hub;
+  useEffect(() => {
+    roomRef.current?.setHub(hub);
+  }, [hub]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -74,6 +82,7 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
       onError: setError,
     });
     roomRef.current = p2p;
+    p2p.setHub(hubRef.current);
     void p2p.join();
     return () => {
       roomRef.current = null;

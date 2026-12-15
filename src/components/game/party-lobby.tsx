@@ -189,9 +189,10 @@ export function PartyLobby({ invite, onJoin }: { invite?: string; onJoin?: () =>
               type="button"
               className="party-setup atlas-rise atlas-rise-4 mt-5"
               onClick={() => setShowSettings(true)}
-              aria-label="Change the game setup"
             >
               <SlidersHorizontal size={14} aria-hidden />
+              {/* The name a screen reader hears holds the setup it shows. */}
+              <span className="sr-only">Change the game setup: </span>
               <span>
                 {atlasLabel(settings.atlas)} · {places} places · {DIFFICULTY_SECONDS[settings.difficulty]}s each
               </span>
@@ -207,9 +208,14 @@ export function PartyLobby({ invite, onJoin }: { invite?: string; onJoin?: () =>
       </div>
       {showSettings && loaded && (
         <SettingsPanel
-          settings={settings}
+          // The lobby's own name and bot fields and the panel's You tab edit
+          // the same two things: each shows the other's latest, or Start
+          // would save whichever was typed first.
+          settings={{ ...settings, displayName: name, avatarId }}
           onChange={(next) => {
             setSettings(next);
+            setName(next.displayName);
+            setAvatarId(sanitizeAvatar(next.avatarId));
             saveSettings(next);
             void applyTheme(next.theme);
           }}

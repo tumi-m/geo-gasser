@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { applyRoomCommand, roundDeadlineMs, type RoomCommand } from "./room.ts";
+import { applyRoomCommand, partyAdvanceMs, roundDeadlineMs, type RoomCommand } from "./room.ts";
 import { createLobbyState, reduce } from "../game/machine.ts";
 
 const now = 5_000_000;
@@ -169,3 +169,29 @@ describe("rules in a room", () => {
   });
 });
 
+
+describe("a rematch on the match server", () => {
+  /** A two-player Escape party on the server, played to its results. */
+  function playedParty(seed: number) {
+    let t = 1_000_000;
+    let s = applyRoomCommand(createLobbyState(), { t: "join", playerId: "host", name: "Host", roomCode: "P", seed, party: true, matchLength: "escape", now: t });
+    s = applyRoomCommand(s, { t: "join", playerId: "g1", name: "G1", now: t });
+    s = applyRoomCommand(s, { t: "start", playerId: "host", now: (t += 10) });
+    while (s.phase !== "final_reveal") {
+      if (s.phase === "round_intro") s = applyRoomCommand(s, { t: "intro", playerId: "host", now: (t += 10) });
+      else if (roundDeadlineMs(s) != null) s = applyRoomCommand(s, { t: "timeout", now: (t = roundDeadlineMs(s)!) });
+      else s = applyRoomCommand(s, { t: "advance", now: (t = partyAdvanceMs(s)!) });
+    }
+    return s;
+  }
+
+  it("never deals a place the room has just played (the server knows no one's recent list)", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const done = playedParty(seed);
+      const played = done.roundHistory.map((r) => r.locationId);
+      const again = applyRoomCommand(done, { t: "rematch", playerId: "host", seed: seed * 7919 + 13, now: 9_000_000 });
+      assert.ok(again.locationIds.length > 0);
+      assert.deepEqual(again.locationIds.filter((id) => played.includes(id)), [], `seed ${seed}`);
+    }
+  });
+});

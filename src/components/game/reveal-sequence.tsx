@@ -89,13 +89,15 @@ export function RevealOverlay({
       )}
     >
       {/* The card can scroll on a short screen, and a guest in a party has no
-          button in it: it takes focus itself so the keyboard can scroll it. */}
+          button in it: it takes focus itself so the keyboard can scroll it.
+          Its height stops under the HUD: a tall card (a party board adds rows)
+          used to climb over Settings, the only way out of a party mid-match. */}
       <div
         ref={cardRef}
         role="region"
         aria-label={`${roundLabel} result`}
         tabIndex={0}
-        className={cn("reveal-card atlas-rise focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-events-auto max-h-[calc(100dvh-var(--atlas-map-reveal-h)-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-border p-3 shadow-[var(--shadow-panel)] sm:p-4", mono ? "bg-bg" : "bg-bg/92")}>
+        className={cn("reveal-card atlas-rise focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-events-auto max-h-[calc(100dvh-var(--atlas-map-reveal-h)-var(--atlas-hud-h,4.5rem)-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-border p-3 shadow-[var(--shadow-panel)] sm:p-4", mono ? "bg-bg" : "bg-bg/92")}>
         {/* Very short screens (iPhone SE): Continue sits beside the title, not under it. */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between [@media(max-height:700px)]:flex-row [@media(max-height:700px)]:items-start [@media(max-height:700px)]:justify-between">
           <div className="min-w-0 text-left">

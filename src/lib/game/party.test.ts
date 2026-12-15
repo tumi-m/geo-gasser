@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createLobbyState, reduce, toPublicSnapshot } from "./machine.ts";
-import { lockedCount, ordinal, partyStandings } from "./party.ts";
+import { lockedCount, ordinal, partyStandings, roundPlaceNote } from "./party.ts";
 import { isParty, PARTY_ADVANCE_SEC, PARTY_INTRO_MAX_SEC, PARTY_MAX_PLAYERS, partyLength, placeByPlace, seatLimit } from "./rules.ts";
 import { applyRoomCommand, partyAdvanceMs } from "../multiplayer/room.ts";
 import { mergeHostSnapshot, slimSnapshot } from "../multiplayer/sync.ts";
@@ -104,6 +104,36 @@ describe("party rooms", () => {
     assert.equal(row("p3").roundRank, 1);
     // Before the reveal there is nothing to show yet.
     assert.ok(partyStandings(started(3).players, false).every((r) => r.moved === 0 && r.roundRank === 0));
+  });
+
+  it("share a round's place between players level on its points", () => {
+    let s = started(5);
+    // p1 and p2 drop the pin on the spot early on: the full points each.
+    for (const [id, at] of [["p1", now + 1_000], ["p2", now + 2_000]] as const) {
+      s = reduce(s, { type: "PLACE_PIN", playerId: id, guess: s.truth!, now: at });
+      s = reduce(s, { type: "LOCK", playerId: id, now: at });
+    }
+    // p3, p4 and p5 never answer.
+    s = reduce(s, { type: "TIMEOUT", now: s.roundStartedAtMs! + s.durationSec * 1000 });
+    const table = partyStandings(s.players, true);
+    const row = (id: string) => table.find((r) => r.id === id)!;
+    assert.equal(row("p1").round, row("p2").round);
+    assert.deepEqual(["p1", "p2", "p3", "p4", "p5"].map((id) => row(id).roundRank), [1, 1, 3, 3, 3]);
+  });
+
+  it("place a player on the round only when they scored on it", () => {
+    const p = (id: string, total: number, round: number) => ({
+      id, name: id, avatarId: "atlas", connected: true, locked: true,
+      totalScore: total, totalDistanceKm: 100, totalResponseMs: 1000,
+      roundScore: { roundScore: round, distanceKm: Infinity, responseMs: 0 } as never,
+    });
+    // Nobody scored: the splash says "No points", and no one "came first".
+    const blank = partyStandings([p("a", 900, 0), p("b", 700, 0), p("c", 500, 0), p("d", 100, 0)], true);
+    assert.deepEqual(blank.map((r) => roundPlaceNote(r, blank.length)), ["", "", "", ""]);
+    const one = partyStandings([p("a", 5000, 5000), p("b", 0, 0), p("c", 0, 0), p("d", 0, 0)], true);
+    assert.deepEqual(one.map((r) => roundPlaceNote(r, one.length)), ["1st this round", "", "", ""]);
+    // Three players read the podium instead.
+    assert.equal(roundPlaceNote(one[0], 3), "");
   });
 
   it("show no moves on the first place, and none for a departure", () => {

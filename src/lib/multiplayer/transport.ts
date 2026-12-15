@@ -6,7 +6,11 @@ import type { ClientMessage } from "./wire.ts";
  */
 
 export interface MatchIdentity {
-  playerId: string;
+  /**
+   * This browser's secret for the room server. The server hashes it into the
+   * public player id; the key itself is never shown to another player.
+   */
+  key: string;
   name: string;
   avatarId?: string;
   difficulty?: string;
@@ -40,7 +44,7 @@ export function matchSocketUrl(base: string, room: string, identity: MatchIdenti
   // An unknown scheme is assumed secure: a downgrade is the failure that is
   // both silent and unfixable from the browser.
   url.protocol = WS_SCHEME[url.protocol] ?? "wss:";
-  url.searchParams.set("playerId", identity.playerId);
+  url.searchParams.set("key", identity.key);
   url.searchParams.set("name", identity.name);
   if (identity.avatarId) url.searchParams.set("avatarId", identity.avatarId);
   if (identity.difficulty) url.searchParams.set("difficulty", identity.difficulty);

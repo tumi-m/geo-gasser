@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Crown, Lock, Minus } from "lucide-react";
-import { audio, ordinal, type Standing } from "@/lib/game";
+import { audio, ordinal, roundPlaceNote, type Standing } from "@/lib/game";
 import { PlayerAvatar } from "./player-avatar";
 import { useCountUp } from "./use-count-up";
 import { useSaidLater } from "./use-said-later";
@@ -332,7 +332,7 @@ export function PartyRoundSplash({
         {mine && (
           <p className="party-splash-mine" aria-hidden>
             You scored <strong className="tabular">+{mine.round.toLocaleString()}</strong>
-            {mine.roundRank > 0 && standings.length > 3 ? ` · ${ordinal(mine.roundRank)} this round` : ""}
+            {roundPlaceNote(mine, standings.length) && ` · ${roundPlaceNote(mine, standings.length)}`}
           </p>
         )}
         {stage === "table" && (

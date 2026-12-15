@@ -1,7 +1,8 @@
 # Security checklist
 
 - [x] Guest play, no accounts
-- [x] Display names sanitised
+- [x] Display names sanitised (by the peer-to-peer host and by the match server)
+- [x] Match server: a socket is identified by a secret key the browser keeps, hashed into its public player id; the ids in a snapshot cannot be used to connect as another player
 - [x] Answer coordinates omitted from public snapshots until reveal
 - [x] Scene files named by opaque ids (`loc_NN.jpg`)
 - [x] Scores computed in the engine, not trusted from the client payload (solo) / host receipt time (duel)

@@ -8,6 +8,11 @@ export interface MatchRoomHandlers {
   onSnapshot?: (state: PublicSnapshot, sentAt?: number) => void;
 }
 
+/** How often the socket asks the server whether it is still there. */
+const PING_MS = 10_000;
+/** A ping unanswered for this long means the link is dead, whatever it reads. */
+const PONG_WAIT_MS = 8_000;
+
 /**
  * WebSocket transport for server-authoritative rooms. The Durable Object owns
  * the match; this hook only carries commands in and snapshots out.
@@ -17,7 +22,8 @@ export function useMatchRoom(options: {
   room?: string;
   name: string;
   avatarId?: string;
-  playerId: string;
+  /** This browser's secret for the room server (transport.ts MatchIdentity). */
+  playerKey: string;
   difficulty?: string;
   matchLength?: string;
   atlas?: unknown;
@@ -56,7 +62,7 @@ export function useMatchRoom(options: {
     return true;
   }, []);
 
-  const { enabled, url, room, playerId } = options;
+  const { enabled, url, room, playerKey } = options;
 
   useEffect(() => {
     if (!enabled || !url || !room) return;
@@ -69,30 +75,36 @@ export function useMatchRoom(options: {
     const connect = () => {
       if (disposed) return;
       const identity = identityRef.current;
-      const wsUrl = matchSocketUrl(url, room, { ...identity, playerId });
+      const wsUrl = matchSocketUrl(url, room, { ...identity, key: playerKey });
 
       const socket = new WebSocket(wsUrl);
       ws = socket;
       socketRef.current = socket;
+      // When this socket last said anything, and when it was last asked to.
+      let heardAt = Date.now();
+      let pingAt = 0;
       socket.onopen = () => {
         retry = 0;
+        heardAt = Date.now();
         setConnected(true);
         const pending = outboxRef.current;
         outboxRef.current = [];
         for (const msg of pending) socket.send(JSON.stringify(msg));
       };
-      socket.onclose = () => {
+      const lost = () => {
         setConnected(false);
         setJoined(false);
         if (socketRef.current === socket) socketRef.current = null;
         // The room holds a dropped seat for a grace window, so a reconnect
-        // with the same player id restores the match instead of forfeiting.
+        // with the same player key restores the match instead of forfeiting.
         if (disposed) return;
         const delay = Math.min(5_000, 400 * 2 ** retry++) + Math.random() * 250;
         retryTimer = window.setTimeout(connect, delay);
       };
+      socket.onclose = lost;
       socket.onerror = () => setConnected(false);
       socket.onmessage = (event) => {
+        heardAt = Date.now();
         let raw: unknown;
         try {
           raw = JSON.parse(String(event.data));
@@ -114,8 +126,26 @@ export function useMatchRoom(options: {
 
       window.clearInterval(ping);
       ping = window.setInterval(() => {
-        if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: "ping" }));
-      }, 20_000);
+        if (socket.readyState !== WebSocket.OPEN) return;
+        // A link can die without a close (a phone changing networks): the
+        // socket then reads OPEN for minutes while the room plays on without
+        // this player and every command goes nowhere. A ping the server never
+        // answered says so: drop the socket and connect again.
+        if (pingAt > heardAt && Date.now() - pingAt > PONG_WAIT_MS) {
+          window.clearInterval(ping);
+          socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
+          try {
+            socket.close();
+          } catch {
+            /* Already gone. */
+          }
+          retry = 0;
+          lost();
+          return;
+        }
+        pingAt = Date.now();
+        socket.send(JSON.stringify({ t: "ping" }));
+      }, PING_MS);
     };
 
     connect();
@@ -129,7 +159,7 @@ export function useMatchRoom(options: {
       outboxRef.current = [];
       ws?.close();
     };
-  }, [enabled, url, room, playerId]);
+  }, [enabled, url, room, playerKey]);
 
   return { selfId, connected, joined, send, onMessage };
 }

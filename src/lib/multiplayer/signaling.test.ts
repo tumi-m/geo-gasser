@@ -151,3 +151,43 @@ test("twenty players in one room share one host and all appear on the roster", a
   const otherMail = await poll(room, ids[7]);
   assert.equal(otherMail.mail.length, 0);
 });
+
+test("a peer that follows a host is never handed the room, and the host takes it back on return", async (t) => {
+  let now = 50_000_000;
+  t.mock.method(Date, "now", () => now);
+  const room = `lease-${crypto.randomUUID()}`;
+  const asGuest = async (peer: string) =>
+    (await handleSignaling(new Request(`http://localhost/api/rtc?room=${room}&peer=${peer}&guest=1`))).json();
+  assert.equal((await poll(room, "p-host")).hostId, "p-host");
+  assert.equal((await asGuest("p-guest")).hostId, "p-host");
+  // The host's phone sleeps for over two minutes; the guest keeps polling.
+  for (let i = 0; i < 26; i++) {
+    now += 5_000;
+    const seen = await asGuest("p-guest");
+    assert.notEqual(seen.hostId, "p-guest", "a guest must not inherit a room it cannot run");
+  }
+  // Nobody holds the room now: the guest is told so, not given it.
+  assert.equal((await asGuest("p-guest")).hostId, undefined);
+  // The host wakes up and has its room back at the first poll.
+  assert.equal((await poll(room, "p-host")).hostId, "p-host");
+  assert.equal((await asGuest("p-guest")).hostId, "p-host");
+});
+
+test("a host who leaves for good gives the room up at once; a refresh keeps it", async (t) => {
+  let now = 70_000_000;
+  t.mock.method(Date, "now", () => now);
+  const room = `ended-${crypto.randomUUID()}`;
+  await poll(room, "p-host");
+  // A refresh: off the roster for a moment, still the room's host.
+  await post({ op: "leave", room, peer: "p-host" });
+  now += 2_000;
+  assert.equal((await poll(room, "p-other")).hostId, "p-host");
+  // Leave for good: the next arrival opens a room of its own straight away.
+  await poll(room, "p-host");
+  await post({ op: "leave", room, peer: "p-host", drop: true });
+  now += 2_000;
+  assert.equal((await poll(room, "p-late")).hostId, "p-late");
+  // A guest's goodbye never frees someone else's room.
+  await post({ op: "leave", room, peer: "p-other", drop: true });
+  assert.equal((await poll(room, "p-third")).hostId, "p-late");
+});

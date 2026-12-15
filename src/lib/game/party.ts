@@ -95,6 +95,15 @@ export function partyStandings(players: readonly Rankable[], revealed: boolean):
       return diff !== 0 ? diff : now.indexOf(a.id) - now.indexOf(b.id);
     })
     .map((p) => p.id);
+  // Level on the round's points is a shared place on the round: a dead heat
+  // has no second, and everyone on +0 is in the same spot.
+  const roundRanks = new Map<string, number>();
+  byRound.forEach((id, i) => {
+    const prev = i > 0 ? byRound[i - 1] : undefined;
+    const p = players.find((x) => x.id === id)!;
+    const q = prev ? players.find((x) => x.id === prev)! : undefined;
+    roundRanks.set(id, q && roundOf(q) === roundOf(p) ? roundRanks.get(prev!)! : i + 1);
+  });
   return order.map((p, i) => {
     const id = p.id;
     return {
@@ -106,7 +115,7 @@ export function partyStandings(players: readonly Rankable[], revealed: boolean):
       total: p.totalScore,
       round: roundOf(p),
       rank: ranks[i],
-      roundRank: revealed ? byRound.indexOf(id) + 1 : 0,
+      roundRank: revealed ? roundRanks.get(id)! : 0,
       moved: revealed ? before.indexOf(id) - i : 0,
     };
   });
@@ -118,6 +127,15 @@ export function ordinal(n: number): string {
   if (tens >= 11 && tens <= 13) return `${n}th`;
   const last = n % 10;
   return `${n}${last === 1 ? "st" : last === 2 ? "nd" : last === 3 ? "rd" : "th"}`;
+}
+
+/**
+ * "2nd this round", said under a player's round points. Only to someone who
+ * scored on the round (a room where nobody scored would tell everyone they
+ * came first), and only in a room big enough for a place to say something.
+ */
+export function roundPlaceNote(row: Pick<Standing, "round" | "roundRank">, players: number): string {
+  return row.round > 0 && row.roundRank > 0 && players > 3 ? `${ordinal(row.roundRank)} this round` : "";
 }
 
 /** How many of the players still here have locked in, for "7 of 12 locked". */

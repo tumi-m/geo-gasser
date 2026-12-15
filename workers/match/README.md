@@ -41,15 +41,29 @@ origin — or a comma-separated list — to refuse rooms opened from another sit
 It can only speak about browsers, which always send `Origin`; a request without
 one is still accepted.
 
+## Who a socket is
+
+The browser keeps a random secret for the tab's session and sends it as `key`
+on the upgrade. The room hashes it (SHA-256) into the player id that every
+snapshot lists and the `welcome` returns as `selfId`. Ids are public, so an id
+is not what proves identity: connecting with someone else's id, as `key` or as
+anything else, gives a stranger's fresh id, never that player's seat. The same
+key is the same player, which is how a refresh gets its seat back inside the
+grace. A socket with no key (or one under 16 characters) is a stranger too.
+
+Names and avatar ids from the upgrade are cleaned with the same
+`sanitizeName` / `sanitizeAvatar` the peer-to-peer host applies.
+
 ## Protocol
 
 Client → server (`src/lib/multiplayer/wire.ts`):
 
 - `hello` — identity travels in the upgrade query string, so a hello seats
-  nobody, with one exception: a party visitor who was turned away (full, or
+  nobody, with one exception: a visitor who was turned away (full, or
   already playing) and is still connected is seated by a hello once the
-  party is back in its room (`waiting_for_players` or `rematch_pending`) and
-  has a seat free. It never opens a room or touches one in play
+  room is back between matches (`waiting_for_players` or `rematch_pending`)
+  and has a seat free, in a duel as in a party. It never opens a room or
+  touches one in play
 - `pin` / `lock` — own coordinates only
 - `intro`, `continue`, `rematch`, `start`, `ping` (in a party, only the host's
   `intro`, `continue`, `rematch` and `start` count)

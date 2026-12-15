@@ -205,6 +205,7 @@ export function RoomRefused({
   roomCode,
   onHome,
   onOwn,
+  notice,
 }: {
   reason: "full" | "started";
   party: boolean;
@@ -212,6 +213,8 @@ export function RoomRefused({
   onHome: () => void;
   /** Start a room of their own instead. */
   onOwn: () => void;
+  /** The host has gone quiet, or ended the party: there is no "next one" to wait for. */
+  notice?: { text: string; final: boolean } | null;
 }) {
   const mono = useMono();
   const what = party ? "party" : "duel";
@@ -228,9 +231,14 @@ export function RoomRefused({
               ? `A party seats ${PARTY_MAX_PLAYERS} players and every seat is taken.`
               : "A duel is for two players, and both seats are taken."
             : party
-              ? "Players cannot join a party once its first place is on screen. Ask the host for the next one."
+              ? `Players cannot join a party once its first place is on screen.${notice?.final ? "" : " Ask the host for the next one."}`
               : "Two players are already in this match."}
         </p>
+        {notice && (
+          <p role="status" className="mt-3 text-sm text-fg">
+            {notice.text}
+          </p>
+        )}
         <div className="mt-6 grid gap-2">
           <Button onClick={onOwn}>{party ? "Start your own party" : "Start your own duel"}</Button>
           <Button variant="ghost" onClick={onHome}>

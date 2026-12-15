@@ -145,6 +145,13 @@ export class P2PRoom {
   private lastPeersFingerprint = "";
   /** The relay's room owner, from the latest poll (the hub of a star). */
   private hostId: string | null = null;
+  /**
+   * The host this peer's game actually follows, once the game knows it (see
+   * setHub). It outranks the relay's lease, which only decides who opens a
+   * room: a lease can lapse while the host's phone sleeps, the game cannot
+   * change hosts.
+   */
+  private pinnedHub: string | null = null;
 
   constructor(opts: P2PRoomOptions) {
     this.opts = opts;
@@ -172,6 +179,24 @@ export class P2PRoom {
       this.pingAll();
       this.watchdog();
     }, PING_INTERVAL_MS);
+  }
+
+  /**
+   * Name the room's real host: the peer whose state this game follows (the
+   * host names itself). From then on the star is built around that peer, and
+   * a peer following someone else polls as a guest, so the relay never hands
+   * it a room it cannot run.
+   */
+  setHub(id: string | null): void {
+    if (this.pinnedHub === id) return;
+    this.pinnedHub = id;
+    // The roster is reconciled on a poll: do not wait out a guest's idle one.
+    if (this.everPolled) this.schedulePoll(FAST_POLL_MS);
+  }
+
+  /** The hub of a star: the game's own host once known, else the relay's. */
+  private hub(): string | null {
+    return this.pinnedHub ?? this.hostId;
   }
 
   close(): void {
@@ -205,8 +230,9 @@ export class P2PRoom {
     if (!targets.length) {
       // No pair yet: the relay carries it. A star guest only ever speaks to
       // the host, so its mail goes to the host and not to the whole room.
-      const hub = this.opts.star && this.hostId && this.hostId !== this.opts.selfId ? this.hostId : undefined;
-      void this.postMail(data, peerId ?? hub);
+      const hub = this.hub();
+      const to = this.opts.star && hub && hub !== this.opts.selfId ? hub : undefined;
+      void this.postMail(data, peerId ?? to);
       return;
     }
     for (const slot of targets) {
@@ -272,6 +298,8 @@ export class P2PRoom {
       name: this.opts.name ?? "",
       since: String(this.cursor),
     });
+    // Following someone else's game: read who holds the room, never take it.
+    if (this.pinnedHub && this.pinnedHub !== this.opts.selfId) params.set("guest", "1");
     const res = await fetch(`/api/rtc?${params}`, { signal: AbortSignal.timeout(10000) });
     if (this.closed) return;
     if (!res.ok) {
@@ -326,9 +354,10 @@ export class P2PRoom {
    * seconds for a whole match is a lot of requests for nothing.
    */
   private idlePollMs(): number {
-    const guest = this.opts.star && this.hostId !== null && this.hostId !== this.opts.selfId;
+    const hub = this.hub();
+    const guest = this.opts.star && hub !== null && hub !== this.opts.selfId;
     if (!guest) return IDLE_POLL_MS;
-    const linked = this.peers.get(this.hostId!)?.info.connectionState === "connected";
+    const linked = this.peers.get(hub!)?.info.connectionState === "connected";
     return linked ? STAR_GUEST_POLL_MS : IDLE_POLL_MS;
   }
 
@@ -366,9 +395,10 @@ export class P2PRoom {
   /** Whether this peer keeps a connection with `peerId` (always, in a mesh). */
   private wants(peerId: string): boolean {
     if (!this.opts.star) return true;
-    // Until the relay has named a host there is no hub to dial.
-    if (!this.hostId) return false;
-    return this.hostId === this.opts.selfId || this.hostId === peerId;
+    // Until a host is known there is no hub to dial.
+    const hub = this.hub();
+    if (!hub) return false;
+    return hub === this.opts.selfId || hub === peerId;
   }
 
   // ── per-pair connection ────────────────────────────────────────────────────

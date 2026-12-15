@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { matchSocketUrl, queueCommand } from "./transport.ts";
 import { parseClientMessage, type ClientMessage } from "./wire.ts";
 
-const identity = { playerId: "p-1", name: "Traveler" };
+const identity = { key: "k-0123456789abcdef", name: "Traveler" };
 
 describe("match socket url", () => {
   it("upgrades http origins to the matching websocket scheme", () => {
@@ -21,7 +21,7 @@ describe("match socket url", () => {
   it("uppercases the room, trims trailing slashes and carries the identity", () => {
     const url = new URL(
       matchSocketUrl("https://match.example.dev//", "abc123", {
-        playerId: "p-1",
+        key: "k-0123456789abcdef",
         name: "Traveler",
         avatarId: "grok",
         difficulty: "hard",
@@ -30,7 +30,10 @@ describe("match socket url", () => {
       }),
     );
     assert.equal(url.pathname, "/room/ABC123");
-    assert.equal(url.searchParams.get("playerId"), "p-1");
+    // The secret key rides the upgrade; the id other players see is the
+    // server's hash of it, so the URL never carries an id to copy.
+    assert.equal(url.searchParams.get("key"), "k-0123456789abcdef");
+    assert.equal(url.searchParams.get("playerId"), null);
     assert.equal(url.searchParams.get("avatarId"), "grok");
     assert.equal(url.searchParams.get("difficulty"), "hard");
     assert.equal(url.searchParams.get("matchLength"), "escape");
@@ -83,7 +86,7 @@ describe("reconnect outbox", () => {
 
 describe("room URL rules", () => {
   it("carries a health duel and a movement rule, and leaves the defaults out", () => {
-    const base = { playerId: "p", name: "N" };
+    const base = { key: "k", name: "N" };
     const url = new URL(matchSocketUrl("https://m.example.dev", "abc", { ...base, duelRule: "health", movement: "nmpz" }));
     assert.equal(url.searchParams.get("duelRule"), "health");
     assert.equal(url.searchParams.get("movement"), "nmpz");
@@ -96,7 +99,7 @@ describe("room URL rules", () => {
 
 describe("party rooms", () => {
   it("say so in the socket URL; a duel does not", () => {
-    const base = { playerId: "p1", name: "Ada" };
+    const base = { key: "k1", name: "Ada" };
     assert.equal(
       new URL(matchSocketUrl("https://m.example", "abc234", { ...base, party: true })).searchParams.get("party"),
       "1",

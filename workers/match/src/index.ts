@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { sanitizeAtlas, type AtlasSpec } from "../../../src/lib/game/atlas.ts";
+import { sanitizeAvatar } from "../../../src/lib/game/avatars.ts";
 import { createLobbyState } from "../../../src/lib/game/machine.ts";
 import { isDuelRule, isMovementRule } from "../../../src/lib/game/rules.ts";
 import type { MatchLengthId, TimeDifficulty } from "../../../src/lib/game/timer.ts";
@@ -11,6 +12,7 @@ import {
   roundDeadlineMs,
   type RoomCommand,
 } from "../../../src/lib/multiplayer/room.ts";
+import { sanitizeName } from "../../../src/lib/multiplayer/protocol.ts";
 import { parseClientMessage, type ServerMessage } from "../../../src/lib/multiplayer/wire.ts";
 
 interface Env {
@@ -50,6 +52,21 @@ function serverMessage(msg: ServerMessage): string {
 
 /** How long a dropped seat is held before the match forfeits it. */
 const LEAVE_GRACE_MS = 5_000;
+
+/**
+ * Who a socket is. The browser keeps a random secret (`key`) and never shows
+ * it to anyone; the id the room uses, and every snapshot lists, is a hash of
+ * it. Ids are public by design, so an id must not be what proves identity:
+ * while it was, anyone holding the room code could connect as a rival and
+ * lock a guess or leave the match for them. No key (or a short one) is a
+ * stranger with a fresh id, who can still take an open seat.
+ */
+async function publicId(key: string | null): Promise<string> {
+  const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (!key || key.length < 16) return `p-${hex(crypto.getRandomValues(new Uint8Array(12)))}`;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key.slice(0, 128)));
+  return `p-${hex(new Uint8Array(digest).slice(0, 12))}`;
+}
 
 function parseDifficulty(raw: string | null): TimeDifficulty | undefined {
   return raw === "easy" || raw === "medium" || raw === "hard" ? raw : undefined;
@@ -165,9 +182,11 @@ export class MatchRoom extends DurableObject<Env> {
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    const playerId = url.searchParams.get("playerId")?.slice(0, 64) || crypto.randomUUID();
-    const name = (url.searchParams.get("name") || "Traveler").slice(0, 24);
-    const avatarId = url.searchParams.get("avatarId")?.slice(0, 24) || undefined;
+    const playerId = await publicId(url.searchParams.get("key"));
+    // The same cleaning the peer-to-peer host gives every name it seats.
+    const name = sanitizeName((url.searchParams.get("name") ?? "").slice(0, 64));
+    const rawAvatar = url.searchParams.get("avatarId")?.slice(0, 24);
+    const avatarId = rawAvatar ? sanitizeAvatar(rawAvatar) : undefined;
 
     this.ctx.acceptWebSocket(server, [playerId]);
     server.serializeAttachment({ playerId, name, avatarId } satisfies Attachment);
@@ -220,12 +239,13 @@ export class MatchRoom extends DurableObject<Env> {
     const now = Date.now();
     switch (msg.t) {
       case "hello": {
-        // Seats are given when a socket connects. A party visitor who was
-        // turned away then (full, or already playing) and is still watching
-        // asks again once a seat frees up or the host calls the party back.
-        // Only then: a hello must never open a room or touch one in play.
+        // Seats are given when a socket connects. A visitor who was turned
+        // away then (full, or already playing) and is still watching asks
+        // again once a seat frees up or the room is called back for another
+        // match, in a duel as in a party. Only then: a hello must never open
+        // a room or touch one in play.
         const state = await this.hydrate();
-        if (!state.party || !state.hostId) return;
+        if (!state.hostId) return;
         if (state.phase !== "waiting_for_players" && state.phase !== "rematch_pending") return;
         if (state.players.some((p) => p.id === att.playerId)) return;
         return this.apply({

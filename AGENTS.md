@@ -275,3 +275,37 @@ Rules this repo has already paid for:
 - **Both transports need the same way back in.** P2P re-announces a
   turned-away visitor when a seat frees; the match server seated people only
   when the socket opened. The server now seats such a visitor on `hello`.
+- **A public id is not a credential.** The match server took a socket's
+  identity from a `playerId` every snapshot lists: anyone with the room code
+  could connect as a rival and lock or leave for them. The browser now keeps
+  a secret key, and the id everyone sees is the server's hash of it.
+- **A lease opens a room; it does not run one.** The relay's host lease
+  lapses after two quiet minutes, and the first guest to poll inherited a
+  room it could not run while everyone stopped listening to the host who
+  could. Once a game knows its host it follows that host, and a peer that
+  follows someone polls as a guest and is never given the room.
+- **An outbox for a closed socket does not cover an open one that died.**
+  A lock written to a socket whose link then dropped was lost, and the
+  player sat on "Sending your guess" until the round scored nothing. An
+  unconfirmed lock is now said again until the room shows it, and a ping the
+  server never answers reconnects the socket.
+- **Every client needs the key a screen is keyed on.** Guests never learn
+  the seed, so anything keyed by it (the face-off, the record stamp) saw
+  every match in a room as the same match. Clear per-match state on the
+  match's own start and end.
+- **A place is for someone who earned one.** Ties share a round's place, and
+  a player who scored nothing on a round is not placed on it: "No points"
+  above "1st this round" reads as a bug because it is one.
+- **Say it again, do not save it up.** A one-off request (a rematch) was
+  lost when the host's page was reloading. Keeping early mail for later
+  looked like the fix and was a regression: the relay holds a minute of
+  mail, so a host opening a fresh room read the last room's hellos and
+  seated guests who had been told the party was over. Anything that matters
+  is repeated until the room answers; mail read before the room exists is
+  dropped.
+- **Run every scenario before the push, not the ones near the change.** That
+  regression passed the unit tests, the gates and the probe written for the
+  fix. Only the full scenario run (a host pressing Back) caught it.
+- **Test the words through the code that writes them.** A probe that copied
+  the screen's sentence kept failing after the screen was fixed. Wording
+  with a rule in it lives in a function the screen and the test both call.

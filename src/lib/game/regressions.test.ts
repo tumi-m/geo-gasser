@@ -32,3 +32,33 @@ test('hotseat timeout hands over, and second timer never alters first response',
  t=reduce(t,{type:'INTRO_DONE',now:100});t=reduce(t,{type:'PLACE_PIN',playerId:'a',guess:t.truth!,now:1000});t=reduce(t,{type:'LOCK',playerId:'a',now:5100});
  t=reduce(t,{type:'HANDOFF_DONE',now:60000});t=reduce(t,{type:'PLACE_PIN',playerId:'b',guess:t.truth!,now:61000});t=reduce(t,{type:'LOCK',playerId:'b',now:63000});assert.equal(t.players[0].roundScore!.responseMs,5000);assert.ok(t.players[0].roundScore!.timePoints<10000);
 });
+
+test('a duel rival who drops away between matches gives the seat back and can walk in again', () => {
+  let t = 5_000_000;
+  let s = reduce(createLobbyState(), { type: 'CREATE_DUEL', playerId: 'host', name: 'Host', roomCode: 'ABCDEF', seed: 11, now: t, matchLength: 'escape' });
+  s = reduce(s, { type: 'PLAYER_JOIN', playerId: 'guest', name: 'Guest', now: ++t });
+  s = reduce(s, { type: 'START_MATCH', now: ++t });
+  for (let guard = 0; guard < 200 && s.phase !== 'final_reveal'; guard++) {
+    t += 1000;
+    if (s.phase === 'round_intro') s = reduce(s, { type: 'INTRO_DONE', now: t });
+    else if (s.phase === 'round_active' || s.phase === 'waiting_for_opponent') {
+      for (const id of ['host', 'guest']) {
+        s = reduce(s, { type: 'PLACE_PIN', playerId: id, guess: { latitude: 1, longitude: 2 }, now: t });
+        s = reduce(s, { type: 'LOCK', playerId: id, now: t });
+      }
+    } else s = reduce(s, { type: 'CONTINUE', now: t });
+  }
+  assert.equal(s.phase, 'final_reveal');
+  s = reduce(s, { type: 'REMATCH', seed: 99, now: (t += 1000) });
+  assert.equal(s.phase, 'rematch_pending');
+  // The rival's phone sleeps; the host's ghost timer says they left.
+  s = reduce(s, { type: 'PLAYER_LEAVE', playerId: 'guest', now: (t += 40_000) });
+  assert.deepEqual(s.players.map((p) => p.id), ['host'], 'no seat is kept for someone who is not there');
+  // Start cannot be pressed into nothing...
+  assert.equal(reduce(s, { type: 'START_MATCH', now: ++t }), s);
+  // ...and the rival, back on the page with no seat, says hello and is let in.
+  s = reduce(s, { type: 'PLAYER_JOIN', playerId: 'guest', name: 'Guest', now: ++t });
+  assert.deepEqual(s.players.map((p) => [p.id, p.connected]), [['host', true], ['guest', true]]);
+  s = reduce(s, { type: 'START_MATCH', now: ++t });
+  assert.equal(s.phase, 'round_intro');
+});

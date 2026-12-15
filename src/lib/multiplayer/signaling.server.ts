@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { databaseConnectionUrl, requiresSharedRoomStorage } from "../database-config.ts";
-import { HOST_TABLE_SQL, CLAIM_HOST_SQL } from "./room-host.ts";
+import { HOST_TABLE_SQL, CLAIM_HOST_SQL, CURRENT_HOST_SQL } from "./room-host.ts";
 import type { PeerRow, RtcPollResponse, SignalRow } from "./p2p";
 
 const ID = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
@@ -44,6 +44,11 @@ const SIGNAL_TTL_MS = 60_000;
 // Keep ownership through a refresh or short network interruption. Only the
 // owner's polling renews the lease; two invite-only clients can claim an
 // abandoned room without depending on browser navigation history.
+//
+// A peer that already follows a host polls with `guest=1` and is never given
+// the room. Otherwise a host whose phone slept for two minutes lost the lease
+// to the first guest that polled: a guest that cannot host, while everyone
+// else stopped listening to the host who could.
 const HOST_TTL_MS = 120_000;
 
 type MemPeer = { room: string; id: string; name: string; lastSeen: number };
@@ -82,6 +87,11 @@ function claimMemoryHost(room: string, peer: string): string {
   if (host.peer === peer) host.lastSeen = now;
   return host.peer;
 }
+/** Who holds the room, without asking for it (a guest's poll). */
+function memoryHost(room: string): string | undefined {
+  const host = roomHosts.__atlasRoomHosts__?.get(room);
+  return host && Date.now() - host.lastSeen < HOST_TTL_MS ? host.peer : undefined;
+}
 
 function pruneMem() {
   const s = store();
@@ -117,8 +127,9 @@ async function handleGet(url: URL): Promise<Response> {
     });
   if (!parsed.success) return json({ error: "invalid query" }, 400);
   const { room, peer, name, since } = parsed.data;
+  const guest = url.searchParams.get("guest") === "1";
 
-  if (sqlBacked()) return sqlGet(room, peer, name, since);
+  if (sqlBacked()) return sqlGet(room, peer, name, since, guest);
 
   pruneMem();
   const s = store();
@@ -149,7 +160,8 @@ async function handleGet(url: URL): Promise<Response> {
   const mail = page
     .filter((sig) => sig.kind === "mail")
     .map((sig) => ({ id: sig.id, from: sig.from, payload: sig.payload }));
-  const body: RtcPollResponse = { peers, signals, mail, hostId: claimMemoryHost(room, peer) };
+  const hostId = guest ? memoryHost(room) : claimMemoryHost(room, peer);
+  const body: RtcPollResponse = { peers, signals, mail, hostId };
   return json(body);
 }
 
@@ -193,6 +205,10 @@ async function handlePost(request: Request): Promise<Response> {
       for (let i = s.signals.length - 1; i >= 0; i--) {
         if (s.signals[i].room === msg.room && s.signals[i].to === msg.peer) s.signals.splice(i, 1);
       }
+      // A host who leaves for good gives the room up with it: the next
+      // arrival opens a new one at once instead of dialling a hub that is gone.
+      if (roomHosts.__atlasRoomHosts__?.get(msg.room)?.peer === msg.peer)
+        roomHosts.__atlasRoomHosts__.delete(msg.room);
     }
   }
   return json({ ok: true });
@@ -223,7 +239,7 @@ function ensureTables(sql: import("../../server/room-sql.ts").Sql): Promise<void
   return tableSetup;
 }
 
-async function sqlGet(room: string, peer: string, name: string, since: number): Promise<Response> {
+async function sqlGet(room: string, peer: string, name: string, since: number, guest: boolean): Promise<Response> {
   const { getSql } = await import("../../server/room-sql.ts");
   const sql = await getSql();
   await ensureTables(sql);
@@ -233,8 +249,10 @@ async function sqlGet(room: string, peer: string, name: string, since: number): 
     [room, peer, name],
   );
   // A single UPSERT arbitrates simultaneous joins across server instances.
-  // Non-owners cannot extend the absent host's lease.
-  const hosts = await sql.query<{ peer_id: string }>(CLAIM_HOST_SQL, [room, peer]);
+  // Non-owners cannot extend the absent host's lease, and a guest only reads it.
+  const hosts = guest
+    ? await sql.query<{ peer_id: string }>(CURRENT_HOST_SQL, [room])
+    : await sql.query<{ peer_id: string }>(CLAIM_HOST_SQL, [room, peer]);
   const rows = await sql.query<{ id: number; from_peer: string; kind: string; payload: unknown }>(
     `SELECT id, from_peer, kind, payload FROM webrtc_signals
      WHERE room = $1 AND (to_peer = $2 OR (kind = 'mail' AND to_peer = '*')) AND from_peer <> $2 AND created_at > now() - interval '60 seconds' AND id > $3 ORDER BY id LIMIT 200`,
@@ -247,7 +265,7 @@ async function sqlGet(room: string, peer: string, name: string, since: number): 
     [room],
   );
   const body: RtcPollResponse = {
-    hostId: hosts[0].peer_id,
+    hostId: hosts[0]?.peer_id,
     peers: roster.map((r) => ({ id: r.peer_id, name: r.name })),
     signals: rows
       .filter((r) => r.kind === "offer" || r.kind === "answer" || r.kind === "ice")
@@ -289,8 +307,12 @@ async function sqlPost(
       msg.room,
       msg.peer,
     ]);
-    // A deliberate goodbye drops what was waiting for the leaver (leaveSchema).
-    if (msg.drop) await sql.query(`DELETE FROM webrtc_signals WHERE room = $1 AND to_peer = $2`, [msg.room, msg.peer]);
+    // A deliberate goodbye drops what was waiting for the leaver (leaveSchema),
+    // and the room with it when the leaver was its host.
+    if (msg.drop) {
+      await sql.query(`DELETE FROM webrtc_signals WHERE room = $1 AND to_peer = $2`, [msg.room, msg.peer]);
+      await sql.query(`DELETE FROM webrtc_room_hosts WHERE room = $1 AND peer_id = $2`, [msg.room, msg.peer]);
+    }
   }
   return json({ ok: true });
 }
