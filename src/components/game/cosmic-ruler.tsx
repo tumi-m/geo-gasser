@@ -139,6 +139,13 @@ export function CosmicRuler({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reveal, truthV, oppV]);
 
+  // Pass and play hands this ruler to the next player with no guess on it.
+  // It opens on the whole line, not on the window around the last pin.
+  const noGuess = g == null;
+  useEffect(() => {
+    if (!reveal && noGuess) setView(FULL);
+  }, [reveal, noGuess]);
+
   // The living ruler: orbits with their planets, glittering belts, the haze
   // of the Oort cloud, nearby stars, the Milky Way and galaxies beyond.
   const scenery = useMemo(() => {
