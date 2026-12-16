@@ -8,15 +8,26 @@ import { cn } from "@/lib/utils";
  * colour (`WinFx`). In front: the winner's name slams in over "wins round 2"
  * (`WinBanner`), and solo rounds stamp in up to three stars. Reduced motion
  * keeps the words and stars and drops the rays, flash, shake and confetti.
+ * A modest round leaves out the rays and the flash (round-tone.ts decides).
  */
 
 const CONFETTI = 46;
 
-export function WinFx({ color, confetti }: { color: string; confetti: boolean }) {
+export function WinFx({
+  color,
+  confetti,
+  rays = true,
+  flash = true,
+}: {
+  color: string;
+  confetti: boolean;
+  rays?: boolean;
+  flash?: boolean;
+}) {
   return (
     <div className="win-fx" aria-hidden style={{ "--win": color } as React.CSSProperties}>
-      <i className="win-rays" />
-      <i className="win-flash" />
+      {rays && <i className="win-rays" />}
+      {flash && <i className="win-flash" />}
       {confetti && (
         <span className="win-confetti">
           {Array.from({ length: CONFETTI }, (_, i) => {
@@ -67,6 +78,7 @@ export function WinBanner({
   color,
   stars,
   draw = false,
+  phrase = false,
 }: {
   /** The winner's name, "You", "Dead heat", or a solo verdict. */
   big: string;
@@ -76,19 +88,25 @@ export function WinBanner({
   /** Solo rounds: how many of three stars were earned. */
   stars?: number;
   draw?: boolean;
+  /**
+   * A verdict of a few words ("Perfect read"): one word a line, sized so the
+   * longest fits. A name stays on one line.
+   */
+  phrase?: boolean;
 }) {
+  const words = phrase ? big.split(/\s+/).filter(Boolean) : [big];
+  // The banner sizes itself to fit (classic.css: --fit): --chars is the
+  // longest line in letters.
+  const chars = Math.max(3, ...words.map((w) => w.length));
   return (
     <div
-      className={cn(
-        "win-banner",
-        draw && "is-draw",
-        // Long names and solo verdicts step down so they fit a phone.
-        big.length > 10 ? "is-long" : big.length > 6 && "is-mid",
-      )}
+      className={cn("win-banner", draw && "is-draw", phrase && "is-phrase")}
       aria-hidden
-      style={{ "--win": color } as React.CSSProperties}
+      style={{ "--win": color, "--chars": chars } as React.CSSProperties}
     >
-      <span className="win-big">{big}</span>
+      <span className="win-big">
+        {phrase ? words.map((word, i) => <span key={`${word}-${i}`}>{word}</span>) : big}
+      </span>
       <span className="win-label">{label}</span>
       {stars !== undefined && (
         <span className="win-stars">

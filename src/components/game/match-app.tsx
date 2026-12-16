@@ -55,6 +55,7 @@ import {
   movementOf,
   placeByPlace,
   streakCount,
+  streakTone,
   roundMoment,
   loadStats,
   isNewBest,
@@ -2637,6 +2638,7 @@ export function MatchApp({
           bannerBig={streakMilestone ? `${streakCount(state)} in a row` : undefined}
           bannerLabel={streakMilestone ? "streak milestone" : undefined}
           fanfare={streakMilestone}
+          tone={state.streak && revealedRecord?.streak ? streakTone(revealedRecord.streak.correct, streakMilestone) : undefined}
           note={
             // The headline already says "Right country": the note keeps the count.
             streakMilestone
@@ -2674,6 +2676,15 @@ export function MatchApp({
           markSelf={duelKind !== "hotseat"}
           streak={you && !state.streak ? scoreStreak(state.roundHistory, you.id) : 0}
           ruleNote={ruleNote}
+          // Solo's match so far; Country Streak counts its run in the rule line.
+          trail={
+            !opponent && !partyOn && !state.streak
+              ? {
+                  scores: state.roundHistory.map((r) => r.guesses[you.id]?.score.roundScore),
+                  places: state.totalQuestions,
+                }
+              : undefined
+          }
           onContinue={continueRound}
           board={partyOn ? <PartyBoard standings={standings} selfId={you.id} limit={5} /> : undefined}
           countdown={partyOn ? partyCountdown : undefined}

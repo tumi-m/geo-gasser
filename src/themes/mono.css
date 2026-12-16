@@ -742,6 +742,23 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .verdict-row.is-winner {background:#000;border-color:var(--color-accent)}
 .verdict-bar {background:#1a1a1a}
 .verdict-bar > i {background:#8c8c8c}
+.verdict-row.is-winner.is-rival {background:#000;border-color:#fff}
+.verdict-row.is-winner.is-rival .verdict-bar > i {background:#fff}
+.verdict-row.is-winner.is-rival .verdict-crown {color:#fff}
+/* Mono's verdict chip: a hairline box, orange for the best rounds. */
+.verdict-chip {height:20px;border-radius:0;background:none;box-shadow:inset 0 0 0 1px #fff;color:#fff;font-family:var(--font-mono);font-weight:600}
+.verdict-chip.is-perfect,.verdict-chip.is-great {color:var(--color-accent);background:none;box-shadow:inset 0 0 0 1px var(--color-accent)}
+.verdict-chip.is-good,.verdict-chip.is-fair {color:#fff;background:none;box-shadow:inset 0 0 0 1px #fff}
+.verdict-chip.is-miss {color:#b3b3b3;background:none;box-shadow:inset 0 0 0 1px #555}
+/* The trail in ink: squares, one orange for great rounds. */
+.match-trail > span {border-radius:0;background:#1a1a1a}
+.match-trail .is-great {--tier:var(--color-accent)}
+.match-trail .is-good {--tier:#fff}
+.match-trail .is-fair {--tier:#8c8c8c}
+.match-trail .is-miss {--tier:#333}
+.match-trail .is-miss > i {box-shadow:inset 0 0 0 1px #555}
+.ledger.is-perfect .ledger-cell.is-total .ledger-value {color:var(--color-accent)}
+.ledger.is-miss .ledger-cell.is-total .ledger-value {color:var(--mute)}
 .round-splash .splash-name span,.splash-kicker,.splash-hint {font-family:var(--font-mono)}
 .splash-points,.splash-big {font-family:var(--font-mono);font-weight:600;letter-spacing:-.03em}
 .splash-trophy {background:var(--color-accent);color:#000}
@@ -849,7 +866,16 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .round-tally-trophy {border-radius:0;color:#000;background:#fff;box-shadow:none}
 .callout,.callout.is-run,.callout.is-hot-streak,.callout.is-lead-change,.callout.is-shutout,.callout.is-close-call {border-radius:0;color:#000;background:#fff;box-shadow:none;font-family:var(--font-mono)}
 .callout.is-run,.callout.is-hot-streak {color:#000;background:var(--color-accent)}
-.round-splash.has-moment {background:#000000eb}
+.round-splash.is-summary.has-moment {background:#000000eb}
+/* The count darkens the photo only; the verdict's black comes with the crown. */
+.round-splash.has-moment:not(.is-summary)::before {background:#000000d9}
+.round-splash.has-moment:not(.is-summary)::after {background:#000000eb}
+/* Graded verdicts in one orange: perfect and great keep it, with hairline
+   white rings for a perfect round; the rest are ink. */
+.round-splash {--tone-perfect:var(--color-accent);--tone-good:#fff;--tone-fair:#fff;--tone-miss:#8c8c8c;--tone-loss:#fff}
+.bullseye-rings i {border-width:1px;border-color:#fff}
+.round-splash:is(.is-tone-fair,.is-tone-miss,.is-tone-loss) .win-label {background:transparent;color:var(--win);box-shadow:inset 0 0 0 1px var(--win)}
+.round-splash .win-banner {--per:.7}
 .reveal-badge.is-bullseye {border-color:var(--color-fg);color:var(--color-fg);box-shadow:none;font-weight:700}
 .result-fab {border-radius:0;border-color:var(--color-fg);background:var(--color-bg);box-shadow:none}
 .result-fab button {border-radius:0;text-transform:uppercase;letter-spacing:.1em;font-size:12px;font-weight:700}

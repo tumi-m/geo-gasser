@@ -60,4 +60,9 @@ describe("round verdict", () => {
     assert.equal(solo.winnerId, null);
     assert.equal(solo.rows.length, 1);
   });
+
+  it("fills a solo bar by the round's share of the maximum", () => {
+    assert.equal(roundVerdict([player("a", "A", 301, 301)], "a").rows[0].share, 301 / 5000);
+    assert.equal(roundVerdict([player("a", "A", 5000, 5000)], "a").rows[0].share, 1);
+  });
 });

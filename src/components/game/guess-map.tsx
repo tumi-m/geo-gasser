@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import worldJson from "@/data/world.json";
 import detailJson from "@/data/detail.json";
 import { describePoint, type RegionCollection } from "@/lib/map/lookup";
+import { distanceLabelSpot, type Rect } from "@/lib/map/label-spot";
 import {
   cityLabels,
   detailCountryLayer,
@@ -146,6 +147,8 @@ export function GuessMap({
   const pins = useRef<Record<string, import("leaflet").Marker>>({});
   const revealLayers = useRef<import("leaflet").Layer[]>([]);
   const revealRafs = useRef<number[]>([]);
+  // Stops the distance label following the map (it moves off pins on zoom).
+  const unwatchLabel = useRef<(() => void) | null>(null);
   const viewportKickRef = useRef<(() => void) | null>(null);
   /** Re-fits the reveal (answer, pins, arcs) after the map changes size. */
   const revealFrameRef = useRef<(() => void) | null>(null);
@@ -494,6 +497,8 @@ export function GuessMap({
     revealRafs.current = [];
     for (const layer of revealLayers.current) layer.remove();
     revealLayers.current = [];
+    unwatchLabel.current?.();
+    unwatchLabel.current = null;
     for (const key of Object.keys(pins.current)) {
       if (key !== "truth" && key !== "opp" && !key.startsWith("other:")) continue;
       pins.current[key]?.remove();
@@ -550,6 +555,8 @@ export function GuessMap({
     revealRafs.current = [];
     for (const layer of revealLayers.current) layer.remove();
     revealLayers.current = [];
+    unwatchLabel.current?.();
+    unwatchLabel.current = null;
 
     if (guessKey && currentGuess) placePin("you", currentGuess, "you", selfNameRef.current || "You");
     placePin("truth", currentTruth, "truth", "Answer");
@@ -620,14 +627,44 @@ export function GuessMap({
       const mid = pts[Math.floor(pts.length / 2)];
       animateArc(pts, { color: paletteRef.current.arc, weight: 2.25, opacity: 0.9 }, 1100, () => {
         if (!mapRef.current) return;
-        // A close guess puts the line's midpoint on top of both pins and the
-        // "Answer" tag; the reveal card already says the distance, so skip it.
-        const a = map.latLngToContainerPoint([currentGuess.latitude, currentGuess.longitude]);
-        const b = map.latLngToContainerPoint([currentTruth.latitude, currentTruth.longitude]);
-        if (a.distanceTo(b) < 90) return;
         const label = textMarker(L, mid, formatDistance(haversineKm(currentGuess, currentTruth)), "atlas-distance-label");
         label.addTo(map);
         revealLayers.current.push(label);
+        // The middle of the line can fall on a pin or the "Answer" tag: the
+        // label steps off the line, or stays out (the reveal card says the
+        // distance too). Checked again whenever the map moves or zooms.
+        const place = () => {
+          const el = label.getElement()?.querySelector<HTMLElement>(".atlas-distance-label");
+          if (!el || !mapRef.current) return;
+          const a = map.latLngToContainerPoint([currentGuess.latitude, currentGuess.longitude]);
+          const b = map.latLngToContainerPoint([currentTruth.latitude, currentTruth.longitude]);
+          const at = map.latLngToContainerPoint(mid);
+          const box = map.getContainer().getBoundingClientRect();
+          const avoid: Rect[] = Array.from(
+            map.getContainer().querySelectorAll<HTMLElement>(".atlas-pin-dot, .atlas-pin-label"),
+            (pin) => {
+              const r = pin.getBoundingClientRect();
+              return { left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: r.bottom - box.top };
+            },
+          );
+          // A close guess puts the line's midpoint on top of both pins.
+          const spot =
+            a.distanceTo(b) < 90
+              ? null
+              : distanceLabelSpot({
+                  mid: at,
+                  a,
+                  b,
+                  size: { w: el.offsetWidth, h: el.offsetHeight },
+                  avoid,
+                  bounds: { w: box.width, h: box.height },
+                });
+          el.style.visibility = spot ? "" : "hidden";
+          el.style.translate = spot ? `${spot.dx}px ${spot.dy}px` : "";
+        };
+        place();
+        map.on("zoomend moveend", place);
+        unwatchLabel.current = () => map.off("zoomend moveend", place);
       }, "you");
     }
     if (opponentKey && currentOpponent) {

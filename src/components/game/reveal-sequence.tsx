@@ -1,6 +1,7 @@
 import {
   ACCURACY_MAX,
   BADGE_COPY,
+  chipTone,
   feedbackHeadline,
   formatMiss,
   type PlayerState,
@@ -34,7 +35,13 @@ export function RevealOverlay({
   board,
   countdown,
   waitNote,
+  trail,
 }: {
+  /**
+   * Solo: your points for every place revealed so far and the match's
+   * length, drawn as a trail in place of a lone score row.
+   */
+  trail?: { scores: (number | undefined)[]; places: number };
   /** Party rooms: the standings, in place of the head-to-head verdict. */
   board?: React.ReactNode;
   /** Party rooms: seconds until the room moves on by itself. */
@@ -77,6 +84,8 @@ export function RevealOverlay({
   const clock =
     score.clockFactor ?? (score.accuracyPoints > 0 ? score.roundScore / score.accuracyPoints : 1);
   const tierPot = Math.round(ACCURACY_MAX * clock);
+  // How the round went, in one colour: the chip and the round's total wear it.
+  const tone = chipTone(score);
   // Short phones scroll the card: a fade at its foot says there is more.
   const cardRef = useMoreBelow<HTMLDivElement>();
   return (
@@ -97,13 +106,16 @@ export function RevealOverlay({
         role="region"
         aria-label={`${roundLabel} result`}
         tabIndex={0}
-        className={cn("reveal-card atlas-rise focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-events-auto max-h-[calc(100dvh-var(--atlas-map-reveal-h)-var(--atlas-hud-h,4.5rem)-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-border p-3 shadow-[var(--shadow-panel)] sm:p-4", mono ? "bg-bg" : "bg-bg/92")}>
+        // Opaque: at 92% the scene's own loading text read through the distance.
+        className="reveal-card atlas-rise focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-events-auto max-h-[calc(100dvh-var(--atlas-map-reveal-h)-var(--atlas-hud-h,4.5rem)-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-border bg-bg p-3 shadow-[var(--shadow-panel)] sm:p-4">
         {/* Very short screens (iPhone SE): Continue sits beside the title, not under it. */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between [@media(max-height:700px)]:flex-row [@media(max-height:700px)]:items-start [@media(max-height:700px)]:justify-between">
           <div className="min-w-0 text-left">
-            <p className="text-[10px] uppercase tracking-[0.2em] text-muted">{roundLabel}</p>
-            <p className="reveal-pop font-display mt-0.5 flex flex-wrap items-center gap-x-2 text-xl tracking-tight sm:text-2xl">
-              {headline}
+            {/* The splash has just said the verdict: here it is a chip, and the
+                place it was about takes the headline. */}
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-[10px] uppercase tracking-[0.2em] text-muted">{roundLabel}</span>
+              <span className={cn("verdict-chip reveal-pop", `is-${tone}`)}>{headline}</span>
               {streak >= 2 && (
                 <span className="streak-badge">
                   <Flame aria-hidden className="size-3.5" />
@@ -111,8 +123,10 @@ export function RevealOverlay({
                 </span>
               )}
             </p>
+            <p className="reveal-place font-display mt-1 line-clamp-2 text-xl leading-tight tracking-tight sm:text-2xl">
+              {locationTitle}
+            </p>
             {/* The country is the answer: it never truncates; the city gives way first. */}
-            <p className="mt-0.5 truncate text-sm text-fg">{locationTitle}</p>
             <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
               {city ? (
                 <>
@@ -150,7 +164,7 @@ export function RevealOverlay({
             {hasPin ? formatMiss(score, shownKm) : "No pin"}
           </p>
           {/* A ledger: distance score × the clock's tier = the round. */}
-          <div className="ledger">
+          <div className={cn("ledger", `is-${tone}`)}>
             <Stat label="Distance" value={score.accuracyPoints.toLocaleString("en-US")} />
             <Stat label="Clock" value={`×${clock.toFixed(1)}`} />
             <Stat label="Round" value={Math.round(shownRound).toLocaleString("en-US")} highlight points />
@@ -205,6 +219,7 @@ export function RevealOverlay({
               selfId={you.id}
               markSelf={markSelf}
               reducedMotion={reducedMotion}
+              trail={opponent ? undefined : trail}
             />
           )}
         </div>

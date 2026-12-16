@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { Trophy } from "lucide-react";
-import { ROUND_MAX, roundVerdict, type PlayerState, type VerdictRow } from "@/lib/game";
+import {
+  matchTrail,
+  ROUND_MAX,
+  roundVerdict,
+  trailLabel,
+  type MatchTrail,
+  type PlayerState,
+  type VerdictRow,
+} from "@/lib/game";
 import { PlayerAvatar, type AvatarMood } from "./player-avatar";
 import { useCountUp } from "./use-count-up";
 import { cn } from "@/lib/utils";
@@ -13,19 +21,23 @@ const TOTAL_MS = 650;
 
 /**
  * The round's result by name: each player's points for the round race each
- * other, the winner is crowned, then the match totals tick over.
+ * other, the winner is crowned, then the match totals tick over. Solo has no
+ * one to race: its row draws the match so far as a trail instead.
  */
 export function RoundVerdictCard({
   players,
   selfId,
   markSelf = true,
   reducedMotion,
+  trail: trailInput,
 }: {
   players: PlayerState[];
   selfId?: string;
   /** Tag the viewer's row "you"; off for pass-and-play, where both share a screen. */
   markSelf?: boolean;
   reducedMotion?: boolean;
+  /** Solo: your points for each place revealed so far, and the match's length. */
+  trail?: { scores: (number | undefined)[]; places: number };
 }) {
   const reduced = Boolean(reducedMotion);
   const verdict = roundVerdict(players, selfId);
@@ -47,6 +59,7 @@ export function RoundVerdictCard({
     };
   }, [reduced]);
 
+  const trail = !duel && trailInput ? matchTrail(trailInput.scores, trailInput.places) : undefined;
   const winner = verdict.rows.find((r) => r.id === verdict.winnerId);
   const leader = verdict.rows.find((r) => r.id === verdict.leaderId);
   return (
@@ -78,6 +91,7 @@ export function RoundVerdictCard({
             row={row}
             index={i}
             winner={duel && settled && row.id === verdict.winnerId}
+            trail={trail}
             mood={
               !settled
                 ? "focus"
@@ -114,7 +128,9 @@ function Row({
   reduced,
   totalDelay,
   mood,
+  trail,
 }: {
+  trail?: MatchTrail;
   mood: AvatarMood;
   row: VerdictRow;
   index: number;
@@ -131,6 +147,8 @@ function Row({
         "verdict-row",
         index === 0 ? "is-left-in" : "is-right-in",
         winner && "is-winner",
+        // The second row is the rival, blue on the map and in the splash.
+        winner && index === 1 && "is-rival",
       )}
     >
       <PlayerAvatar id={row.avatarId} size={34} mood={mood} />
@@ -144,9 +162,20 @@ function Row({
             </span>
           )}
         </p>
-        <div className="verdict-bar" aria-hidden>
-          <i style={{ "--share": row.share } as React.CSSProperties} />
-        </div>
+        {trail ? (
+          // One picture with one name: a list of five blank items reads worse.
+          <div className={cn("match-trail", reduced && "is-reduced")} role="img" aria-label={trailLabel(trail)}>
+            {trail.stops.map((tier, i) => (
+              <span key={i} className={cn(tier ? `is-${tier}` : "is-ahead", i === trail.current && "is-current")}>
+                {tier && <i />}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className="verdict-bar" aria-hidden>
+            <i style={{ "--share": row.share } as React.CSSProperties} />
+          </div>
+        )}
       </div>
       <div className="text-right">
         <p className="font-display text-base leading-none tabular text-fg">
