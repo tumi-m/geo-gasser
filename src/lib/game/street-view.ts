@@ -219,3 +219,38 @@ export function explainMapsError(code: string, host: string): string {
       return `Google refused the key (${code}).`;
   }
 }
+
+/** The reason shown while a panorama is still being searched for. */
+export const STREET_VIEW_SEARCHING = "Looking for Street View…";
+
+/**
+ * Why the Street View side of the scene switch cannot be pressed yet, or
+ * null once it can. The screen shows this under the switch when the greyed
+ * side is tapped, and screen readers hear it as the button's description.
+ */
+export function streetViewWhy(s: {
+  /** A panorama for the place on screen has been found. */
+  ready: boolean;
+  /** The place has somewhere to look for Street View at all. */
+  hasTarget: boolean;
+  /** Street View is switched on (a key, and not turned off in Settings). */
+  on: boolean;
+  /** The search for this place gave up. */
+  failed: boolean;
+}): string | null {
+  if (s.ready) return null;
+  if (!s.hasTarget) return s.on ? "No Street View for this place" : "Street View is off (see Settings, Picture)";
+  if (s.failed) return "No Street View near this place";
+  return STREET_VIEW_SEARCHING;
+}
+
+/**
+ * Street View turned up for the place already on screen (the reason went
+ * away without the place changing): the switch says so once.
+ */
+export function streetViewArrived(
+  before: { src?: string; why: string | null },
+  after: { src?: string; why: string | null },
+): boolean {
+  return Boolean(before.why) && !after.why && before.src !== undefined && before.src === after.src;
+}

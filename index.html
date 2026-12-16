@@ -6,6 +6,17 @@
     <title>ATLAS DUEL</title>
     <meta name="description" content="Look around. Follow the clues. Find your place in the world. Play solo or challenge a friend in Atlas Duel." />
     <meta name="theme-color" content="#151515" />
+    <!-- The first paint takes the saved look's colour; the look's stylesheet
+         arrives by script a moment later and removes this (src/lib/theme.ts).
+         Without it a dark game opened on a white page. The body is named too:
+         its bg-bg class paints Classic's dark until Mono's colours arrive. -->
+    <style id="boot-paint">html,body{background:#151515}</style>
+    <script>
+      try {
+        if (JSON.parse(localStorage.getItem("atlas-duel-settings-v3") || "{}").theme === "mono")
+          document.getElementById("boot-paint").textContent = "html,body{background:#fff}";
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-180.png" />

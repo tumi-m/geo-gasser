@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@/lib/navigation";
 import {
   Check,
@@ -24,6 +24,7 @@ import {
   grokGuess,
   endsRound,
   feedbackHeadline,
+  finalCount,
   grokThinkMs,
   GROK_BOT_ID,
   GROK_BOT_NAME,
@@ -31,6 +32,9 @@ import {
   streetViewTarget,
   streetViewStatus,
   streetViewUsable,
+  streetViewWhy,
+  streetViewArrived,
+  STREET_VIEW_SEARCHING,
   canSwapPlace,
   locationAt,
   locationCountryLabel,
@@ -929,15 +933,40 @@ export function MatchApp({
     setViewSource("photo");
   }, [scene?.src]);
   // Why the Street View side can't be pressed yet, if it can't.
-  const streetWhy = streetReady
-    ? null
-    : !streetTarget
-      ? streetViewStatus().state === "on"
-        ? "No Street View for this place"
-        : "Street View is off (see Settings, Picture)"
-      : streetFailed
-        ? "No Street View near this place"
-        : "Looking for Street View…";
+  const streetWhy = streetViewWhy({
+    ready: streetReady,
+    hasTarget: Boolean(streetTarget),
+    on: streetViewStatus().state === "on",
+    failed: streetFailed,
+  });
+  // A tap on the greyed side says why, under the switch, for a beat. A new
+  // tap starts the beat again; a new place starts quiet.
+  const [whyShownAt, setWhyShownAt] = useState(0);
+  useEffect(() => {
+    if (!whyShownAt) return;
+    const id = window.setTimeout(() => setWhyShownAt(0), 2600);
+    return () => window.clearTimeout(id);
+  }, [whyShownAt]);
+  useEffect(() => {
+    setWhyShownAt(0);
+  }, [scene?.src]);
+  // Street View found mid-round: the side pings once and it is said aloud.
+  const [streetArrivedAt, setStreetArrivedAt] = useState(0);
+  const lastWhy = useRef<{ src?: string; why: string | null }>({ why: null });
+  const phaseRef = useRef(state.phase);
+  phaseRef.current = state.phase;
+  useEffect(() => {
+    const before = lastWhy.current;
+    const after = { src: scene?.src, why: streetWhy };
+    lastWhy.current = after;
+    const live = ["round_active", "waiting_for_opponent", "player_locked"].includes(phaseRef.current);
+    if (live && streetViewArrived(before, after)) setStreetArrivedAt(Date.now());
+  }, [streetWhy, scene?.src]);
+  useEffect(() => {
+    if (!streetArrivedAt) return;
+    const id = window.setTimeout(() => setStreetArrivedAt(0), 4000);
+    return () => window.clearTimeout(id);
+  }, [streetArrivedAt]);
 
   // A Street View-only place that cannot load would be a blind round. Where
   // this screen runs the match, a photo place from the same country takes its
@@ -1255,10 +1284,13 @@ export function MatchApp({
     }
   }, [remaining, state.phase]);
 
+  // The title card's clock shows this round's length from its first paint:
+  // set after the paint, the default 45 flashed before a 30 s round.
+  useLayoutEffect(() => {
+    if (state.phase === "round_intro") setRemaining(state.durationSec || ROUND_DURATION_SEC);
+  }, [state.phase, state.durationSec]);
+
   useEffect(() => {
-    if (state.phase === "round_intro") {
-      setRemaining(state.durationSec || ROUND_DURATION_SEC);
-    }
     if (state.phase === "round_active") {
       setRemaining(state.durationSec || ROUND_DURATION_SEC);
       // Phones use the split layout; collapsing there would shrink the map.
@@ -1602,6 +1634,9 @@ export function MatchApp({
         (state.phase === "round_active" ||
           (state.phase === "waiting_for_opponent" && duelKind === "online"))
       ) {
+        // A focused button's Enter is that button's: Enter on the greyed
+        // Street View side showed why and locked the guess as well.
+        if (el?.closest("button, a[href], [role=button]")) return;
         lock();
         return;
       }
@@ -1662,6 +1697,13 @@ export function MatchApp({
         notice={hostNotice ? { text: hostNotice, final: hostGone } : null}
       />
     );
+  }
+
+  // Solo, bot and pass-and-play matches are dealt by this screen's first
+  // effect. Until then the state is the empty lobby, which painted a HUD of
+  // placeholder numbers (or a private room) for a moment: show the bare stage.
+  if (state.phase === "lobby" && (mode === "solo" || duelKind !== "online")) {
+    return <main className="match-stage relative min-h-dvh overflow-hidden bg-bg" aria-busy="true" />;
   }
 
   if (
@@ -2040,6 +2082,22 @@ export function MatchApp({
       ((state.phase === "waiting_for_opponent" || state.phase === "player_locked") &&
         duelKind !== "hotseat"));
   const urgent = remaining <= 10 && clockRunning && !you?.locked;
+  const lastFive = showingReveal ? undefined : finalCount(remaining, clockRunning, Boolean(you?.locked));
+  // Locked (or sending the lock) while the round waits on others: what for.
+  const waitingOn =
+    (you?.locked || (pendingLock && matchesQuestion(state, pendingLock))) && !showingReveal
+      ? (!you?.locked
+          ? "Sending your guess…"
+          : partyOn
+            ? `${partyLocks.locked} of ${partyLocks.of} locked`
+            : opponent?.kind === "bot"
+              ? `${opponent.name} is guessing…`
+              : "Guess locked")
+      : null;
+  // Online rounds also say how long is left. Kept apart from the note: the
+  // bar announces the note, and a number that changes every second must not.
+  const waitingLeft =
+    waitingOn && mode === "duel" && duelKind === "online" ? `${Math.ceil(remaining)}s left` : undefined;
 
   return (
     <main
@@ -2248,9 +2306,9 @@ export function MatchApp({
           <i className="scene-tension" />
         </div>
         {/* The last five seconds thump over the scene, one number a beat. */}
-        {clockRunning && !you?.locked && !showingReveal && remaining > 0 && remaining <= 5 && (
-          <span key={remaining} className="final-count" aria-hidden>
-            {remaining}
+        {lastFive != null && (
+          <span key={lastFive} className="final-count" aria-hidden>
+            {lastFive}
           </span>
         )}
       </div>
@@ -2274,18 +2332,54 @@ export function MatchApp({
             aria-disabled={streetWhy ? true : undefined}
             aria-describedby={streetWhy ? "street-why" : undefined}
             title={streetWhy ?? undefined}
-            className={cn(streetWhy && "is-waiting")}
-            onClick={() => {
-              if (!streetWhy) setViewSource("street");
+            className={cn(
+              streetWhy && "is-waiting",
+              streetWhy === STREET_VIEW_SEARCHING && "is-searching",
+              streetArrivedAt > 0 && !streetWhy && "is-arrived",
+            )}
+            onClick={(e) => {
+              if (!streetWhy) {
+                setViewSource("street");
+                return;
+              }
+              // Not a dead tap: the side shakes its head and says why.
+              setWhyShownAt(Date.now());
+              setRivalLockedAt(0);
+              if (!settings.reducedMotion && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                e.currentTarget.animate(
+                  [
+                    { transform: "translateX(0)" },
+                    { transform: "translateX(-4px)" },
+                    { transform: "translateX(4px)" },
+                    { transform: "translateX(0)" },
+                  ],
+                  { duration: 180, easing: "ease-out" },
+                );
+              }
             }}
           >
             Street View
+            {streetWhy === STREET_VIEW_SEARCHING && (
+              <span className="sv-dots" aria-hidden>
+                <i />
+                <i />
+                <i />
+              </span>
+            )}
           </button>
           {streetWhy && (
             <span id="street-why" className="sr-only">
               {streetWhy}
             </span>
           )}
+          {whyShownAt > 0 && streetWhy && !showingReveal && (
+            <p key={whyShownAt} className="view-source-why" role="status">
+              {streetWhy}
+            </p>
+          )}
+          <span className="sr-only" role="status">
+            {streetArrivedAt > 0 && !streetWhy ? "Street View is available" : ""}
+          </span>
         </div>
       )}
 
@@ -2473,7 +2567,9 @@ export function MatchApp({
         </div>
       </header>
 
-      {rivalLockedAt > 0 && !partyOn && !you?.locked && !showingReveal && opponent && (
+      {/* The toast and the Street View reason share the strip under the
+          switch on phones: whichever came last is shown. */}
+      {rivalLockedAt > 0 && !whyShownAt && !partyOn && !you?.locked && !showingReveal && opponent && (
         <p key={rivalLockedAt} className="rival-locked" role="status">
           <span aria-hidden className="flex">
             <PlayerAvatar id={opponent.avatarId} size={26} mood="happy" gaze={false} />
@@ -2488,7 +2584,9 @@ export function MatchApp({
         <LockStamp key={`lock:${state.questionIndex}:${state.roundStartedAtMs ?? 0}`} />
       )}
 
-      {(you?.locked || (pendingLock && matchesQuestion(state, pendingLock))) && !showingReveal && (
+      {/* The map's action bar says this on every other round; the cosmos
+          ruler has no bar. */}
+      {cosmic && waitingOn && (
         <p className={cn("waiting-chip relative z-20 mx-4 mt-1 flex w-fit items-center gap-2 border border-border py-1 pl-1 pr-3 text-xs uppercase tracking-wider", mono ? "bg-bg" : "rounded-full bg-bg/80")}>
           {/* Whoever we wait on types three dots with their eyes. */}
           <PlayerAvatar
@@ -2497,12 +2595,8 @@ export function MatchApp({
             mood="waiting"
             gaze={false}
           />
-          {!you?.locked
-            ? "Sending your guess…"
-            : opponent?.kind === "bot"
-                ? "Grok is guessing…"
-                : "Guess locked"}
-          {mode === "duel" && duelKind === "online" ? ` · ${Math.ceil(remaining)}s left` : ""}
+          {waitingOn}
+          {waitingLeft ? ` · ${waitingLeft}` : ""}
         </p>
       )}
 
@@ -2572,6 +2666,23 @@ export function MatchApp({
             urgent={urgent}
             onLock={canGuess ? lock : undefined}
             canLock={Boolean(you?.guess)}
+            clock={{
+              remaining,
+              duration: state.durationSec || ROUND_DURATION_SEC,
+              running: clockRunning && state.phase !== "round_intro",
+              locked: Boolean(you?.locked),
+            }}
+            countdown={lastFive}
+            lockedNote={
+              waitingOn
+                ? {
+                    text: waitingOn,
+                    left: waitingLeft,
+                    avatarId: (you?.locked && !partyOn ? opponent : you)?.avatarId,
+                    sending: !you?.locked,
+                  }
+                : undefined
+            }
             atlas={
               state.matchLength === "escape" &&
               state.questionIndex === 4 &&

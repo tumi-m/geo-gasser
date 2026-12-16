@@ -72,3 +72,25 @@ export function isTimeDifficulty(v: unknown): v is TimeDifficulty {
 export function isMatchLengthId(v: unknown): v is MatchLengthId {
   return v === "escape" || v === "quick" || v === "standard" || v === "extended" || v === "full";
 }
+
+/**
+ * How much of the round's clock a bar or ring should show. `remaining` steps
+ * once a second; while the clock runs the drawing aims one second ahead and
+ * a 1 s linear transition carries it there, so it moves smoothly without a
+ * render every frame. A locked or paused clock shows where it stands.
+ */
+export function clockShare(remaining: number, durationSec: number, running: boolean): number {
+  const d = Math.max(1, durationSec);
+  const at = running ? remaining - 1 : remaining;
+  return Math.max(0, Math.min(1, at / d));
+}
+
+/**
+ * The big 5-4-3-2-1 over the scene: the whole seconds left while the clock
+ * runs and the player has not locked, in the last five seconds only.
+ */
+export function finalCount(remaining: number, running: boolean, locked: boolean): number | undefined {
+  if (!running || locked) return undefined;
+  const left = Math.ceil(remaining);
+  return left > 0 && left <= 5 ? left : undefined;
+}

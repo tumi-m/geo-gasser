@@ -1,4 +1,4 @@
-import { formatClock } from "@/lib/game";
+import { clockShare, formatClock } from "@/lib/game";
 import { cn } from "@/lib/utils";
 
 export function TimerRing({
@@ -15,10 +15,8 @@ export function TimerRing({
   /** The clock is ticking: the ring leads toward the next second. */
   running?: boolean;
 }) {
-  // `remaining` steps once a second; aim the ring at where it will be at the
-  // next step and let a 1s linear transition carry it there, so it sweeps
-  // smoothly without re-rendering every frame.
-  const t = Math.max(0, Math.min(1, (running && !locked ? remaining - 1 : remaining) / duration));
+  // Aims one second ahead and lets a 1 s transition sweep there (clockShare).
+  const t = clockShare(remaining, duration, running && !locked);
   const r = 18;
   const c = 2 * Math.PI * r;
   const label = locked ? "Guess locked" : `${Math.ceil(remaining)} seconds remaining`;

@@ -388,8 +388,9 @@ div.leaflet-container {
 .leaflet-bar a.leaflet-disabled,
 .leaflet-bar a.leaflet-disabled:hover {
   background: color-mix(in oklab, var(--color-bg) 80%, transparent);
-  color: var(--color-subtle);
-  opacity: 0.55;
+  /* Only the sign fades: a faded tile let the land show through half the
+     pair and read as a broken button. */
+  color: color-mix(in oklab, var(--color-subtle) 50%, transparent);
 }
 
 @keyframes atlas-drop {
@@ -1523,14 +1524,17 @@ html.reduce-motion .street-view-hint {animation:sv-hint-out .01s linear 7s forwa
 .final-count {position:absolute;left:50%;top:46%;z-index:6;font-family:var(--font-display);font-weight:800;font-size:clamp(96px,30vw,190px);line-height:1;color:#fff;-webkit-text-stroke:2px color-mix(in oklab,var(--color-danger) 80%,#fff);text-shadow:0 0 40px color-mix(in oklab,var(--color-danger) 75%,transparent),0 8px 0 #0007;pointer-events:none;transform:translate(-50%,-50%);animation:final-count 1s cubic-bezier(.2,.9,.3,1) forwards}
 @keyframes final-count {0%{opacity:0;transform:translate(-50%,-50%) scale(1.9)}18%{opacity:.95;transform:translate(-50%,-50%) scale(1)}70%{opacity:.85}100%{opacity:0;transform:translate(-50%,-50%) scale(.82)}}
 @media (prefers-reduced-motion: reduce) {.final-count{animation:final-count-calm 1s linear forwards}}
-html.reduce-motion .final-count {animation:final-count-calm 1s linear forwards}
+/* The reduce-motion setting squeezes every animation to .01ms, so a fade
+   would end before it is seen: hold the digit still, then drop it. */
+html.reduce-motion .final-count {opacity:.8;animation:calm-out .01s linear .8s forwards}
+@keyframes calm-out {to{opacity:0}}
 @keyframes final-count-calm {0%,70%{opacity:.8}100%{opacity:0}}
 /* Your rival locks in while you are still thinking. */
 .rival-locked {position:absolute;right:16px;top:calc(var(--atlas-hud-h,72px) + 8px);z-index:22;display:flex;align-items:center;gap:8px;margin:0;padding:4px 14px 4px 4px;border-radius:999px;border:1px solid color-mix(in oklab,var(--color-rival) 60%,transparent);background:#151515f0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-fg);box-shadow:0 10px 24px #0008;pointer-events:none;animation:rival-in 2.4s cubic-bezier(.34,1.56,.64,1) forwards}
 .rival-locked strong {color:var(--color-rival);font-weight:700}
 @keyframes rival-in {0%{opacity:0;transform:translateX(40px) scale(.8)}12%{opacity:1;transform:none}85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
 @media (prefers-reduced-motion: reduce) {.rival-locked{animation:final-count-calm 2.4s linear forwards}}
-html.reduce-motion .rival-locked {animation:final-count-calm 2.4s linear forwards}
+html.reduce-motion .rival-locked {animation:calm-out .01s linear 2.2s forwards}
 
 /* Reveal. The round's points fly up into the header score: x and y ease
    differently, so the path curves. */
@@ -2154,3 +2158,150 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @keyframes party-pop {0%,70%,100%{transform:none}78%{transform:rotate(-14deg) scale(1.1)}86%{transform:rotate(10deg) scale(1.12)}94%{transform:rotate(-4deg)}}
 .reduce-motion .party-strip .streak-strip-icon svg {animation:none}
 @media (prefers-reduced-motion: reduce) {.party-strip .streak-strip-icon svg {animation:none}}
+
+/* ───────────────────────── Live round: the dock ─────────────────────────
+   The guess map carries what a player needs while their eyes are on it: the
+   clock, the lock and a pin that stands up. */
+
+/* The action bar keeps one height: locking in swaps the button for a plate
+   of the same size, so the map above it never jumps. */
+.map-dock-bar.is-bottom {min-height:57px}
+/* The clock as a fuse along the bar's top edge, cut into five segments, one
+   per step of the pot: each gap the burn crosses is points gone. */
+.dock-fuse {position:absolute;left:0;right:0;top:-2px;height:3px;background:var(--color-border);overflow:hidden;pointer-events:none;-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 calc(20% - 2px),transparent calc(20% - 2px) 20%);mask-image:repeating-linear-gradient(90deg,#000 0 calc(20% - 2px),transparent calc(20% - 2px) 20%)}
+.dock-fuse b {display:block;height:100%;background:var(--color-accent);transform-origin:left;transition:transform 1s linear,background-color .3s}
+.atlas-map-urgent .dock-fuse b {background:var(--color-danger)}
+.dock-fuse.is-locked b {background:var(--color-muted);transition:none}
+.reduce-motion .dock-fuse b {transition:none}
+/* Seconds beside the button. On a docked phone map the HUD clock sits just
+   above, so the chip waits for the last ten seconds; it is always there on
+   the expanded map (which covers the HUD) and on wide or landscape screens
+   (where the clock is far from the map). */
+.dock-clock {display:none;align-items:center;gap:5px;height:44px;padding:0 10px;flex-shrink:0;border:1px solid var(--color-border);border-radius:var(--radius-md);background:color-mix(in oklab,var(--color-bg) 80%,transparent);font-family:var(--font-display);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;color:var(--color-fg)}
+.dock-clock svg {color:var(--color-muted)}
+.dock-clock.is-urgent {border-color:var(--color-danger);color:var(--color-danger)}
+.dock-clock.is-urgent svg {color:currentColor}
+.map-dock.is-expanded .dock-clock,.map-dock.atlas-map-urgent .dock-clock {display:inline-flex}
+@media (min-width: 641px), (orientation: landscape) and (max-height: 520px) {.dock-clock {display:inline-flex}}
+/* The expanded map covers the scene's big count, so it counts here, faint. */
+.map-count {position:absolute;inset:0;z-index:760;opacity:.5;pointer-events:none}
+/* A solid digit without the scene's outline and glow: over the map the
+   outline drew the font's inner contours, and white vanished on pale land. */
+.map-count .final-count {left:50%;top:50%;color:var(--color-danger);-webkit-text-stroke:0;text-shadow:none}
+/* Desktop: the hover-grown dock covers the middle of the photo, so the count
+   sits in the photo to its left. */
+@media (hover: hover) and (min-width: 641px) {.final-count {left:calc((100% - min(100% - 1.5rem,600px) - .75rem) / 2)}}
+
+/* Locked in, waiting: the bar names the place, who we wait for, and a
+   Locked plate where the button was. */
+.dock-note {display:flex;align-items:center;gap:5px;min-width:0;margin-top:3px;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--color-muted)}
+.dock-note-face {display:flex;flex-shrink:0}
+/* Online, the seconds left, where the bar has room for them whole; narrower
+   phones have the HUD clock just above. */
+.dock-note-left {display:none;flex-shrink:0;white-space:nowrap}
+@media (min-width: 380px) {.dock-note-left {display:inline}}
+.dock-dots,.sv-dots {display:inline-flex;gap:3px;flex-shrink:0}
+.dock-dots i,.sv-dots i {width:3px;height:3px;border-radius:999px;background:currentColor;animation:dock-dot 1.2s ease-in-out infinite}
+.dock-dots i:nth-child(2),.sv-dots i:nth-child(2) {animation-delay:.2s}
+.dock-dots i:nth-child(3),.sv-dots i:nth-child(3) {animation-delay:.4s}
+@keyframes dock-dot {0%,60%,100%{opacity:.3}30%{opacity:1}}
+.dock-locked {display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;flex-shrink:0;border:1px solid color-mix(in oklab,var(--color-accent) 55%,transparent);border-radius:var(--radius-md);background:color-mix(in oklab,var(--color-accent) 14%,var(--color-bg));font-size:13px;font-weight:600;color:var(--color-accent)}
+.dock-locked svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:ring-draw .3s cubic-bezier(.65,0,.35,1) .1s forwards}
+.dock-locked.is-sending {border-color:var(--color-border);background:var(--color-bg);color:var(--color-muted)}
+/* The sealed map: the land steps back behind a thin accent frame and the pin
+   keeps its colour, with a slow halo. Opacity, not a filter: panning a
+   filtered map stutters on phones. */
+.map-dock.is-locked .leaflet-overlay-pane {opacity:.6;transition:opacity .3s}
+.map-dock.is-locked .leaflet-container::after {content:"";position:absolute;inset:0;z-index:650;pointer-events:none;box-shadow:inset 0 0 0 2px color-mix(in oklab,var(--color-accent) 60%,transparent)}
+.map-dock.is-locked .atlas-pin-kind-you.is-shaped::before {content:"";position:absolute;left:12px;top:38px;width:16px;height:16px;border:2px solid var(--color-accent);border-radius:999px;opacity:0;pointer-events:none;animation:pin-halo 2.4s var(--ease-out) infinite}
+@keyframes pin-halo {0%{opacity:.9;transform:scale(1)}70%,100%{opacity:0;transform:scale(2.6)}}
+.reduce-motion .dock-dots i,.reduce-motion .sv-dots i {animation:none;opacity:.8}
+.reduce-motion .dock-locked svg {animation:none;stroke-dashoffset:0}
+.reduce-motion .map-dock.is-locked .atlas-pin-kind-you.is-shaped::before {display:none}
+@media (prefers-reduced-motion: reduce) {.dock-dots i,.sv-dots i {animation:none;opacity:.8}.dock-locked svg {animation:none;stroke-dashoffset:0}.map-dock.is-locked .atlas-pin-kind-you.is-shaped::before {display:none}}
+/* Portrait phones: the lock stamp lands in the middle of the photo left
+   between the scene switch (about 50px under the HUD) and the map. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .lock-stamp {top:calc((var(--atlas-hud-h,72px) + 50px + 100dvh - var(--atlas-map-h) - max(.75rem,env(safe-area-inset-bottom))) / 2);margin-top:-53px}
+}
+/* Short screens: only the check, small enough for the strip of photo that
+   is left (the word stays for screen readers). Landscape phones put it in
+   the photo to the left of the map, under the switch. */
+@media (max-width: 640px) and (orientation: portrait) and (max-height: 600px), (orientation: landscape) and (max-height: 520px) {
+  .lock-stamp {margin-top:-20px}
+  .lock-stamp svg {width:40px;height:40px;padding:3px}
+  .lock-stamp p {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media (orientation: landscape) and (max-height: 520px) {.lock-stamp {left:calc((100% - var(--atlas-map-w) - .75rem) / 2);top:calc((var(--atlas-hud-h,72px) + 50px + 100dvh) / 2)}}
+/* Desktop: the grown dock covers the middle, so the stamp sits left of it. */
+@media (hover: hover) and (min-width: 641px) {.lock-stamp {left:calc((100% - min(100% - 1.5rem,600px) - .75rem) / 2)}}
+/* Phones: the rival's lock pops in on the left, under the Photo / Street
+   View switch instead of on top of it, and in landscape clear of the map. */
+@media (max-width: 640px) {.rival-locked {left:12px;right:auto;top:calc(var(--atlas-hud-h,72px) + 56px);animation-name:rival-in-left}}
+@media (orientation: landscape) and (max-height: 520px) {.rival-locked {left:12px;right:auto;top:calc(var(--atlas-hud-h,72px) + 54px);animation-name:rival-in-left}}
+@keyframes rival-in-left {0%{opacity:0;transform:translateX(-40px) scale(.8)}12%{opacity:1;transform:none}85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
+@media (prefers-reduced-motion: reduce) {.rival-locked {animation-name:final-count-calm}}
+html.reduce-motion .rival-locked {animation-name:calm-out}
+/* The expanded map stays clear of the notch and the home indicator. */
+.map-dock.is-expanded {inset:max(.75rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)) max(.75rem,env(safe-area-inset-left))}
+/* Zoom buttons side by side: at world view the bottom strip is Southern
+   Ocean, where a stacked pair sat on Australia. */
+.leaflet-control-zoom.leaflet-bar {display:flex}
+.leaflet-control-zoom.leaflet-bar a {border-bottom:0}
+.leaflet-control-zoom.leaflet-bar a + a {border-left:1px solid var(--color-border)}
+/* Short phone maps (about 220px tall) put South Africa in that strip: there
+   the pair stands at the right edge again, over the Indian Ocean. */
+@media (max-width: 640px) and (orientation: portrait) and (max-height: 739px) {
+  .map-dock.is-docked .leaflet-control-zoom.leaflet-bar {display:block}
+  .map-dock.is-docked .leaflet-control-zoom.leaflet-bar a {border-bottom:1px solid var(--color-border)}
+  .map-dock.is-docked .leaflet-control-zoom.leaflet-bar a + a {border-left:0;border-bottom:0}
+}
+/* The touch reveal still hides them (see above); the pair's display:flex
+   must not bring them back. */
+@media (pointer: coarse) {.is-reveal .leaflet-control-zoom.leaflet-bar {display:none}}
+
+/* Your pin: a head over a tip that stands on the guessed point, with a
+   shadow on the ground. It drops in, and lifts while it is dragged. */
+.atlas-pin.is-shaped {width:40px;height:48px}
+.atlas-pin-shape {position:absolute;left:6px;top:11px;width:28px;height:36px;overflow:visible;transform-origin:14px 35px;animation:pin-fall .3s var(--ease-out) backwards;transition:transform .12s var(--ease-out)}
+.atlas-pin-body {stroke:var(--color-fg);stroke-width:2;stroke-linejoin:round}
+.atlas-pin-kind-you .atlas-pin-body {fill:var(--color-accent)}
+.atlas-pin-kind-opp .atlas-pin-body {fill:var(--color-rival)}
+.atlas-pin-eye {fill:var(--color-bg)}
+.atlas-pin-eye-square {display:none}
+.atlas-pin-shadow {position:absolute;left:14px;top:44px;width:12px;height:4px;border-radius:50%;background:#0006;animation:pin-shadow-in .3s var(--ease-out) backwards;transition:transform .12s var(--ease-out),opacity .12s}
+@keyframes pin-fall {0%{opacity:0;transform:translateY(-18px) scale(.9)}70%{opacity:1;transform:translateY(2px) scaleY(.92)}100%{transform:none}}
+@keyframes pin-shadow-in {from{opacity:0;transform:scale(.4)}}
+.leaflet-marker-draggable .atlas-pin-shape {cursor:grab}
+.leaflet-marker-draggable:active .atlas-pin-shape {cursor:grabbing}
+.atlas-pin.is-shaped .atlas-pin-ripple,.atlas-pin.is-shaped .atlas-pin-shock {top:46px}
+/* Labels clear the head (yours, above) and the tip (a rival's, below). */
+.atlas-pin-kind-you.is-shaped .atlas-pin-label {top:auto;bottom:41px}
+.atlas-pin-kind-opp.is-shaped .atlas-pin-label {top:50px;bottom:auto}
+.atlas-pin.is-dragging .atlas-pin-shape {transform:translateY(-10px) scale(1.12)}
+.atlas-pin.is-dragging .atlas-pin-shadow {opacity:.6;transform:scale(.7)}
+/* While dragging, the place under the tip, over the lifted pin. */
+.atlas-pin-live {position:absolute;left:50%;bottom:63px;padding:3px 8px;border-radius:999px;background:#151515f0;font-size:11px;font-weight:600;line-height:1.3;white-space:nowrap;color:var(--color-fg);transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity .2s .4s}
+.atlas-pin-live:empty {display:none}
+.atlas-pin.is-dragging .atlas-pin-live {opacity:1;transition-delay:0s}
+.reduce-motion .atlas-pin-shape,.reduce-motion .atlas-pin-shadow {animation:none;transition:none}
+@media (prefers-reduced-motion: reduce) {.atlas-pin-shape,.atlas-pin-shadow {animation:none;transition:none}}
+
+/* The Street View side explains itself. A tap on it while it is greyed
+   shows the reason under the switch; while it is still being looked for it
+   is brighter and types three dots; when it turns up it pings once. */
+.view-source button {position:relative}
+.view-source button::before {content:"";position:absolute;inset:-5px 0}
+.view-source button.is-searching {opacity:.6}
+.sv-dots {margin-left:6px;vertical-align:middle}
+.view-source button.is-arrived::after {content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px var(--color-accent);pointer-events:none;animation:sv-ping .7s var(--ease-out) forwards}
+@keyframes sv-ping {from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.25)}}
+.view-source-why {position:absolute;top:calc(100% + 8px);right:0;z-index:2;width:max-content;max-width:240px;margin:0;padding:8px 12px;border:1px solid var(--color-border);border-radius:12px;background:#161616f2;font-size:12px;font-weight:500;line-height:1.4;letter-spacing:0;text-transform:none;color:var(--color-fg);box-shadow:0 10px 24px #0008;pointer-events:none;animation:why-in .16s var(--ease-out) both,why-out .2s ease-in 2.4s forwards}
+@keyframes why-in {from{opacity:0;transform:translateY(-6px)}}
+@keyframes why-out {to{opacity:0}}
+@media (min-width: 641px) {.view-source-why {right:auto;left:50%;translate:-50% 0}}
+@media (orientation: landscape) and (max-height: 520px) {.view-source-why {left:0;right:auto;translate:none}}
+.reduce-motion .view-source button.is-arrived::after {display:none}
+html.reduce-motion .view-source-why {animation:why-fade .16s both,why-out .2s ease-in 2.4s forwards}
+@keyframes why-fade {from{opacity:0}}
+@media (prefers-reduced-motion: reduce) {.view-source button.is-arrived::after {display:none}.view-source-why {animation:why-fade .16s both,why-out .2s ease-in 2.4s forwards}}
