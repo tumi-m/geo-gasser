@@ -22,11 +22,21 @@
     <meta property="x:game:image" content="%SITE_URL%/x-banner.jpg" />
     <meta property="x:game:image:width" content="1200" />
     <meta property="x:game:image:height" content="264" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- The brand faces come from this site (src/styles.css), never a third party. -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/syne-latin-wght-normal.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/figtree-latin-wght-normal.woff2" crossorigin />
+    <!-- The hero's first photo: a crop for phones, a 1280px copy or the full
+         frame for the rest. These match the hero's <picture> (HERO_SIZES in
+         src/lib/game/warmup.ts), so it is fetched once. -->
+    <link rel="preload" as="image" href="/locations/loc_78-phone.jpg" media="(max-width: 640px)" fetchpriority="high" />
     <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Syne:wght@500;600;700;800&display=swap"
+      rel="preload"
+      as="image"
+      href="/locations/loc_78.jpg"
+      imagesrcset="/locations/loc_78-1280.jpg 1280w, /locations/loc_78.jpg 1920w"
+      imagesizes="(max-width: 1000px) 1600px, min(90vw, 1400px)"
+      media="(min-width: 641px)"
+      fetchpriority="high"
     />
   </head>
   <body class="bg-bg text-fg antialiased">

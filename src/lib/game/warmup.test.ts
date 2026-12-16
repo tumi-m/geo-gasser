@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { nationLabel, nationOf, sanitizeAtlas } from "./atlas.ts";
 import { getLocation } from "./locations.ts";
 import {
   atlasShortLabel,
+  HERO_SIZES,
+  heroSrcSet,
   isRightPick,
   nextUnsolved,
   warmupAnnouncement,
@@ -24,6 +27,30 @@ describe("home warm-up guess", () => {
       assert.equal(place.options.filter((o) => o === place.country).length, 1);
       assert.equal(place.src, `/locations/${place.id}.jpg`);
     }
+  });
+
+  it("ships the phone crop, the laptop copy and the thumbnail of every photo", () => {
+    const pub = new URL("../../../public", import.meta.url);
+    for (const place of WARMUP_PLACES) {
+      for (const file of [place.src, place.phoneSrc, place.midSrc, place.thumbSrc]) {
+        assert.ok(existsSync(new URL(`.${file}`, `${pub.href}/`)), `${file} is in public/`);
+      }
+      assert.equal(place.phoneSrc, `/locations/${place.id}-phone.jpg`);
+      assert.equal(place.midSrc, `/locations/${place.id}-1280.jpg`);
+      assert.equal(place.thumbSrc, `/locations/${place.id}-thumb.jpg`);
+    }
+  });
+
+  it("preloads the first photo with the hero's own sources, so it is fetched once", () => {
+    const html = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
+    const [first] = WARMUP_PLACES;
+    const links = [...html.matchAll(/<link\s[^>]*rel="preload"[^>]*as="image"[^>]*>/g)].map((m) => m[0]);
+    const attr = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+    const phone = links.find((l) => attr(l, "media") === "(max-width: 640px)");
+    const wide = links.find((l) => attr(l, "media") === "(min-width: 641px)");
+    assert.equal(phone && attr(phone, "href"), first.phoneSrc);
+    assert.equal(wide && attr(wide, "imagesrcset"), heroSrcSet(first));
+    assert.equal(wide && attr(wide, "imagesizes"), HERO_SIZES);
   });
 
   it("marks a pick right only when it is the photo's country", () => {

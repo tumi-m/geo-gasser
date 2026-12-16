@@ -839,10 +839,27 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .reveal-rule {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 .reveal-rule.is-hit,.reveal-rule.is-miss {border-color:var(--color-fg);background:var(--color-fg);color:var(--color-bg)}
 .reveal-rule.is-hit svg,.reveal-rule.is-miss svg,.reveal-rule.is-keep svg {color:inherit}
-.streak-strip,.streak-strip button,.streak-strip-icon {border-radius:0}
-.streak-strip {background:var(--color-bg);border-color:var(--color-rule)}
-.streak-strip-icon {border-color:var(--color-rule);color:var(--color-fg)}
-.streak-strip strong {text-transform:uppercase;letter-spacing:.04em}
+/* Under the hero: square numbers, the career as a hairline box with an ink bar. */
+.brief-num {border-radius:0;font-weight:600}
+.brief-career {background:#fff;border:1px solid #000;border-radius:0}
+.brief-who strong {text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+.brief-career .xp-bar i {background:#000;box-shadow:none}
+.brief-chip {border-radius:0;border-color:#000;font-family:var(--font-mono);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.brief-chip svg {color:#000}
+@media (hover:hover) and (pointer:fine) {.brief-career:hover {border-color:var(--color-accent)}}
+/* More ways to play: hairline paper tiles, the pictures on grey card. */
+.mode-tile {background:#fff;border:1px solid #000;border-radius:0}
+.mode-art {background:#f4f4f4;border-radius:0}
+/* Capitals run wider: one size down keeps "Country Streak" on one line. */
+.mode-copy strong {text-transform:uppercase;letter-spacing:.04em;font-weight:700;font-size:18px}
+.mode-go {color:#000}
+.mode-vs {border-radius:0;font-style:normal;font-family:var(--font-sans)}
+.mode-chain li,.mode-chain li + li::before {background:#cfcfcf}
+.mode-chain li::after {background:#000}
+@media (hover:hover) and (pointer:fine) {.mode-tile:hover {border-color:var(--color-accent)}}
+/* Map cards: the text is over a photo in either look, so it stays white. */
+.pack-copy h3,.pack-copy .pack-meta {color:#fff}
+.pack-top .pack-label {background:#000;border-radius:0;font-family:var(--font-mono)}
 /* The wordmark's orange on white is small text on phones: a deeper orange
    keeps it readable (5.2:1). */
 .brand-lockup .text-accent {color:#c24000}

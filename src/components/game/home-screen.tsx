@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@/lib/navigation";
 import { MusicHudButton } from "./music-player";
 import { AvatarBuilder, PlayerAvatar } from "./player-avatar";
@@ -11,7 +11,6 @@ import {
   Flame,
   Globe2,
   MapPin,
-  PartyPopper,
   Settings as SettingsIcon,
   SlidersHorizontal,
   Timer,
@@ -26,16 +25,23 @@ import { ModalShell } from "./modal-shell";
 import { Tutorial } from "./tutorial";
 import { LevelBadge } from "./career-bits";
 import { PlayDock } from "./play-dock";
+import { HomeBrief } from "./home-brief";
 import {
+  atlasFacts,
+  atlasFactsLine,
   atlasLabel,
   atlasShortLabel,
   audio,
   DEFAULT_SETTINGS,
   DIFFICULTY_SECONDS,
   EMPTY_STATS,
+  HERO_SIZES,
+  heroSrcSet,
   isRightPick,
   levelOf,
+  isNewPlayer,
   nextUnsolved,
+  offerTutorial,
   PARTY_MAX_PLAYERS,
   loadSettings,
   loadStats,
@@ -64,6 +70,16 @@ import { usePointerTilt } from "@/components/motion/use-pointer-tilt";
 import { DotGlobe } from "@/components/motion/dot-globe";
 import { globeForAtlas } from "@/components/motion/globe-presets";
 
+/** The party tile's crowd: six bots from the builder, one of each shape. */
+const PARTY_CROWD = [
+  "blob-lime",
+  "square-blue",
+  "cloud-pink",
+  "drop-orange",
+  "hexagon-purple",
+  "triangle-amber",
+] as const;
+
 /** How long each featured destination holds before the hero moves on. */
 const DESTINATION_MS = 7000;
 /** How long a picked chip shows right or wrong before the place is named. */
@@ -84,7 +100,7 @@ export function HomeScreen() {
     setStats(loadStats());
     setLoaded(true);
   }, []);
-  const [panel, setPanel] = useState<"settings" | "atlas" | "help" | "name" | null>(null);
+  const [panel, setPanel] = useState<"settings" | "atlas" | "help" | "first-run" | "name" | null>(null);
   const [destination, setDestination] = useState(0);
   const destinations = WARMUP_PLACES;
   const featured = destinations[destination];
@@ -219,6 +235,11 @@ export function HomeScreen() {
       setPanel("name");
       return;
     }
+    // A new player's first solo game opens with How to play (once, skippable).
+    if (to === "/play" && offerTutorial(settings, stats)) {
+      setPanel("first-run");
+      return;
+    }
     navigate(to);
   };
   const startWithName = (name: string | null) => {
@@ -230,8 +251,20 @@ export function HomeScreen() {
     // Saved now, not in the effect: the match route reads settings on mount.
     saveSettings(next);
     setSettings(next);
+    if (afterName.current === "/play" && offerTutorial(next, stats)) {
+      setPanel("first-run");
+      return;
+    }
     setPanel(null);
     navigate(afterName.current);
+  };
+  // How to play counts as seen however it was left: finished, skipped or closed.
+  const closeTutorial = (then?: "/play") => {
+    const next = { ...settings, tutorialSeen: true };
+    saveSettings(next);
+    setSettings(next);
+    setPanel(null);
+    if (then) navigate(then);
   };
   const choose = (preset: "sa-nl" | "world" | "custom") => {
     if (preset === "custom") {
@@ -240,28 +273,46 @@ export function HomeScreen() {
     }
     setSettings((s) => ({ ...s, atlas: sanitizeAtlas({ preset }) }));
   };
+  // What each map holds, from the same pool the dealer uses.
+  const packFacts = useMemo(
+    () => ({
+      "sa-nl": atlasFactsLine(atlasFacts(sanitizeAtlas({ preset: "sa-nl" }), streetView)),
+      world: atlasFactsLine(atlasFacts(sanitizeAtlas({ preset: "world" }), streetView)),
+    }),
+    [streetView],
+  );
+  const ownFacts = useMemo(
+    () => atlasFactsLine(atlasFacts(settings.atlas, streetView)),
+    [settings.atlas, streetView],
+  );
   const cards = [
     {
       id: "sa-nl",
       name: "South Africa × Netherlands",
       subtitle: "THE ORIGINAL",
-      // Not the hero's first photo: under this name it would answer the
-      // warm-up question above it.
-      src: "/locations/loc_91.jpg",
+      // Both countries, split on a diagonal. Neither is a warm-up photo:
+      // under this name one would answer the question above it.
+      srcs: ["/generated/card-cape.jpg", "/generated/card-amsterdam.jpg"],
+      ph: "linear-gradient(100deg,#262b44 0%,#6a5058 38%,#9a6a42 50%,#3a2c22 62%,#17171c 100%)",
+      meta: packFacts["sa-nl"],
       icon: Compass,
     },
     {
       id: "world",
       name: "World tour",
       subtitle: "BEYOND THE FAMILIAR",
-      src: "/locations/loc_118.jpg",
+      srcs: ["/locations/loc_118-960.jpg"],
+      ph: WARMUP_PLACES[1].ph,
+      meta: packFacts.world,
       icon: Globe2,
     },
     {
       id: "custom",
       name: "Your own adventure",
       subtitle: "COUNTRIES & CITIES",
-      src: "/locations/loc_105.jpg",
+      srcs: ["/locations/loc_105-960.jpg"],
+      ph: WARMUP_PLACES[2].ph,
+      meta: "Pick countries and cities",
       icon: SlidersHorizontal,
     },
   ] as const;
@@ -319,34 +370,41 @@ export function HomeScreen() {
       >
         {/* The photo's colours stand in until it arrives. */}
         <i className="journey-ph" style={{ background: featured.ph }} aria-hidden />
-        {/* All three stay mounted so the change is a crossfade, not a cut. */}
+        {/* All three stay mounted so the change is a crossfade, not a cut.
+            Phones get a slice cut to their frame, laptops a 1280px copy;
+            the queries match the preloads in index.html, so the first photo
+            is fetched once. */}
         {destinations.map((place, index) => (
-          <img
-            key={place.src}
-            ref={(el) => {
-              // Already in the cache: onLoad may have fired before React listened.
-              if (el?.complete && el.naturalWidth > 0) markArrived(index);
-            }}
-            className={cn(
-              "journey-image",
-              index === destination && "is-active",
-              arrived[index] && "is-loaded",
-            )}
-            src={place.src}
-            // Never named before it is answered: the photo is the question.
-            alt={
-              index !== destination
-                ? ""
-                : picks[index] !== undefined
-                  ? `${place.name}, ${place.country}`
-                  : "Featured photo"
-            }
-            aria-hidden={index !== destination}
-            fetchPriority={index === 0 ? "high" : "low"}
-            onLoad={() => markArrived(index)}
-            // A photo that never comes must not hold the tour for good.
-            onError={() => markArrived(index)}
-          />
+          <picture key={place.src}>
+            <source media="(max-width: 640px)" srcSet={place.phoneSrc} />
+            <img
+              ref={(el) => {
+                // Already in the cache: onLoad may have fired before React listened.
+                if (el?.complete && el.naturalWidth > 0) markArrived(index);
+              }}
+              className={cn(
+                "journey-image",
+                index === destination && "is-active",
+                arrived[index] && "is-loaded",
+              )}
+              src={place.src}
+              srcSet={heroSrcSet(place)}
+              sizes={HERO_SIZES}
+              // Never named before it is answered: the photo is the question.
+              alt={
+                index !== destination
+                  ? ""
+                  : picks[index] !== undefined
+                    ? `${place.name}, ${place.country}`
+                    : "Featured photo"
+              }
+              aria-hidden={index !== destination}
+              fetchPriority={index === 0 ? "high" : "low"}
+              onLoad={() => markArrived(index)}
+              // A photo that never comes must not hold the tour for good.
+              onError={() => markArrived(index)}
+            />
+          </picture>
         ))}
         <div className="journey-shade" />
         <FlightPath still={settings.reducedMotion} burst={burst} paused={panel !== null} />
@@ -501,7 +559,7 @@ export function HomeScreen() {
                     setDestination(index);
                   }}
                 >
-                  <img src={place.src} alt="" style={{ background: place.ph }} />
+                  <img src={place.thumbSrc} alt="" style={{ background: place.ph }} />
                   <span>{String(index + 1).padStart(2, "0")}</span>
                   {pick !== undefined && (
                     <b
@@ -535,6 +593,19 @@ export function HomeScreen() {
           {said}
         </p>
       </section>
+      {/* How it works for a new player, their career for everyone else. Read
+          from storage after mount; the slot keeps some height meanwhile. */}
+      <div className="home-brief-slot">
+        {loaded && (
+          <HomeBrief
+            key={isNewPlayer(stats) ? "new" : "back"}
+            settings={settings}
+            stats={stats}
+            onRules={() => setPanel("help")}
+            onCareer={() => navigate("/career")}
+          />
+        )}
+      </div>
       <section className="expedition-packs" aria-labelledby="atlas-title">
         <div className="section-heading" data-reveal>
           <h2 id="atlas-title" className="packs-title">
@@ -559,66 +630,139 @@ export function HomeScreen() {
                 : settings.atlas.preset === card.id;
             return (
               <button
-                className={cn("pack-card", selected && "is-selected")}
+                className={cn("pack-card", selected && "is-selected", card.srcs.length > 1 && "is-split")}
                 key={card.id}
                 data-reveal
-                style={{ "--i": cardIndex } as React.CSSProperties}
+                // The photo's colours hold its place until it arrives.
+                style={{ "--i": cardIndex, background: card.ph } as React.CSSProperties}
                 aria-pressed={selected}
                 onClick={() => choose(card.id)}
               >
-                <img src={card.src} alt="" loading="lazy" />
+                {card.srcs.map((src, i) => (
+                  <img
+                    key={src}
+                    src={src}
+                    alt=""
+                    loading="lazy"
+                    className={card.srcs.length > 1 ? (i ? "pack-split-b" : "pack-split-a") : undefined}
+                  />
+                ))}
+                {/* The seam is drawn, not left to the two clipped edges, so it
+                    stays one clean line at any card size. */}
+                {card.srcs.length > 1 && (
+                  <svg className="pack-seam" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+                    <line x1="60" y1="0" x2="40" y2="100" vectorEffect="non-scaling-stroke" />
+                  </svg>
+                )}
                 <div className="pack-shade" />
                 <div className="pack-top">
-                  <span>{card.subtitle}</span>
+                  <span className="pack-label">{card.subtitle}</span>
                   <span className="pack-check">
                     {selected ? <Check size={16} /> : <card.icon size={16} />}
                   </span>
                 </div>
                 <div className="pack-copy">
                   <h3>{card.name}</h3>
-                  {selected && (
-                    <span>
-                      Selected
-                      {settings.atlas.cities?.length
-                        ? ` · ${settings.atlas.cities.length} cities`
-                        : ""}
-                    </span>
-                  )}
+                  <span className="pack-meta">
+                    {card.id === "custom" && selected ? ownFacts : card.meta}
+                    {selected && <b> · Selected</b>}
+                  </span>
                 </div>
               </button>
             );
           })}
         </div>
-        {/* Country Streak: a solo run across every country, one place each. */}
-        <div className="streak-strip" data-reveal style={{ "--i": 3 } as React.CSSProperties}>
-          <span className="streak-strip-icon" aria-hidden>
-            <Flame size={18} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <strong>Country Streak</strong>
-            <small>
-              Name the country, place after place. One wrong country ends the run.
-              {stats.bestCountryStreak ? ` Best ${stats.bestCountryStreak}.` : ""}
-            </small>
-          </span>
-          <Button variant="secondary" onClick={() => play("/streak")}>
-            Start a streak <ArrowRight size={15} />
-          </Button>
+      </section>
+      {/* Every other way in, each tile one control with a picture of what it is. */}
+      <section className="mode-section" aria-labelledby="modes-title">
+        <div className="section-heading mode-heading" data-reveal>
+          <h2 id="modes-title">More ways to play.</h2>
         </div>
-        {/* Party: one room for up to twenty players. */}
-        <div className="streak-strip party-strip" data-reveal style={{ "--i": 4 } as React.CSSProperties}>
-          <span className="streak-strip-icon" aria-hidden>
-            <PartyPopper size={18} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <strong>Party</strong>
-            <small>
-              Up to {PARTY_MAX_PLAYERS} players in one room. The same places for everyone, one table to climb.
-            </small>
-          </span>
-          <Button variant="secondary" onClick={() => play("/party")}>
-            Start a party <ArrowRight size={15} />
-          </Button>
+        <div className="mode-grid">
+          <button
+            type="button"
+            className="mode-tile is-duel"
+            data-reveal
+            style={{ "--i": 0 } as React.CSSProperties}
+            onClick={() => play("/duel")}
+          >
+            <span className="mode-copy">
+              <strong>Duel</strong>
+              <small>Same places, head to head.</small>
+              <em>Online · vs Grok the bot · pass and play</em>
+              <span className="mode-go">
+                <span className="mode-go-label">Find a rival</span> <ArrowRight size={15} aria-hidden />
+              </span>
+            </span>
+            {/* You against Grok; they lean in when the tile is pointed at. */}
+            <span className="mode-art" aria-hidden>
+              <span className="mode-duo">
+                <PlayerAvatar id={settings.avatarId} size={44} gaze={false} live={!settings.reducedMotion} />
+                <b className="mode-vs">VS</b>
+                <PlayerAvatar id="grok" size={44} gaze={false} live={!settings.reducedMotion} />
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="mode-tile is-streak"
+            data-reveal
+            style={{ "--i": 1 } as React.CSSProperties}
+            onClick={() => play("/streak")}
+          >
+            <span className="mode-copy">
+              <strong>Country Streak</strong>
+              <small>Name the country. One miss ends the run.</small>
+              <em>
+                {stats.bestCountryStreak
+                  ? `Your best: ${stats.bestCountryStreak} in a row`
+                  : "How far can you get?"}
+              </em>
+              <span className="mode-go">
+                <span className="mode-go-label">Start a streak</span> <ArrowRight size={15} aria-hidden />
+              </span>
+            </span>
+            {/* A chain of countries lighting up one by one, the flame at its end. */}
+            <span className="mode-art" aria-hidden>
+              <span className="mode-chain-wrap">
+                <ol className="mode-chain">
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <li key={i} style={{ "--i": i } as React.CSSProperties} />
+                  ))}
+                </ol>
+                <span className="mode-flame">
+                  <Flame size={22} />
+                </span>
+              </span>
+              <span className="mode-count">×{stats.bestCountryStreak || 5}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="mode-tile is-party"
+            data-reveal
+            style={{ "--i": 2 } as React.CSSProperties}
+            onClick={() => play("/party")}
+          >
+            <span className="mode-copy">
+              <strong>Party</strong>
+              <small>One room, the same places, one table to climb.</small>
+              <em>2–{PARTY_MAX_PLAYERS} players · share a code</em>
+              <span className="mode-go">
+                <span className="mode-go-label">Start a party</span> <ArrowRight size={15} aria-hidden />
+              </span>
+            </span>
+            {/* A room filling up: still bots, bobbing on their own beat. */}
+            <span className="mode-art" aria-hidden>
+              <span className="mode-crowd">
+                {PARTY_CROWD.map((id, i) => (
+                  <span key={id} style={{ "--i": i } as React.CSSProperties}>
+                    <PlayerAvatar id={id} size={30} live={false} gaze={false} />
+                  </span>
+                ))}
+              </span>
+            </span>
+          </button>
         </div>
       </section>
       <footer className="expedition-footer">
@@ -671,7 +815,10 @@ export function HomeScreen() {
       {panel === "settings" && (
         <SettingsPanel settings={settings} onChange={setSettings} onClose={() => setPanel(null)} />
       )}
-      {panel === "help" && <Tutorial onClose={() => setPanel(null)} />}
+      {panel === "help" && <Tutorial onClose={() => closeTutorial()} />}
+      {panel === "first-run" && (
+        <Tutorial onClose={() => closeTutorial()} onPlay={() => closeTutorial("/play")} />
+      )}
       {panel === "name" && (
         <ModalShell titleId="name-prompt-title" onClose={() => setPanel(null)}>
           <form

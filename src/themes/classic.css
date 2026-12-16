@@ -543,7 +543,7 @@ div.leaflet-container {
 .pack-card:hover {transform:translateY(-4px);}
 .pack-card.is-selected {border:2px solid var(--color-accent);}
 .pack-card > img {position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:transform 500ms;}
-.pack-card:hover > img {transform:scale(1.045);}
+.pack-card:hover > img,.pack-card:hover > .pack-seam {transform:scale(1.045);}
 .pack-shade {position:absolute; inset:0; background:linear-gradient(#1a1a1a66, #1a1a1a20 20%,#1a1a1aee 95%);}
 .pack-top {position:absolute; top:16px; left:17px; right:17px; display:flex; justify-content:space-between; align-items:center; font-family:var(--font-mono); font-size:8px; letter-spacing:1px; color:#f4f1e7;}
 .pack-check {border:1px solid #ffffff66; width:27px; height:27px; display:grid; place-items:center; border-radius:50%;}
@@ -943,7 +943,7 @@ span.journey-credit {text-decoration:none}
   .journey-image.is-active {translate:calc(var(--mx,0) * -16px) calc(var(--my,0) * -10px);transition:opacity .9s var(--ease-out),translate 1s var(--ease-out)}
   .journey-copy {translate:calc(var(--mx,0) * 6px) calc(var(--my,0) * 4px);transition:translate 1s var(--ease-out)}
   .journey-destination {translate:calc(var(--mx,0) * 10px) calc(var(--my,0) * 7px);transition:translate 1s var(--ease-out)}
-  .pack-card > img {scale:1.07;translate:calc(var(--mx,0) * -10px) calc(var(--my,0) * -8px);transition:transform .5s,translate .7s var(--ease-out)}
+  .pack-card > img,.pack-card > .pack-seam {scale:1.07;translate:calc(var(--mx,0) * -10px) calc(var(--my,0) * -8px);transition:transform .5s,translate .7s var(--ease-out)}
   .pack-card .pack-copy,.pack-card .pack-top {translate:calc(var(--mx,0) * 5px) calc(var(--my,0) * 4px);transition:translate .7s var(--ease-out)}
   .pack-card::after {content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(circle at calc(50% + var(--mx,0) * 50%) calc(50% + var(--my,0) * 50%),#ffffff22,transparent 58%);opacity:0;transition:opacity .35s}
   .pack-card:hover::after {opacity:1}
@@ -953,13 +953,168 @@ span.journey-credit {text-decoration:none}
 /* Phones: map card photos drift as they scroll past (where supported). */
 @supports (animation-timeline: view()) {
   @media (hover: none) {
-    .pack-card > img {scale:1.14;animation:pack-drift linear both;animation-timeline:view()}
+    .pack-card > img,.pack-card > .pack-seam {scale:1.14;animation:pack-drift linear both;animation-timeline:view()}
   }
 }
 @keyframes pack-drift {from{translate:0 -6%}to{translate:0 6%}}
-.reduce-motion .journey-image.is-active,.reduce-motion .journey-copy,.reduce-motion .journey-destination,.reduce-motion .pack-card > img,.reduce-motion .pack-card .pack-copy,.reduce-motion .pack-card .pack-top {translate:none;animation:none}
-@media (prefers-reduced-motion: reduce) {.journey-image.is-active,.journey-copy,.journey-destination,.pack-card > img,.pack-card .pack-copy,.pack-card .pack-top {translate:none}.pack-card > img {animation:none}}
+.reduce-motion .journey-image.is-active,.reduce-motion .journey-copy,.reduce-motion .journey-destination,.reduce-motion .pack-card > img,.reduce-motion .pack-card > .pack-seam,.reduce-motion .pack-card .pack-copy,.reduce-motion .pack-card .pack-top {translate:none;animation:none}
+@media (prefers-reduced-motion: reduce) {.journey-image.is-active,.journey-copy,.journey-destination,.pack-card > img,.pack-card > .pack-seam,.pack-card .pack-copy,.pack-card .pack-top {translate:none}.pack-card > img,.pack-card > .pack-seam {animation:none}}
 @keyframes dest-progress {from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* ───────────────────────── Map cards ───────────────────────── */
+/* South Africa × Netherlands: two photos split on a diagonal, with an accent
+   seam drawn over the join. The seam takes the photos' scale and drift, so
+   the line and the cut never part. */
+.pack-card > img.pack-split-a {clip-path:polygon(0 0,60% 0,40% 100%,0 100%)}
+.pack-card > img.pack-split-b {clip-path:polygon(60% 0,100% 0,100% 100%,40% 100%)}
+.pack-seam {position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;transition:transform 500ms}
+.pack-seam line {stroke:var(--color-accent);stroke-width:2}
+/* The night photos are darker than the daylight ones beside them. */
+.pack-card.is-split .pack-shade {background:linear-gradient(#1a1a1a33,#1a1a1a00 22%,#1a1a1ae6 95%)}
+/* The label sits on its own dark chip, so it reads over sky or bridge. */
+.pack-top .pack-label {font-size:10px;letter-spacing:1.2px;padding:4px 8px;border-radius:6px;background:#151515cc;color:#f4f1e7}
+/* Card text is always over a photo: fixed light colours in either look. */
+.pack-copy h3 {color:#f7f5ee}
+.pack-copy .pack-meta {display:block;max-width:none;font-size:11px;line-height:1.5;color:#d8d8d8}
+.pack-meta b {font-weight:600;color:var(--color-accent)}
+
+/* ───────────────────────── Under the hero ───────────────────────── */
+/* A new player is shown how a round works; a returning one, their career.
+   It mounts once storage is read, so the slot holds some height first. */
+.home-brief-slot {min-height:84px;margin-bottom:36px}
+.brief-heading {margin-bottom:18px}
+.brief-heading h2 {margin-top:0}
+.brief-steps {display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:0;padding:0;list-style:none}
+.brief-step .tut-art {height:104px}
+/* The art is shorter here than in How to play: a smaller score keeps clear of the line. */
+.brief-step .tut-score-points {right:12px;bottom:8px;font-size:24px}
+.brief-step-copy {display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:10px;row-gap:3px;margin-top:12px}
+.brief-num {display:grid;place-items:center;width:20px;height:20px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);font-family:var(--font-mono);font-size:11px;font-weight:500}
+.brief-step h3 {font-family:var(--font-display);font-size:16px;font-weight:600;letter-spacing:-.2px;line-height:1.25}
+.brief-step p {grid-column:2;font-size:12.5px;line-height:1.5;color:var(--color-muted)}
+/* The little loops wait until their card has scrolled in. */
+.reveal-armed .brief-step:not([data-shown]) .tut-art * {animation-play-state:paused}
+/* The career: one control, the same card as the tiles around it. */
+.brief-career {display:grid;grid-template-columns:auto minmax(0,1fr) 180px auto 16px;grid-template-areas:"av who xp chips chev";align-items:center;column-gap:18px;width:100%;min-height:76px;padding:12px 18px;border:1px solid var(--color-border);border-radius:14px;background:linear-gradient(140deg,#2a2a2a,#1e1e1e);text-align:left;color:var(--color-fg);transition:translate .18s var(--ease-out),scale .12s var(--ease-out),border-color .18s}
+.reveal-armed .brief-career[data-reveal] {transition:opacity .6s var(--ease-smooth-out),transform .7s var(--ease-smooth-out),translate .18s var(--ease-out),scale .12s var(--ease-out),border-color .18s;transition-delay:0s}
+.brief-career:active {scale:.99}
+@media (hover:hover) and (pointer:fine) {
+  .brief-career:hover {translate:0 -2px;border-color:color-mix(in oklab,var(--color-accent) 60%,transparent)}
+  .brief-career:hover .brief-chevron {translate:3px 0}
+}
+.brief-avatar {grid-area:av;display:grid}
+.brief-who {grid-area:who;display:flex;flex-direction:column;min-width:0}
+.brief-who strong {font-family:var(--font-display);font-size:17px;font-weight:600;letter-spacing:-.3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brief-who small {margin-top:2px;font-size:12px;color:var(--color-muted)}
+.brief-xp {grid-area:xp;display:flex;flex-direction:column;gap:6px;min-width:0}
+.brief-xp .xp-bar {margin-top:0}
+.brief-xp small {font-size:11px;color:var(--color-muted)}
+.brief-chips {grid-area:chips;display:flex;flex-wrap:wrap;gap:6px}
+.brief-chip {display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:1px solid var(--color-border);border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.brief-chip svg {flex:none;color:var(--color-accent)}
+.brief-chevron {grid-area:chev;color:var(--color-subtle);transition:translate .2s var(--ease-out)}
+.reduce-motion .brief-career,.reduce-motion .brief-career:hover,.reduce-motion .brief-career:hover .brief-chevron {translate:none}
+/* Narrow windows: who you are on top, then the bar, then the records. */
+@media (max-width:900px) {
+  .brief-career {grid-template-columns:auto minmax(0,1fr) 16px;grid-template-areas:"av who chev" "xp xp xp" "chips chips chips";row-gap:12px;column-gap:12px;padding:14px}
+}
+/* Phones: the steps are a row you swipe, the next card peeking in. */
+@media (max-width:640px) {
+  .home-brief-slot {margin-bottom:24px}
+  .brief-heading {margin-bottom:14px}
+  .brief-steps {grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:76%;gap:10px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;margin-inline:-5%;padding-inline:5%;scroll-padding-inline:5%;scrollbar-width:none}
+  .brief-steps::-webkit-scrollbar {display:none}
+  .brief-step {scroll-snap-align:center}
+  .brief-step .tut-art {height:92px}
+  .brief-step .tut-score-points {font-size:21px}
+  .brief-step-copy {margin-top:10px}
+  /* A long name wraps to a second line rather than losing its end. */
+  .brief-who strong {font-size:16px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+}
+@media (max-width:370px) {.brief-chips {gap:5px}.brief-chip {padding:0 8px;font-size:11px;gap:4px}}
+
+/* ───────────────────────── More ways to play ───────────────────────── */
+/* Three tiles, each one control: copy on the left, a small moving picture of
+   the mode on the right. The hover lift and the press use the separate
+   translate and scale properties, so they never fight the scroll reveal's
+   transform. */
+.mode-section {margin-top:40px}
+.mode-heading {margin-bottom:0}
+.mode-heading h2 {margin-top:0}
+.mode-grid {display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:18px}
+.mode-tile {position:relative;display:flex;justify-content:space-between;gap:12px;min-height:150px;padding:18px;border:1px solid var(--color-border);border-radius:14px;background:linear-gradient(140deg,#2a2a2a,#1e1e1e);text-align:left;color:var(--color-fg);overflow:hidden;transition:translate .18s var(--ease-out),scale .12s var(--ease-out),border-color .18s}
+.reveal-armed .mode-tile[data-reveal] {transition:opacity .6s var(--ease-smooth-out),transform .7s var(--ease-smooth-out),translate .18s var(--ease-out),scale .12s var(--ease-out),border-color .18s;transition-delay:calc(var(--i,0) * 90ms),calc(var(--i,0) * 90ms),0s,0s,0s}
+.mode-tile:active {scale:.98}
+@media (hover:hover) and (pointer:fine) {
+  .mode-tile:hover {translate:0 -3px;border-color:color-mix(in oklab,var(--color-accent) 60%,transparent)}
+  .mode-tile:hover .mode-go svg {translate:3px 0}
+  .mode-tile:hover .mode-duo > svg:first-child {translate:4px 0}
+  .mode-tile:hover .mode-duo > svg:last-child {translate:-4px 0}
+}
+.mode-copy {position:relative;display:flex;flex-direction:column;flex:1;min-width:0}
+.mode-copy strong {font-family:var(--font-display);font-size:20px;font-weight:600;letter-spacing:-.4px;line-height:1.15}
+.mode-copy small {margin-top:4px;font-size:13px;line-height:1.45;color:var(--color-muted)}
+.mode-copy em {margin-top:8px;font-family:var(--font-mono);font-size:10.5px;font-style:normal;font-weight:500;line-height:1.45;letter-spacing:.02em;color:var(--color-subtle)}
+.mode-go {display:inline-flex;align-items:center;gap:6px;margin-top:auto;padding-top:12px;font-size:13px;font-weight:600;color:var(--color-accent)}
+.mode-go svg {flex:none;transition:translate .2s var(--ease-out)}
+.mode-art {flex:none;width:128px;align-self:stretch;display:grid;place-items:center;align-content:center;gap:8px;border-radius:10px;background:radial-gradient(circle at 50% 60%,#363636,#1a1a1a 75%)}
+/* Duel: you, a badge, Grok. */
+.mode-duo {display:flex;align-items:center;gap:4px}
+.mode-duo > svg {transition:translate .2s var(--ease-out)}
+.mode-vs {display:grid;place-items:center;width:26px;height:26px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);font-family:var(--font-display);font-size:11px;font-style:italic;font-weight:800;letter-spacing:-.2px}
+/* Streak: five countries light up one by one, then the run starts over. */
+.mode-chain-wrap {position:relative;padding-top:18px}
+.mode-chain {display:flex;gap:6px;margin:0;padding:0;list-style:none}
+.mode-chain li {position:relative;width:16px;height:16px;border-radius:999px;background:#444}
+.mode-chain li + li::before {content:"";position:absolute;right:100%;top:7px;width:6px;height:2px;background:#444}
+.mode-chain li::after {content:"";position:absolute;inset:0;border-radius:inherit;background:var(--color-accent);opacity:0;animation:3.6s ease-out infinite}
+.mode-chain li:nth-child(1)::after {animation-name:chain-lit-1}
+.mode-chain li:nth-child(2)::after {animation-name:chain-lit-2}
+.mode-chain li:nth-child(3)::after {animation-name:chain-lit-3}
+.mode-chain li:nth-child(4)::after {animation-name:chain-lit-4}
+.mode-chain li:nth-child(5)::after {animation-name:chain-lit-5}
+@keyframes chain-lit-1 {0%,9%{opacity:0}13%,86%{opacity:1}94%,100%{opacity:0}}
+@keyframes chain-lit-2 {0%,21%{opacity:0}25%,86%{opacity:1}94%,100%{opacity:0}}
+@keyframes chain-lit-3 {0%,34%{opacity:0}38%,86%{opacity:1}94%,100%{opacity:0}}
+@keyframes chain-lit-4 {0%,46%{opacity:0}50%,86%{opacity:1}94%,100%{opacity:0}}
+@keyframes chain-lit-5 {0%,59%{opacity:0}63%,86%{opacity:1}94%,100%{opacity:0}}
+.mode-flame {position:absolute;right:-3px;top:-6px;color:var(--color-accent)}
+.mode-flame svg {display:block;transform-origin:50% 85%;animation:flame-flicker 1.8s ease-in-out infinite}
+.mode-count {font-family:var(--font-display);font-size:22px;font-weight:700;line-height:1;letter-spacing:-.5px}
+/* Party: a room of bots, each bobbing on its own beat. */
+.mode-crowd {display:grid;grid-template-columns:repeat(3,30px);gap:6px}
+.mode-crowd > span {display:block;animation:crowd-bob 2.4s ease-in-out infinite alternate;animation-delay:calc(var(--i) * .2s)}
+@keyframes crowd-bob {to{transform:translateY(-3px)}}
+/* Loops wait until their tile has scrolled in. */
+.reveal-armed .mode-tile:not([data-shown]) .mode-art *,.reveal-armed .mode-tile:not([data-shown]) .mode-art *::after {animation-play-state:paused}
+/* Reduced motion: the chain is fully lit and everything holds still. */
+.reduce-motion .mode-chain li::after,.reduce-motion .mode-flame svg,.reduce-motion .mode-crowd > span {animation:none}
+.reduce-motion .mode-chain li::after {opacity:1}
+.reduce-motion .mode-tile,.reduce-motion .mode-tile:hover,.reduce-motion .mode-tile:hover .mode-duo > svg,.reduce-motion .mode-tile:hover .mode-go svg {translate:none}
+@media (prefers-reduced-motion: reduce) {.mode-chain li::after,.mode-flame svg,.mode-crowd > span {animation:none}.mode-chain li::after {opacity:1}}
+/* Tablets: no room for the pictures; the copy keeps the tile. */
+@media (min-width:641px) and (max-width:899px) {.mode-art {display:none}.mode-copy strong {font-size:18px}}
+/* Phones: a column of compact tiles. The go label is read out but not shown;
+   an arrow by the title says the tile is a way in. */
+@media (max-width:640px) {
+  .mode-section {margin-top:32px}
+  .mode-grid {grid-template-columns:1fr;gap:10px;margin-top:14px}
+  .mode-tile {min-height:104px;padding:14px}
+  .mode-art {width:96px}
+  .mode-copy strong {font-size:18px;padding-right:22px}
+  .mode-copy small {font-size:12.5px}
+  .mode-copy em {margin-top:6px}
+  .mode-go {position:absolute;top:2px;right:0;margin:0;padding:0}
+  .mode-go-label {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .mode-duo > svg {width:36px;height:36px}
+  .mode-vs {width:22px;height:22px;font-size:10px}
+  .mode-chain {gap:4px}
+  .mode-chain li {width:13px;height:13px}
+  .mode-chain li + li::before {width:4px;top:5.5px}
+  .mode-crowd {grid-template-columns:repeat(3,24px);gap:5px}
+  .mode-crowd svg {width:24px;height:24px}
+}
+@media (max-width:370px) {.mode-copy em {display:none}.mode-art {width:84px}.mode-duo > svg {width:30px;height:30px}.mode-vs {width:20px;height:20px;font-size:9px}.mode-chain li {width:11px;height:11px}.mode-chain li + li::before {top:4.5px}}
 .journey-copy .status-dot {position:relative}
 .journey-copy .status-dot::after {content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--color-accent);animation:dot-ping 2.4s var(--ease-out) infinite}
 @keyframes dot-ping {0%{opacity:.9;transform:scale(.6)}80%,100%{opacity:0;transform:scale(2)}}
@@ -1784,12 +1939,6 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .reduce-motion .reveal-rule {animation:none}
 @media (prefers-reduced-motion: reduce) {.reveal-rule {animation:none}}
 /* Home: the Country Streak row under the maps. */
-.streak-strip {display:flex;align-items:center;gap:14px;margin-top:18px;padding:14px 16px;border:1px solid var(--color-border);border-radius:11px;background:linear-gradient(120deg,#2f2f2f99,#26262680)}
-.streak-strip-icon {display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;border:1px solid #6e6e6e;border-radius:50%;color:var(--color-accent)}
-.streak-strip strong {display:block;font-family:var(--font-display);font-size:17px;font-weight:600;letter-spacing:-.3px}
-.streak-strip small {display:block;margin-top:2px;font-size:12px;line-height:1.5;color:var(--color-muted)}
-.streak-strip button {flex-shrink:0;gap:10px;border-radius:9px;font-size:13px}
-@media (max-width:600px) {.streak-strip {flex-wrap:wrap;gap:12px;padding:13px}.streak-strip button {width:100%}}
 /* ── Career: the level badge, medals and the results card ── */
 .level-badge {display:inline-grid;place-items:center;flex:none;min-width:30px;height:30px;padding:0 6px;font-family:var(--font-display);font-size:13px;font-weight:700;line-height:1;color:#2a1a00;background:linear-gradient(160deg,#ffd166,#ff9f1a);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font-variant-numeric:tabular-nums}
 .level-badge.is-up {animation:level-pop .6s cubic-bezier(.34,1.56,.64,1)}
@@ -1863,7 +2012,15 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
   .nav-help-label {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .expedition-nav nav {gap:6px}
   .expedition-nav .nav-link {padding:10px 6px}
+  /* The question mark is the only way into How to play on a phone: a 36px
+     button with an invisible 44px reach (see .hit-44). */
+  .expedition-nav .nav-help {position:relative;justify-content:center;min-width:36px;min-height:44px;padding:0}
+  .nav-help::after {content:"";position:absolute;inset:0 -4px}
 }
+/* 320px: tighter spacing keeps the wordmark clear of the help button's reach. */
+@media (max-width:359px) {.expedition-nav nav {gap:3px}}
+/* Links beside a section title reach 44px too. */
+.section-heading .nav-link {min-height:44px}
 /* ── How to play: steps with small looping animations ── */
 .tut-progress {display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .tut-progress i {height:3px;border-radius:2px;background:var(--color-border);overflow:hidden;position:relative}
@@ -1911,10 +2068,12 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .tut-ways {display:grid;align-content:center;gap:8px;padding:0 18px}
 .tut-ways span {display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--color-border);border-radius:12px;font-size:14px;font-weight:600;background:#262626;animation:medal-in .5s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(.15s + var(--i) * .18s)}
 .tut-ways svg {color:var(--color-accent)}
-/* Four rows in the step's 150 px: a little tighter than three needed. */
-.tut-ways {gap:6px}
-.tut-ways span {padding:5px 12px;font-size:13px}
-.tut-ways svg {width:18px;height:18px}
+/* Four rows in the step's 150 px, with room above and below so the list
+   never looks cut off by the frame. */
+.tut-ways {gap:5px;padding:12px 18px}
+.tut-ways span {height:26px;padding:0 10px;font-size:12.5px}
+.tut-ways svg {flex:none;width:16px;height:16px}
+.tut-lede {margin-top:4px;font-size:13px;color:var(--color-muted)}
 .tut-rules summary {cursor:pointer;font-size:13px;color:var(--color-muted)}
 .tut-rules summary:hover {color:var(--color-fg)}
 .tut-rules dl {display:grid;gap:10px;margin-top:10px}
@@ -1924,14 +2083,13 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @media (prefers-reduced-motion: reduce) {.tut-art *,.tut-step,.tut-progress i::after {animation:none!important}}
 .reduce-motion .tut-line line {stroke-dashoffset:0}
 @media (prefers-reduced-motion: reduce) {.tut-line line {stroke-dashoffset:0}}
-/* Home: the streak's flame flickers; the level badge catches the light now and then. */
-.streak-strip-icon svg {transform-origin:50% 85%;animation:flame-flicker 1.8s ease-in-out infinite}
+/* Flames flicker (the Country Streak tile); the level badge catches the light now and then. */
 @keyframes flame-flicker {0%,100%{transform:none}25%{transform:scale(1.08,.94) rotate(-4deg)}50%{transform:scale(.95,1.07) rotate(3deg)}75%{transform:scale(1.04) rotate(-1deg)}}
 .nav-career .level-badge {position:relative;overflow:hidden}
 .nav-career .level-badge::after {content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffffaa 50%,transparent 70%);transform:translateX(-130%);animation:badge-glint 5s 1.2s ease-in-out infinite}
 @keyframes badge-glint {0%,72%{transform:translateX(-130%)}92%,100%{transform:translateX(130%)}}
-.reduce-motion .streak-strip-icon svg,.reduce-motion .nav-career .level-badge::after {animation:none}
-@media (prefers-reduced-motion: reduce) {.streak-strip-icon svg,.nav-career .level-badge::after {animation:none}}
+.reduce-motion .nav-career .level-badge::after {animation:none}
+@media (prefers-reduced-motion: reduce) {.nav-career .level-badge::after {animation:none}}
 .tut-step {min-height:calc(150px + 10rem)}
 /* The points a step took fall away from the pot. */
 .pot {position:relative}
@@ -2189,9 +2347,3 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @media (max-width:400px) {.party-hud-total {display:none}}
 /* The smallest phones: the clock needs the room more than your face does. */
 @media (max-width:360px) {.party-hud > :first-child {display:none}.party-hud {padding-left:10px;gap:6px}.party-hud-rank span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
-/* Home: the Party row sits under Country Streak; its icon gives a little shake. */
-.party-strip {margin-top:10px}
-.party-strip .streak-strip-icon svg {animation:party-pop 2.6s ease-in-out infinite;transform-origin:30% 80%}
-@keyframes party-pop {0%,70%,100%{transform:none}78%{transform:rotate(-14deg) scale(1.1)}86%{transform:rotate(10deg) scale(1.12)}94%{transform:rotate(-4deg)}}
-.reduce-motion .party-strip .streak-strip-icon svg {animation:none}
-@media (prefers-reduced-motion: reduce) {.party-strip .streak-strip-icon svg {animation:none}}

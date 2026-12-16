@@ -72,10 +72,21 @@ const RULES: { title: string; body: string }[] = [
   },
 ];
 
-export function Tutorial({ onClose }: { onClose: () => void }) {
+export function Tutorial({
+  onClose,
+  onPlay,
+}: {
+  onClose: () => void;
+  /**
+   * Set before a new player's first game: the last step and Skip both start
+   * it. Without it the tutorial is reference and simply closes.
+   */
+  onPlay?: () => void;
+}) {
   const [step, setStep] = useState(0);
   const last = step === STEPS.length - 1;
   const current = STEPS[step];
+  const firstRun = !!onPlay;
   return (
     <ModalShell titleId="how-title" onClose={onClose} wide className="tut">
       <div className="flex items-center justify-between gap-3">
@@ -86,6 +97,7 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
           <X className="size-5" />
         </Button>
       </div>
+      {firstRun && <p className="tut-lede">Five quick steps before your first round.</p>}
       {/* Progress through the steps: bars, like the round tracker. */}
       <div className="tut-progress mt-3" aria-hidden>
         {STEPS.map((s, i) => (
@@ -107,10 +119,19 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
             Back
           </Button>
         )}
-        <Button className="flex-1" data-autofocus onClick={() => (last ? onClose() : setStep((s) => s + 1))}>
+        <Button
+          className="flex-1"
+          data-autofocus
+          onClick={() => (last ? (onPlay ?? onClose)() : setStep((s) => s + 1))}
+        >
           {last ? "Let's play" : "Next"}
           {!last && <ArrowRight className="size-4" aria-hidden />}
         </Button>
+        {firstRun && !last && (
+          <Button variant="ghost" onClick={onPlay}>
+            Skip
+          </Button>
+        )}
       </div>
       <details className="tut-rules mt-5">
         <summary>The rules in full</summary>
@@ -127,8 +148,12 @@ export function Tutorial({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** One small looping animation per step, drawn in CSS (classic.css: .tut-art). */
-function TutorialArt({ step }: { step: number }) {
+/**
+ * One small looping animation per step, drawn in CSS (classic.css: .tut-art).
+ * The home page shows three of them; `active` holds the score's count until
+ * its card is on screen.
+ */
+export function TutorialArt({ step, active = true }: { step: number; active?: boolean }) {
   if (step === 0)
     return (
       <div className="tut-art tut-look" aria-hidden>
@@ -137,7 +162,7 @@ function TutorialArt({ step }: { step: number }) {
             <path d="M0 90 L60 50 L110 80 L170 30 L230 75 L290 40 L350 70 L400 45 L400 120 L0 120Z" className="tut-far" />
             <path d="M0 105 L80 80 L150 100 L220 78 L300 98 L400 82 L400 120 L0 120Z" className="tut-near" />
           </svg>
-          <span className="tut-sign">N2 · 34 km</span>
+          <span className="tut-sign">34 km →</span>
         </div>
         <span className="tut-hand">
           <Hand size={26} />
@@ -166,7 +191,7 @@ function TutorialArt({ step }: { step: number }) {
         <span className="tut-stamp">Locked</span>
       </div>
     );
-  if (step === 3) return <TutorialScore />;
+  if (step === 3) return <TutorialScore active={active} />;
   return (
     <div className="tut-art tut-ways" aria-hidden>
       <span style={{ "--i": 0 } as React.CSSProperties}>
@@ -186,10 +211,13 @@ function TutorialArt({ step }: { step: number }) {
 }
 
 /** The score step: a line from pin to answer, and the points counting up. */
-function TutorialScore() {
+function TutorialScore({ active }: { active: boolean }) {
+  // The app's own setting (a class on <html>) as well as the system's.
   const reduced =
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const points = useCountUp(4620, 1300, reduced, 0, 700);
+    typeof window !== "undefined" &&
+    (document.documentElement.classList.contains("reduce-motion") ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const points = useCountUp(active ? 4620 : 0, 1300, reduced, 0, 700);
   return (
     <div className="tut-art tut-score" aria-hidden>
       <svg viewBox="0 0 200 90" className="tut-line">

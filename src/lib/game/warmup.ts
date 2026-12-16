@@ -17,12 +17,28 @@ export interface WarmupPlace {
   options: readonly [string, string, string];
   /** The photo's colours as a gradient, shown until the photo has loaded. */
   ph: string;
+  /**
+   * The hero on phones: a full-height slice of the photo, cut where the
+   * phone layout frames it (67% across), so a phone gets the same view for
+   * a fraction of the file.
+   */
+  phoneSrc: string;
+  /**
+   * A 1280px progressive copy for tablets and laptops; `src`, the full
+   * frame, is kept for wide and high-density screens.
+   */
+  midSrc: string;
+  /** A small copy for the thumbnail buttons. */
+  thumbSrc: string;
 }
 
 export const WARMUP_PLACES: readonly WarmupPlace[] = [
   {
     id: "loc_78",
     src: "/locations/loc_78.jpg",
+    phoneSrc: "/locations/loc_78-phone.jpg",
+    midSrc: "/locations/loc_78-1280.jpg",
+    thumbSrc: "/locations/loc_78-thumb.jpg",
     name: "Wilderness",
     country: "South Africa",
     note: "Where the coastline keeps going.",
@@ -33,6 +49,9 @@ export const WARMUP_PLACES: readonly WarmupPlace[] = [
   {
     id: "loc_118",
     src: "/locations/loc_118.jpg",
+    phoneSrc: "/locations/loc_118-phone.jpg",
+    midSrc: "/locations/loc_118-1280.jpg",
+    thumbSrc: "/locations/loc_118-thumb.jpg",
     name: "The Matterhorn",
     country: "Switzerland",
     note: "A different kind of high score.",
@@ -43,6 +62,9 @@ export const WARMUP_PLACES: readonly WarmupPlace[] = [
   {
     id: "loc_105",
     src: "/locations/loc_105.jpg",
+    phoneSrc: "/locations/loc_105-phone.jpg",
+    midSrc: "/locations/loc_105-1280.jpg",
+    thumbSrc: "/locations/loc_105-thumb.jpg",
     name: "San Francisco",
     country: "United States",
     note: "Find the familiar. Discover the unexpected.",
@@ -51,6 +73,20 @@ export const WARMUP_PLACES: readonly WarmupPlace[] = [
     ph: "linear-gradient(180deg,#6f7f8f 0%,#8a6a55 45%,#3c4a50 100%)",
   },
 ];
+
+/**
+ * How wide the hero photo is drawn above phone width, for the browser's pick
+ * between `midSrc` and `src`. Up to 1000px the hero is tall and the photo is
+ * cropped from a much wider frame; beyond that it fills the page column.
+ * index.html preloads the first photo with the same list and sizes, so it is
+ * fetched once.
+ */
+export const HERO_SIZES = "(max-width: 1000px) 1600px, min(90vw, 1400px)";
+
+/** The hero's srcset above phone width. */
+export function heroSrcSet(place: Pick<WarmupPlace, "midSrc" | "src">): string {
+  return `${place.midSrc} 1280w, ${place.src} 1920w`;
+}
 
 /** Answers so far, by photo index. A photo with no entry is still a question. */
 export type WarmupPicks = Readonly<Record<number, string>>;
