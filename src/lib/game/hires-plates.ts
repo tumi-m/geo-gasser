@@ -5,4 +5,15 @@
 /** Pixel widths of the plates that ship a larger companion under hires/. */
 export const HIRES_PLATES: Record<string, { base: number; hires: number }> = {
   "loc_02": { base: 1280, hires: 5844 },
+  "loc_116": { base: 1920, hires: 2880 },
+  "loc_126": { base: 1920, hires: 2880 },
+  "loc_143": { base: 1920, hires: 2880 },
+  "loc_42": { base: 1920, hires: 2880 },
+  "loc_43": { base: 1920, hires: 2880 },
+  "loc_47": { base: 1920, hires: 2880 },
+  "loc_57": { base: 1920, hires: 2880 },
+  "loc_62": { base: 1920, hires: 2880 },
+  "loc_64": { base: 1920, hires: 2880 },
+  "loc_79": { base: 1920, hires: 2880 },
+  "loc_93": { base: 1920, hires: 2880 },
 };

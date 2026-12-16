@@ -319,3 +319,8 @@ Rules this repo has already paid for:
   generated them, and six were being dealt as photographs. The test now reads
   the credentials of every plate a photo round can open on. Strip camera
   data, never the credentials.
+- **Test the rule, not the list behind it.** Four tests read the unfit-photo
+  list directly, while the game asks `photoFit`, which lets a replacement
+  photo lift a place off that list. They passed until the first replacement
+  shipped, then failed on a place that was right to play. A test of a rule
+  calls the function the game calls.

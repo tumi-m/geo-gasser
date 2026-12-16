@@ -4,9 +4,10 @@
 
 - **Done:** measure, strip, credentials (pushed together, with
   plate-metadata.test.ts); gather for 22 of 45 places; review and final look
-  for those 22 (12 accepted, 10 sent to a deeper search).
+  for those 22 (12 accepted, 10 sent to a deeper search); fetch, encode and
+  credit for 11 of the accepted picks (Gouda's waits on pass 2).
 - **Running:** gather pass 2 (deeper search for the 10, plus Gouda), then
-  gather for the remaining 23 places; fetch for the 11 accepted picks.
+  gather for the remaining 23 places.
 - **Blocked:** nothing.
 
 ## Outputs
@@ -48,4 +49,4 @@ The picks and their credits are committed with the photos
 
 ## Next action
 
-Review the pass-2 sheets; encode and credit the 11 accepted picks.
+Review the pass-2 sheets; then the remaining 23 places.

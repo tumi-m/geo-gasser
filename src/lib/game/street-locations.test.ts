@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { isInsideCountry, isInsideNation } from "./geo.ts";
 import { enabledLocations, getLocation, needsStreetView } from "./locations.ts";
-import { UNFIT_PHOTOS } from "./photo-review.ts";
+import { photoFit, UNFIT_PHOTOS } from "./photo-review.ts";
 import { STREET_LOCATIONS } from "./street-locations.ts";
 import { explainMapsError, streetViewStatus, streetViewTarget, streetViewUsable } from "./street-view.ts";
 
@@ -29,8 +29,9 @@ describe("Street View places", () => {
   });
   it("need Street View, as do the unfit photo places, and nothing else does", () => {
     for (const l of STREET_LOCATIONS) assert.ok(needsStreetView(l));
-    for (const id of Object.keys(UNFIT_PHOTOS)) assert.ok(needsStreetView(getLocation(id)!), id);
-    const others = enabledLocations().filter((l) => !(l.id in UNFIT_PHOTOS));
+    const unfit = Object.keys(UNFIT_PHOTOS).filter((id) => !photoFit(id));
+    for (const id of unfit) assert.ok(needsStreetView(getLocation(id)!), id);
+    const others = enabledLocations().filter((l) => !unfit.includes(l.id));
     assert.ok(others.every((l) => !needsStreetView(l)));
   });
   it("can be found by a guest from the scene's neutral path", () => {

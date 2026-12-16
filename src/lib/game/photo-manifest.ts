@@ -16,4 +16,49 @@ export const NEW_PHOTOS: Record<string, PhotoCredit> = {};
  * Existing places: extra viewpoints (and, for the softest old plates, a
  * sharper replacement photo). The attribution here replaces the place's own.
  */
-export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {};
+export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
+  "loc_42": {
+    "attribution": "Photo: kallerna, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Boulders_Beach_2019_5.jpg"
+  },
+  "loc_43": {
+    "attribution": "Photo: kallerna, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Chapmans_Peak_Drive_2.jpg"
+  },
+  "loc_47": {
+    "attribution": "Photo: Domenico Convertini from Zurich, Schweiz, Wikimedia Commons, CC BY-SA 2.0. Wikipedia: Addo Elephant National Park.",
+    "source": "https://commons.wikimedia.org/wiki/File:Addo-Elefanten-Nationalpark,_South_Africa_(53793209170).jpg"
+  },
+  "loc_57": {
+    "attribution": "Photo: C messier, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Magere_Brug_2044.jpg"
+  },
+  "loc_62": {
+    "attribution": "Photo: Ralf Roletschek, Wikimedia Commons, CC BY 3.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:13-06-27-breda-by-RalfR-033.jpg"
+  },
+  "loc_64": {
+    "attribution": "Photo: FrDr, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Arnhem_2026_08.jpg"
+  },
+  "loc_79": {
+    "attribution": "Photo: JR Ferrer Paris from San Antonio de los Altos, Venezuela, Wikimedia Commons, CC BY-SA 2.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Invierno_en_Hluhluwe_(4687414530).jpg"
+  },
+  "loc_93": {
+    "attribution": "Photo: Anthony Ruijtenbeek, Wikimedia Commons, CC BY 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Cafe_Marktzicht_in_Assen_v1.jpg"
+  },
+  "loc_116": {
+    "attribution": "Photo: Paul Korecky, Wikimedia Commons, CC BY-SA 2.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:2018-08-17_CZ_Praha_01,_Pra%C5%BEsk%C3%BD_hrad,_U_Svat%C3%A9ho_Ji%C5%99%C3%AD,_Bazilika_svat%C3%A9ho_Ji%C5%99%C3%AD_(50275000136).jpg"
+  },
+  "loc_126": {
+    "attribution": "Photo: EugenStoica, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:3W6A5025.jpg"
+  },
+  "loc_143": {
+    "attribution": "Photo: Dietmar Rabich, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Petermann_Ranges_(AU),_Uluru-Kata_Tjuta_National_Park,_Uluru,_Kuniya_Walk_--_2019_--_3615.jpg"
+  }
+};

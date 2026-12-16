@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { nationCounts } from "./atlas.ts";
 import { getLocation, placeCity, playableLocations, ROUND4_LOCATIONS } from "./locations.ts";
-import { UNFIT_PHOTOS } from "./photo-review.ts";
+import { photoFit, UNFIT_PHOTOS } from "./photo-review.ts";
 import { STREET_LOCATIONS } from "./street-locations.ts";
 import {
   atlasPoolSize,
@@ -23,6 +23,11 @@ function counts(ids: string[]) {
     WORLD: locs.filter((l) => l.country === "WORLD").length,
   };
 }
+
+// Unfit plates not yet replaced by a real photo (a replacement lifts a place
+// off the list: see photoFit).
+const STILL_UNFIT = Object.keys(UNFIT_PHOTOS).filter((id) => !photoFit(id));
+const LIFTED = Object.keys(UNFIT_PHOTOS).filter((id) => photoFit(id));
 
 describe("planMatch", () => {
   it("is deterministic and deals 40 unique real places by default", () => {
@@ -137,13 +142,18 @@ describe("photos that cannot be played, and Street View places", () => {
     ).flat();
   it("never deals an unfit plate (a seagull, hornbills, an AI image) as a photo", () => {
     const dealt = new Set(all());
-    for (const id of Object.keys(UNFIT_PHOTOS)) assert.ok(!dealt.has(id), id);
+    for (const id of STILL_UNFIT) assert.ok(!dealt.has(id), id);
     for (const l of STREET_LOCATIONS) assert.ok(!dealt.has(l.id), l.id);
+  });
+  it("deals a place as a photo again once a real photo replaces its unfit plate", () => {
+    const plain = new Set(playableLocations(false).map((l) => l.id));
+    assert.ok(LIFTED.length > 0);
+    for (const id of LIFTED) assert.ok(plain.has(id), id);
   });
   it("deals them in Street View when it is configured", () => {
     const dealt = new Set(all({ streetView: true }));
     assert.ok(STREET_LOCATIONS.filter((l) => dealt.has(l.id)).length >= 25);
-    assert.ok(Object.keys(UNFIT_PHOTOS).filter((id) => dealt.has(id)).length >= 15);
+    assert.ok(STILL_UNFIT.filter((id) => dealt.has(id)).length >= 15);
   });
   it("never deals reconstruction plates while the 3D round is parked", () => {
     const reserved = new Set(ROUND4_LOCATIONS.map((l) => l.id));
@@ -155,7 +165,7 @@ describe("what the menus count", () => {
   const SA_NL = { preset: "sa-nl" as const, nations: ["NL", "ZA"] };
   it("counts only places a match can deal", () => {
     const plain = playableLocations(false);
-    const unfit = new Set(Object.keys(UNFIT_PHOTOS));
+    const unfit = new Set(STILL_UNFIT);
     const r4 = new Set(ROUND4_LOCATIONS.map((l) => l.id));
     assert.ok(plain.length > 0);
     assert.ok(plain.every((l) => !r4.has(l.id) && !unfit.has(l.id) && l.sceneKind !== "street"));
@@ -176,7 +186,7 @@ describe("what the menus count", () => {
     assert.equal(plan.locationIds.length, atlasPoolSize(small));
   });
   it("nation counts skip unplayable places", () => {
-    // Assen's only plate is unfit; Australia's Uluru plate too.
+    // Mahikeng's only plate is unfit (a plaque).
     const plain = nationCounts(false);
     const withStreet = nationCounts(true);
     assert.ok((withStreet.NL ?? 0) > (plain.NL ?? 0));
@@ -185,8 +195,9 @@ describe("what the menus count", () => {
   it("lists only cities a match can reach", () => {
     const plain = playableCities(["NL", "ZA"], false);
     const withStreet = playableCities(["NL", "ZA"], true);
-    assert.ok(!plain.includes("Assen"), "Assen has only an unfit plate");
-    assert.ok(withStreet.includes("Assen"));
+    assert.ok(!plain.includes("Mahikeng"), "Mahikeng has only an unfit plate");
+    assert.ok(withStreet.includes("Mahikeng"));
+    assert.ok(plain.includes("Assen"), "Assen's unfit plate was replaced by a real photo");
     assert.ok(withStreet.includes("Urk"), "Street View places add their towns");
     assert.ok(!plain.includes("Urk"));
     for (const city of plain) {
