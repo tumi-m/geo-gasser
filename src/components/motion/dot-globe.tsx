@@ -54,6 +54,7 @@ export function DotGlobe({
   spin = 7,
   tilt = 18,
   reducedMotion,
+  paused,
 }: {
   className?: string;
   /** Turn to face this point; without it the globe keeps spinning. */
@@ -65,13 +66,15 @@ export function DotGlobe({
   spin?: number;
   tilt?: number;
   reducedMotion?: boolean;
+  /** Holds the last frame, e.g. while a dialog's blurred backdrop covers it. */
+  paused?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Classic paints a lit planet with glowing places; Mono a technical
   // drawing in the page's own ink with square markers.
   const mono = useMono();
-  const propsRef = useRef({ focus, places, arcs, spin, tilt, reducedMotion, mono });
-  propsRef.current = { focus, places, arcs, spin, tilt, reducedMotion, mono };
+  const propsRef = useRef({ focus, places, arcs, spin, tilt, reducedMotion, mono, paused });
+  propsRef.current = { focus, places, arcs, spin, tilt, reducedMotion, mono, paused };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -339,7 +342,7 @@ export function DotGlobe({
       }
       ctx.globalAlpha = 1;
 
-      if (!still && visible) frame = requestAnimationFrame(draw);
+      if (!still && visible && !p.paused) frame = requestAnimationFrame(draw);
     };
 
     const kick = () => {
@@ -380,6 +383,12 @@ export function DotGlobe({
       canvas.removeEventListener("globe-redraw", kick);
     };
   }, []);
+
+  // Picks the loop up again where a pause left it.
+  useEffect(() => {
+    if (paused) return;
+    canvasRef.current?.dispatchEvent(new Event("globe-redraw"));
+  }, [paused]);
 
   // Redraw once when a still globe's inputs change.
   useEffect(() => {

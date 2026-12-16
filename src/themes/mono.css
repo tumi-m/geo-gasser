@@ -32,8 +32,11 @@
   --shadow-panel: none;
 }
 
-/* The playing screen stays black around the photo. */
-.match-stage {
+/* The playing screen stays black around the photo, and so does the home
+   page's photo hero: on it the primary button is the white block, as on the
+   playing screen, not a black one lost on the dark photo. */
+.match-stage,
+.journey-hero {
   color: var(--color-fg);
   background-color: var(--color-bg);
   --color-bg: #000000;
@@ -60,7 +63,8 @@ html.hc {
   --color-accent: #ff5500;
   --color-accent-fg: #000000;
 }
-html.hc .match-stage {
+html.hc .match-stage,
+html.hc .journey-hero {
   --color-bg: #000000;
   --color-fg: #ffffff;
   --color-muted: #ffffff;
@@ -176,7 +180,12 @@ input[type="range"],
 .scene-controls button,
 .result-stop img,
 .hero-actions button,
-.hero-setup i,
+.setup-chip,
+.hero-quiz-chip,
+.hero-quiz-verdict,
+.hero-quiz-tick,
+.dest-badge,
+.play-dock-go,
 .duel-panel,
 .journey-hero,
 .destination-switcher button,
@@ -786,7 +795,37 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .rematch-note {font-family:var(--font-mono)}
 
 /* ── Classic's page washes, off on white paper ── */
-.expedition-home {background:none}
+#root:has(.expedition-home) {background-image:none}
+/* The home hero's chips: black plates with a hairline. The setup reads as
+   instrument values (mono type, units kept lowercase); the answers as caps. */
+.setup-chip {background:#000;border:1px solid #ffffff66;color:#fff;font-family:var(--font-mono);font-size:11px;font-weight:500}
+.hero-quiz-chip {background:#000;border:1px solid #fff;color:#fff;text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700}
+/* Phones: caps take more room, so the hero's pairs track a little tighter
+   to keep both buttons, and all three answers, on one row at 390px. */
+@media (max-width:640px) {
+  .journey-copy .hero-actions button {font-size:11.5px;letter-spacing:.04em;padding:0 12px}
+  .setup-chip {font-size:10px;gap:5px}
+}
+@media (max-width:640px), (orientation: landscape) and (max-height:520px) {
+  .hero-quiz-chip {font-size:10.5px;letter-spacing:.04em;padding:0 8px}
+}
+/* Under 380px the capitals no longer fit three to a row: two plates and a
+   wide one, the same for every photo, with the answer given the same height
+   so the caption never jumps. */
+@media (max-width:380px) {
+  .hero-quiz {display:grid;grid-template-columns:1fr 1fr}
+  .hero-quiz-chip:last-child {grid-column:1 / -1}
+  .hero-ask,.hero-answer {min-height:120px}
+}
+.hero-quiz-chip.is-right {background:var(--color-accent);border-color:var(--color-accent);color:#000}
+.hero-quiz-chip.is-answer {box-shadow:0 0 0 1px var(--color-accent)}
+.hero-quiz-tick {background:#000;box-shadow:0 0 0 1px var(--color-accent)}
+.hero-quiz-verdict,.hero-next,.hero-quiz-done {text-transform:uppercase;letter-spacing:.06em}
+/* The Play dock: white paper with an ink rule; a square box on wide screens. */
+.play-dock {background:#fff;border-top:1px solid #000;border-radius:0;box-shadow:none}
+.play-dock-text strong {text-transform:uppercase;letter-spacing:.04em}
+.play-dock-text small {font-family:var(--font-mono)}
+@media (min-width:701px) {.play-dock {border:1px solid #000}}
 .duel-mode.is-primary {background:var(--color-bg)}
 /* On the paper map the rival's comet is ink, not white. */
 .atlas-comet.is-opp i {background:radial-gradient(circle,#fff 0 30%,#000 55%,transparent 72%);box-shadow:none}
