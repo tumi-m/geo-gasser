@@ -9,6 +9,8 @@
  * rolls back and accepts, so pairs converge without wedging.
  */
 
+import { PEER_KEY_HEADER } from "./peer-key.ts";
+
 export type SignalKind = "offer" | "answer" | "ice";
 
 /**
@@ -51,6 +53,12 @@ export interface PeerInfo {
 export interface P2PRoomOptions {
   room: string;
   selfId: string;
+  /**
+   * This page's secret (peer-key.ts), sent with every request so the relay
+   * lets nobody else speak as `selfId`. It lives as long as the id does, so
+   * a new room object for the same page must get the same key.
+   */
+  peerKey?: string;
   name?: string;
   /**
    * Star instead of mesh: everyone connects to the room's host and to no one
@@ -118,15 +126,22 @@ class RoomStorageUnavailable extends Error {
   }
 }
 
+/** Headers for a relay request: the page's key, when it has one. */
+function relayHeaders(peerKey: string | undefined, json = false): Record<string, string> {
+  const headers: Record<string, string> = json ? { "content-type": "application/json" } : {};
+  if (peerKey) headers[PEER_KEY_HEADER] = peerKey;
+  return headers;
+}
+
 /**
  * Leave a room for good (a party's Leave, not a refresh): the relay forgets
  * this peer at once and drops whatever is still waiting for it, so the same
  * peer returning later starts clean.
  */
-export function leaveRoomForGood(room: string, selfId: string): Promise<void> {
+export function leaveRoomForGood(room: string, selfId: string, peerKey?: string): Promise<void> {
   return fetch("/api/rtc", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: relayHeaders(peerKey, true),
     body: JSON.stringify({ op: "leave", room, peer: selfId, drop: true }),
     keepalive: true,
   }).then(
@@ -223,7 +238,7 @@ export class P2PRoom {
     if (this.closed) return;
     this.stop();
     await this.request?.catch(() => {});
-    await leaveRoomForGood(this.opts.room, this.opts.selfId);
+    await leaveRoomForGood(this.opts.room, this.opts.selfId, this.opts.peerKey);
   }
 
   close(): void {
@@ -233,7 +248,7 @@ export class P2PRoom {
     // drops this peer and closes their side of the pair.
     void fetch("/api/rtc", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: relayHeaders(this.opts.peerKey, true),
       body: JSON.stringify({ op: "leave", room: this.opts.room, peer: this.opts.selfId }),
       keepalive: true,
     }).catch(() => {});
@@ -278,7 +293,7 @@ export class P2PRoom {
       const response = await fetch("/api/rtc", {
         signal: AbortSignal.timeout(10000),
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: relayHeaders(this.opts.peerKey, true),
         body: JSON.stringify({
           op: "mail",
           room: this.opts.room,
@@ -324,7 +339,10 @@ export class P2PRoom {
     });
     // Following someone else's game: read who holds the room, never take it.
     if (this.pinnedHub && this.pinnedHub !== this.opts.selfId) params.set("guest", "1");
-    const request = fetch(`/api/rtc?${params}`, { signal: AbortSignal.timeout(10000) });
+    const request = fetch(`/api/rtc?${params}`, {
+      signal: AbortSignal.timeout(10000),
+      headers: relayHeaders(this.opts.peerKey),
+    });
     this.request = request;
     const res = await request.finally(() => {
       if (this.request === request) this.request = null;
@@ -640,7 +658,7 @@ export class P2PRoom {
       try {
         const res = await fetch("/api/rtc", {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: relayHeaders(this.opts.peerKey, true),
           body: JSON.stringify({
             op: "signal",
             room: this.opts.room,

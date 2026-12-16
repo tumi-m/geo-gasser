@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { databaseConnectionUrl, requiresSharedRoomStorage } from "../database-config.ts";
-import { HOST_TABLE_SQL, CLAIM_HOST_SQL, CURRENT_HOST_SQL } from "./room-host.ts";
+import {
+  BIND_PEER_KEY_SQL,
+  CLAIM_HOST_SQL,
+  CURRENT_HOST_SQL,
+  HOST_TABLE_SQL,
+  PEER_KEY_HELD_SQL,
+  PEER_KEY_TABLE_SQL,
+} from "./room-host.ts";
+import { PEER_KEY_HEADER, PEER_KEY_PATTERN } from "./peer-key.ts";
 import type { PeerRow, RtcPollResponse, SignalRow } from "./p2p";
 
 const ID = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
@@ -37,6 +45,9 @@ const mailSchema = z.object({
   }),
 });
 const postSchema = z.discriminatedUnion("op", [signalSchema, leaveSchema, mailSchema]);
+type PostMessage = z.infer<typeof postSchema>;
+/** The peer a POST speaks for: the sender, or the one leaving. */
+const sender = (msg: PostMessage) => (msg.op === "leave" ? msg.peer : msg.from);
 
 /**
  * The most peers a roster lists. A party seats twenty; the headroom is for
@@ -55,6 +66,8 @@ const SIGNAL_TTL_MS = 60_000;
 // to the first guest that polled: a guest that cannot host, while everyone
 // else stopped listening to the host who could.
 const HOST_TTL_MS = 120_000;
+/** How long a key holds a quiet peer id (PEER_KEY_TABLE_SQL says why). */
+const PEER_KEY_TTL_MS = 2 * 60 * 60 * 1000;
 
 type MemPeer = { room: string; id: string; name: string; lastSeen: number };
 type MemSignal = {
@@ -98,11 +111,56 @@ function memoryHost(room: string): string | undefined {
   return host && Date.now() - host.lastSeen < HOST_TTL_MS ? host.peer : undefined;
 }
 
+const peerKeys = globalThis as typeof globalThis & {
+  __atlasPeerKeys__?: Map<string, { hash: string; lastSeen: number }>;
+};
+
+/**
+ * Whether a request may speak for `peer` in `room` (peer-key.ts). The first
+ * key heard for an id holds it until the id has been quiet for two hours.
+ * While it does, any other key is refused, and so is no key at all.
+ *
+ * A request with no key comes from a page loaded before keys existed. It may
+ * still speak for an id that no key holds, so a match under way when this
+ * version deploys plays on. When that page reloads it keeps its id, sends its
+ * new key, and holds the id from then on.
+ */
+function memoryMayActAs(room: string, peer: string, hash: string | undefined): boolean {
+  const keys = (peerKeys.__atlasPeerKeys__ ??= new Map());
+  const now = Date.now();
+  const id = `${room}:${peer}`;
+  const held = keys.get(id);
+  const live = held && now - held.lastSeen < PEER_KEY_TTL_MS ? held : undefined;
+  if (!hash) return !live;
+  if (live && live.hash !== hash) return false;
+  keys.set(id, { hash, lastSeen: now });
+  return true;
+}
+
+/** The same rule in Postgres (room-host.ts), for the deployed relay. */
+async function sqlMayActAs(
+  sql: import("../../server/room-sql.ts").Sql,
+  room: string,
+  peer: string,
+  hash: string | undefined,
+): Promise<boolean> {
+  if (!hash) return (await sql.query(PEER_KEY_HELD_SQL, [room, peer])).length === 0;
+  return (await sql.query(BIND_PEER_KEY_SQL, [room, peer, hash])).length > 0;
+}
+
+/** Only a hash is stored: the relay's tables never hold a working key. */
+async function hashKey(key: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 function pruneMem() {
   const s = store();
   const now = Date.now();
   for (const [k, p] of s.peers) if (now - p.lastSeen > PEER_TTL_MS) s.peers.delete(k);
   s.signals = s.signals.filter((sig) => now - sig.createdAt < SIGNAL_TTL_MS);
+  const keys = peerKeys.__atlasPeerKeys__;
+  if (keys) for (const [k, held] of keys) if (now - held.lastSeen >= PEER_KEY_TTL_MS) keys.delete(k);
 }
 
 function json(body: unknown, status = 200): Response {
@@ -112,11 +170,13 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+const refused = () => json({ error: "PEER_KEY_REFUSED" }, 403);
+
 function sqlBacked(): boolean {
   return Boolean(typeof process !== "undefined" && databaseConnectionUrl(process.env));
 }
 
-async function handleGet(url: URL): Promise<Response> {
+async function handleGet(url: URL, keyHash: string | undefined): Promise<Response> {
   const parsed = z
     .object({
       room: ID,
@@ -134,9 +194,10 @@ async function handleGet(url: URL): Promise<Response> {
   const { room, peer, name, since } = parsed.data;
   const guest = url.searchParams.get("guest") === "1";
 
-  if (sqlBacked()) return sqlGet(room, peer, name, since, guest);
+  if (sqlBacked()) return sqlGet(room, peer, keyHash, name, since, guest);
 
   pruneMem();
+  if (!memoryMayActAs(room, peer, keyHash)) return refused();
   const s = store();
   s.peers.set(`${room}:${peer}`, { room, id: peer, name, lastSeen: Date.now() });
   const peers: PeerRow[] = [...s.peers.values()]
@@ -170,7 +231,7 @@ async function handleGet(url: URL): Promise<Response> {
   return json(body);
 }
 
-async function handlePost(request: Request): Promise<Response> {
+async function handlePost(request: Request, keyHash: string | undefined): Promise<Response> {
   let body: unknown;
   try {
     body = await request.json();
@@ -180,9 +241,10 @@ async function handlePost(request: Request): Promise<Response> {
   const parsed = postSchema.safeParse(body);
   if (!parsed.success) return json({ error: "invalid request" }, 400);
   const msg = parsed.data;
-  if (sqlBacked()) return sqlPost(msg);
+  if (sqlBacked()) return sqlPost(msg, keyHash);
 
   pruneMem();
+  if (!memoryMayActAs(msg.room, sender(msg), keyHash)) return refused();
   const s = store();
   if (msg.op === "signal") {
     s.signals.push({
@@ -236,6 +298,7 @@ function ensureTables(sql: import("../../server/room-sql.ts").Sql): Promise<void
        created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
     );
     await sql.query(HOST_TABLE_SQL);
+    await sql.query(PEER_KEY_TABLE_SQL);
     await sql.query(
       `CREATE INDEX IF NOT EXISTS webrtc_signals_delivery ON webrtc_signals (room, id)`,
     );
@@ -246,10 +309,18 @@ function ensureTables(sql: import("../../server/room-sql.ts").Sql): Promise<void
   return tableSetup;
 }
 
-async function sqlGet(room: string, peer: string, name: string, since: number, guest: boolean): Promise<Response> {
+async function sqlGet(
+  room: string,
+  peer: string,
+  keyHash: string | undefined,
+  name: string,
+  since: number,
+  guest: boolean,
+): Promise<Response> {
   const { getSql } = await import("../../server/room-sql.ts");
   const sql = await getSql();
   await ensureTables(sql);
+  if (!(await sqlMayActAs(sql, room, peer, keyHash))) return refused();
   await sql.query(
     `INSERT INTO webrtc_peers (room, peer_id, name, last_seen) VALUES ($1,$2,$3,now())
      ON CONFLICT (room, peer_id) DO UPDATE SET last_seen = now(), name = EXCLUDED.name`,
@@ -289,9 +360,7 @@ async function sqlGet(room: string, peer: string, name: string, since: number, g
   return json(body);
 }
 
-async function sqlPost(
-  msg: z.infer<typeof signalSchema> | z.infer<typeof leaveSchema> | z.infer<typeof mailSchema>,
-): Promise<Response> {
+async function sqlPost(msg: PostMessage, keyHash: string | undefined): Promise<Response> {
   const { getSql } = await import("../../server/room-sql.ts");
   const sql = await getSql();
   await ensureTables(sql);
@@ -299,6 +368,8 @@ async function sqlPost(
   // Bound transient signaling storage. Never keep game payloads indefinitely.
   await sql.query(`DELETE FROM webrtc_signals WHERE created_at < now() - interval '2 minutes'`);
   await sql.query(`DELETE FROM webrtc_peers WHERE last_seen < now() - interval '2 minutes'`);
+  await sql.query(`DELETE FROM webrtc_peer_keys WHERE last_seen < now() - interval '2 hours'`);
+  if (!(await sqlMayActAs(sql, msg.room, sender(msg), keyHash))) return refused();
   if (msg.op === "signal") {
     await sql.query(
       `INSERT INTO webrtc_signals (room, to_peer, from_peer, kind, payload) VALUES ($1,$2,$3,$4,$5)`,
@@ -334,8 +405,13 @@ export async function handleSignaling(request: Request): Promise<Response> {
     if (typeof process !== "undefined" && requiresSharedRoomStorage(process.env)) {
       return json({ error: "ROOM_STORAGE_UNAVAILABLE" }, 503);
     }
-    if (request.method === "GET") return await handleGet(new URL(request.url));
-    if (request.method === "POST") return await handlePost(request);
+    // A page's secret (peer-key.ts), hashed at once. None: a page from
+    // before keys (memoryMayActAs says what it may still do).
+    const raw = request.headers.get(PEER_KEY_HEADER);
+    if (raw !== null && !PEER_KEY_PATTERN.test(raw)) return json({ error: "invalid key" }, 400);
+    const keyHash = raw === null ? undefined : await hashKey(raw);
+    if (request.method === "GET") return await handleGet(new URL(request.url), keyHash);
+    if (request.method === "POST") return await handlePost(request, keyHash);
     return json({ error: "method not allowed" }, 405);
   } catch (error) {
     console.error("[rtc] signaling error:", error);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { loadFollowedHost, saveFollowedHost } from "./follow.ts";
 import { P2PRoom } from "./p2p.ts";
+import { newPeerKey, PEER_KEY_HEADER } from "./peer-key.ts";
 import { handleSignaling } from "./signaling.server.ts";
 
 /** Enough of RTCPeerConnection for the room to keep a slot per pair. */
@@ -209,4 +210,85 @@ test("leaving for good stops the room's polling first, so the room given up stay
   hold(false);
   await Promise.all([onTheWire, goodbye]);
   assert.equal(await lease(), undefined, "the room is free for the next visitor");
+});
+
+test("a room sends its key with every request, and nobody else can speak as its peer", async (t) => {
+  const g = globalThis as Record<string, unknown>;
+  const realPc = g.RTCPeerConnection;
+  g.RTCPeerConnection = FakePeerConnection;
+  const realFetch = globalThis.fetch;
+  /** What each request said it was, which key it carried, and the relay's answer. */
+  const sent: Array<{ what: string; key: string | null; status: number }> = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const request = new Request(new URL(String(input), "http://localhost"), init);
+    const what =
+      request.method === "GET"
+        ? `poll ${new URL(request.url).searchParams.get("peer")}`
+        : `${((await request.clone().json()) as { op: string }).op}`;
+    const response = await handleSignaling(request);
+    sent.push({ what, key: request.headers.get(PEER_KEY_HEADER), status: response.status });
+    return response;
+  }) as typeof fetch;
+  const rooms: P2PRoom[] = [];
+  t.after(() => {
+    for (const r of rooms) (r as unknown as { closed: boolean }).closed = true;
+    globalThis.fetch = realFetch;
+    g.RTCPeerConnection = realPc;
+  });
+  const room = `atlas-${crypto.randomUUID().slice(0, 8)}`;
+  const heard: Array<[string, unknown]> = [];
+  const make = (selfId: string, peerKey?: string) => {
+    const r = new P2PRoom({
+      room,
+      selfId,
+      peerKey,
+      name: selfId,
+      iceServers: [],
+      onMessage: (from, data) => selfId === "p-host" && heard.push([from, data]),
+    });
+    rooms.push(r);
+    return r;
+  };
+  const poll = (r: P2PRoom) => (r as unknown as { pollOnce(): Promise<void> }).pollOnce();
+  const hostKey = newPeerKey();
+  const guestKey = newPeerKey();
+  const host = make("p-host", hostKey);
+  const guest = make("p-guest", guestKey);
+  await poll(host);
+  await poll(guest);
+  // No data channel yet: the guest's hello goes by relay mail, signed by its key.
+  guest.send({ t: "hello", peerId: "p-guest" });
+  await (guest as unknown as { sendSignal(to: string, kind: string, payload: unknown): Promise<void> }).sendSignal(
+    "p-host",
+    "ice",
+    { candidate: "" },
+  );
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  await poll(host);
+  assert.deepEqual(heard, [["p-guest", { t: "hello", peerId: "p-guest" }]]);
+  await guest.leaveForGood();
+  host.close();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const keyOf = (what: string) => (what.endsWith("p-host") ? hostKey : what.endsWith("p-guest") ? guestKey : null);
+  assert.deepEqual(
+    sent.map((s) => s.what),
+    ["poll p-host", "poll p-guest", "mail", "signal", "poll p-host", "leave", "leave"],
+  );
+  assert.ok(sent.every((s) => s.status === 200), "the relay took every request");
+  assert.ok(
+    sent.every((s) => s.key === hostKey || s.key === guestKey),
+    "every request carried its page's key",
+  );
+  assert.ok(sent.filter((s) => s.what.startsWith("poll")).every((s) => s.key === keyOf(s.what)));
+
+  // A page with the host's id but not its key (or none) is turned away.
+  sent.length = 0;
+  await assert.rejects(poll(make("p-host", newPeerKey())), /403/);
+  await assert.rejects(poll(make("p-host")), /403/);
+  // The real host, back from a refresh with its key, is let in.
+  await poll(make("p-host", hostKey));
+  assert.deepEqual(
+    sent.map((s) => s.status),
+    [403, 403, 200],
+  );
 });

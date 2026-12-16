@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { tabStorage } from "./follow";
 import { leaveRoomForGood, P2PRoom, type PeerInfo } from "./p2p";
+import { loadPeerIdentity, newPeerKey } from "./peer-key";
 
 export interface UseP2PRoomOptions {
   room?: string;
@@ -33,19 +35,15 @@ function defaultRoom(): string {
 }
 
 export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
-  const [selfId] = useState(() => {
-    const fresh = `p-${Math.random().toString(36).slice(2, 14)}`;
+  // The id and its secret are one identity, kept for the tab so a reload
+  // keeps its seat, and the relay lets no other page use the id.
+  const [identity] = useState(() => {
+    const fresh = { id: `p-${Math.random().toString(36).slice(2, 14)}`, key: newPeerKey() };
     if (typeof window === "undefined" || !options.enabled) return fresh;
-    try {
-      const key = `atlas-peer:${options.room}`;
-      const saved = sessionStorage.getItem(key);
-      if (saved) return saved;
-      sessionStorage.setItem(key, fresh);
-    } catch {
-      /* Session storage is optional. */
-    }
-    return fresh;
+    return loadPeerIdentity(tabStorage(), `${options.room}`, fresh);
   });
+  const selfId = identity.id;
+  const peerKey = identity.key;
   const [room] = useState(() => options.room ?? defaultRoom());
   const [name] = useState(() => options.name ?? selfId);
   const [peers, setPeers] = useState<PeerInfo[]>([]);
@@ -70,6 +68,7 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
     const p2p = new P2PRoom({
       room,
       selfId,
+      peerKey,
       name,
       star: options.star,
       onPeersChanged: setPeers,
@@ -90,7 +89,7 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
       roomRef.current = null;
       p2p.close();
     };
-  }, [room, selfId, name, enabled, options.star]);
+  }, [room, selfId, peerKey, name, enabled, options.star]);
 
   const broadcast = useCallback((data: unknown) => roomRef.current?.broadcast(data), []);
   const send = useCallback(
@@ -101,8 +100,8 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
     if (roomRef.current) void roomRef.current.leaveForGood();
     // The page let go of the room while its goodbye was on the wire. Its
     // polling has stopped already, so the relay can simply be told.
-    else if (enabled) void leaveRoomForGood(room, selfId);
-  }, [enabled, room, selfId]);
+    else if (enabled) void leaveRoomForGood(room, selfId, peerKey);
+  }, [enabled, room, selfId, peerKey]);
   const onMessage = useCallback(
     (fn: (from: string, data: unknown, channel: "state" | "reliable") => void) => {
       listeners.current.add(fn);
