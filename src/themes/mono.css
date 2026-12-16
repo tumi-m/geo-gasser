@@ -319,6 +319,10 @@ input[type="range"],
     /* Leaves the reveal card room for both duel rows without scrolling. */
     --atlas-map-reveal-h: max(330px, 47dvh);}
 }
+/* The same heights as Classic's: short phones give the photo more room. */
+@media (max-width: 640px) and (max-height: 759px) and (orientation: portrait) {
+  :root {--atlas-map-h: max(290px, 44dvh)}
+}
 
 /* Leaflet host: water colour doubles as the "did it paint?" signal. */
 .leaflet-container,
@@ -680,6 +684,17 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 /* Narrow phones: the pot and its cells say it; the next-step readout waits
    for a wider screen. */
 @media (max-width: 400px) {.pot-next {display:none}.pot-tiers i:last-child {border-right:0}}
+/* Portrait phones (Classic's one-row HUD): the ledger stands in two rows,
+   the figure over five cells that drain left to right. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .hud-clock .pot {flex-direction:column;align-items:stretch;gap:0;min-width:66px;height:auto;border:1px solid var(--hair);background:#000}
+  .hud-clock .pot-figure {height:20px;padding:0 5px;border-right:0;border-bottom:1px solid var(--hair)}
+  .hud-clock .pot-value {min-width:0;font-size:12px;text-align:left}
+  .hud-clock .pot-tiers {height:6px}
+  .hud-clock .pot-tiers i {flex:1;width:auto;height:auto}
+  .hud-clock .pot-tiers i:last-child {border-right:0}
+  .hud-clock .pot-tiers i.is-live::after {transform-origin:left;transform:scaleX(var(--drain,1))}
+}
 
 .ledger {display:grid;grid-template-columns:repeat(3,auto);border:1px solid var(--hair);background:#000}
 .ledger-cell {padding:6px 10px;text-align:right}
@@ -727,6 +742,22 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .view-source button {height:36px;padding:0 14px;font-size:11px;font-weight:700;letter-spacing:.1em;color:#fff}
 .view-source button + button {border-left:1px solid #fff}
 .view-source button[aria-pressed=true] {background:var(--color-accent);color:#000}
+/* The rounds bar: hairline segments with square ends. */
+.round-pips > span {border-radius:0}
+.scene-expand {border-radius:0;border-color:#fff;background:#000;color:#fff}
+.dock-peek-map {border:1px solid #fff;border-radius:0;background:#000;color:#fff}
+.dock-peek-map:hover {background:#1a1a1a}
+@media (max-width: 640px) and (orientation: portrait) {
+  /* The black box stays round the bigger ring (52px), seconds inside; the
+     band starts a little higher to keep Classic's height. */
+  .match-hud {padding-top:calc(max(.75rem,env(safe-area-inset-top)) + 2px)!important}
+  .match-hud [role=timer] {padding:1px}
+  .match-hud [role=timer] > span.timer-digits {font-size:18px}
+  .match-hud [role=timer] > span.timer-digits.is-long {font-size:15px}
+  /* The HUD is a band above the photo here: the line needs no plate. */
+  .match-hud .hud-meta {padding:0;background:none;white-space:normal}
+  .round-pips > span {height:2px}
+}
 /* The last five seconds: one number a beat, on a black plate with the alert
    bar above it. */
 .final-count {padding:6px 22px 0;background:#000;border-top:6px solid var(--color-accent);font-family:var(--font-mono);font-weight:600;font-size:clamp(84px,24vw,150px);line-height:1;color:#fff;-webkit-text-stroke:0;letter-spacing:-.04em}

@@ -60,7 +60,9 @@ export function TimerRing({
         // Re-keyed each second while urgent, so the heartbeat replays per tick.
         key={urgent && !locked ? Math.ceil(remaining) : "calm"}
         className={cn(
-          "font-display tabular text-3xl leading-none tracking-tight",
+          "timer-digits font-display tabular text-3xl leading-none tracking-tight",
+          // Phones set the seconds inside the ring, where three digits need a smaller size.
+          formatClock(remaining).length > 2 && "is-long",
           urgent && !locked && "text-danger timer-beat",
           locked && "text-muted",
         )}
@@ -71,24 +73,48 @@ export function TimerRing({
   );
 }
 
-export function RoundPips({ index, total = 4 }: { index: number; total?: number }) {
+export function RoundPips({
+  index,
+  total = 4,
+  left,
+  urgent = false,
+  phoneOnly = false,
+}: {
+  index: number;
+  total?: number;
+  /**
+   * The share of the clock left (clockShare: it leads by a second, like the
+   * ring). Given while a round is live, the current pip drains with it.
+   */
+  left?: number;
+  urgent?: boolean;
+  /**
+   * Drawn on portrait phones only, as a time cue along the top edge: where
+   * the round count is said elsewhere (Mono's line) or there is none (a
+   * streak, a health duel). Silent then; the timer is the clock people hear.
+   */
+  phoneOnly?: boolean;
+}) {
   return (
     // Pips share a capped width: ten rounds no longer push the HUD buttons
     // off a phone screen.
     <div
-      className="flex gap-1"
+      className={cn("round-pips flex gap-1", phoneOnly && "is-phone-only", urgent && "is-urgent")}
       style={{ width: `min(${total * 1.5}rem, 9rem)` }}
-      role="img"
-      aria-label={`Round ${index + 1} of ${total}`}
+      {...(phoneOnly
+        ? { "aria-hidden": true }
+        : { role: "img", "aria-label": `Round ${index + 1} of ${total}` })}
     >
       {Array.from({ length: total }, (_, i) => (
         <span
           key={i}
           className={cn(
             "h-1.5 min-w-1 flex-1 rounded-full",
-            i < index ? "bg-accent" : i === index ? "bg-fg" : "bg-border",
+            i < index ? "bg-accent" : i === index ? (left == null ? "bg-fg" : "is-now") : "bg-border",
           )}
-        />
+        >
+          {i === index && left != null && <i style={{ transform: `scaleX(${left})` }} />}
+        </span>
       ))}
     </div>
   );
@@ -120,6 +146,7 @@ export function MatchMeta({
   questions = 10,
   escape = false,
   label,
+  spoken: spokenLabel,
 }: {
   round: number;
   rounds: number;
@@ -128,10 +155,12 @@ export function MatchMeta({
   escape?: boolean;
   /** Replaces the count, for runs with no fixed length (a streak, a health duel). */
   label?: string;
+  /** How the label is read out, where its shorthand would not be. */
+  spoken?: string;
 }) {
   const shown = label ?? (escape ? `STOP ${round}/${rounds}` : `R ${round}/${rounds} · Q ${question}/${questions}`);
   const spoken = label
-    ? label.toLowerCase()
+    ? (spokenLabel ?? label.toLowerCase())
     : escape
     ? `Stop ${round} of ${rounds}`
     : `Round ${round} of ${rounds}, question ${question} of ${questions}`;

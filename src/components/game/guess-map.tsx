@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Globe, LocateFixed, Lock, MapPin, Maximize2, Minimize2, Search, Timer, X } from "lucide-react";
+import { ChevronUp, Globe, LocateFixed, Lock, Map as MapIcon, MapPin, Maximize2, Minimize2, Search, Timer, X } from "lucide-react";
 import type { LatLng } from "@/lib/game";
 import {
   atlasFocus,
@@ -213,7 +213,16 @@ export function GuessMap({
   clock,
   countdown,
   lockedNote,
+  peek = false,
+  onShowMap,
 }: {
+  /**
+   * Explore view: the photo is the screen and the dock shrinks to its action
+   * bar (a Map button, the readout, Lock guess) in thumb reach. The map stays
+   * mounted, hidden, so the pin and the view are there on the way back.
+   */
+  peek?: boolean;
+  onShowMap?: () => void;
   /**
    * The round's clock, drawn on the dock as a fuse (always) and a seconds
    * chip (where the HUD clock is far away or covered). The HUD's timer stays
@@ -990,6 +999,7 @@ export function GuessMap({
           : "map-dock overflow-hidden border border-border bg-[#243044] shadow-[var(--shadow-panel)] transition-[width,height,inset,border-radius,box-shadow,opacity] duration-300",
         urgent && !reveal && "atlas-map-urgent",
         reveal && "is-reveal",
+        peek && !reveal && "is-peek",
         lockedNote && guess && !reveal && "is-locked",
         expanded
           ? // Insets come from classic.css: clear of the notch and the home bar.
@@ -1153,7 +1163,7 @@ export function GuessMap({
         </div>
       )}
 
-      <div className="relative z-0 min-h-0 flex-1">
+      <div className="map-dock-map relative z-0 min-h-0 flex-1">
         <div
           ref={hostRef}
           className="absolute inset-0"
@@ -1227,7 +1237,7 @@ export function GuessMap({
 
       {/* One action bar: where your pin is, and the button that commits it.
           Once locked it keeps its height and says what the round waits for. */}
-      {!reveal && (onLock || readout || lockedNote) && (
+      {!reveal && (peek || onLock || readout || lockedNote) && (
         <div className={cn("map-dock-bar is-bottom", canLock && onLock && "is-armed", lockedNote && "is-waiting")}>
           {clock && (
             // The clock as a fuse: five segments, one per step of the pot.
@@ -1238,6 +1248,12 @@ export function GuessMap({
                 }}
               />
             </i>
+          )}
+          {peek && (
+            <button type="button" className="dock-peek-map hit-44" onClick={onShowMap} aria-label="Show map" title="Show map">
+              <MapIcon className="size-[18px]" aria-hidden />
+              <ChevronUp className="dock-peek-chevron" aria-hidden />
+            </button>
           )}
           {/* Quiet while dragging: the place name changes many times a second. */}
           <div className="flex min-w-0 flex-1 items-center gap-2" aria-live={dragAt ? "off" : "polite"}>
@@ -1270,10 +1286,15 @@ export function GuessMap({
               </span>
             ) : (
               <>
-                <MapPin className="size-4 shrink-0 text-accent" aria-hidden />
-                <span className="truncate text-xs text-muted">
-                  Tap the map<span className="map-hint-tail"> to guess</span>
-                </span>
+                {!peek && <MapPin className="size-4 shrink-0 text-accent" aria-hidden />}
+                {peek ? (
+                  // Two short lines rather than a cut-off one on narrow phones.
+                  <span className="dock-peek-hint text-xs leading-tight text-muted">Open the map to guess</span>
+                ) : (
+                  <span className="truncate text-xs text-muted">
+                    Tap the map<span className="map-hint-tail"> to guess</span>
+                  </span>
+                )}
               </>
             )}
           </div>

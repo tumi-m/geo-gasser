@@ -22,6 +22,8 @@ export function RoundIntro({
   note,
   holdMs,
   waiting,
+  held,
+  leaving,
   reducedMotion,
   onStart,
   atlas,
@@ -53,6 +55,13 @@ export function RoundIntro({
   holdMs: number;
   /** The scene behind the card is still loading; the clock waits for it. */
   waiting?: boolean;
+  /**
+   * Under a duel's face-off: the card waits, unseen and unbuilt, so its
+   * entrance and hold ring play once the face-off has gone.
+   */
+  held?: boolean;
+  /** The round has started: the card flies on into the globe and goes. */
+  leaving?: boolean;
   reducedMotion?: boolean;
   onStart: () => void;
 }) {
@@ -62,13 +71,20 @@ export function RoundIntro({
     (question ? `Round ${round} · question ${question} of ${questionsInRound}` : `Round ${round} of ${totalRounds}`);
   return (
     <div
-      className={cn("round-intro", cosmos && "is-cosmos", reducedMotion && "is-reduced")}
-      onClick={onStart}
+      className={cn(
+        "round-intro",
+        cosmos && "is-cosmos",
+        reducedMotion && "is-reduced",
+        held && "is-held",
+        leaving && "is-leaving",
+      )}
+      onClick={leaving ? undefined : onStart}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") onStart();
+        if (!leaving && (e.key === "Enter" || e.key === " ")) onStart();
       }}
       role="button"
-      tabIndex={0}
+      tabIndex={leaving ? -1 : 0}
+      aria-hidden={leaving || undefined}
       aria-label={`${kicker}. Start round`}
       style={{ "--hold": `${holdMs}ms` } as React.CSSProperties}
     >
