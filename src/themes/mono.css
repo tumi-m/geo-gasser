@@ -516,7 +516,7 @@ div.leaflet-container {
 .settings-header {padding:22px 24px 18px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-shrink:0;border-bottom:1px solid var(--color-border)}
 .settings-header h2 {font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:-.03em;margin-top:8px;line-height:1}
 .settings-header .eyebrow {font-size:10px;letter-spacing:.14em;color:var(--color-muted)}
-.settings-tabs {display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:0;margin:16px 24px;border:1px solid var(--color-rule);flex-shrink:0}
+.settings-tabs {display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:0;margin:16px 24px;border:1px solid var(--color-rule);flex-shrink:0;background:var(--color-bg)}
 .settings-tabs button {display:flex;justify-content:center;align-items:center;gap:7px;min-height:44px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--color-fg)}
 .settings-tabs button[aria-selected=true] {color:var(--color-accent-fg)}
 .settings-tabs button:hover:not([aria-selected=true]) {background:var(--color-bg-subtle)}
@@ -662,10 +662,29 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .settings-tabs button {position:relative;z-index:1}
 .settings-tabs button[aria-selected=true] {background:transparent;box-shadow:none}
 
-/* ── Duel room ── */
+/* ── Rooms: the invite card, the code tiles and cells, the waiting Start ── */
 
-.lobby-player {background:color-mix(in oklab,var(--color-bg) 70%,transparent)}
-.lobby-player-avatar {position:relative;display:inline-flex}
+.invite-card {border-radius:0;border-color:var(--color-rule);background:var(--color-bg)}
+.invite-label {font-family:var(--font-mono);letter-spacing:.14em;color:var(--color-muted)}
+.invite-copy-code {border-radius:0;border-color:var(--color-rule);color:var(--color-fg);font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.invite-copy-code:hover {background:var(--color-bg-subtle);border-color:var(--color-rule)}
+.invite-copy-code.is-copied {color:var(--color-fg);border-color:var(--color-accent);box-shadow:inset 0 -3px 0 var(--color-accent)}
+.room-code span {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);color:var(--color-fg)}
+.room-code span::after {background:var(--color-rule);opacity:.15}
+.room-code:hover span {border-color:var(--color-rule)}
+.room-code.is-copied span {border-color:var(--color-accent);box-shadow:inset 0 -3px 0 var(--color-accent)}
+.invite-helper {color:var(--color-muted)}
+.qr-code {border-radius:0;outline:1px solid var(--color-rule)}
+.room-notice {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);box-shadow:inset 3px 0 0 var(--color-accent)}
+.room-notice-retry {color:var(--color-fg)}
+.is-waiting:disabled,.is-waiting {background:var(--color-bg);color:var(--color-fg);border:1px dashed var(--color-rule);opacity:1}
+.code-field {border-radius:0}
+.code-cell {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);color:var(--color-fg)}
+.code-cell.is-filled {border-color:var(--color-rule)}
+.code-cell.is-next,.code-field.is-full .code-cell {border-color:var(--color-accent)}
+.code-cell.is-next::after {background:var(--color-fg)}
+.lobby-divider {font-family:var(--font-mono);letter-spacing:.12em;color:var(--color-muted)}
+.lobby-divider::before,.lobby-divider::after {background:var(--color-rule);opacity:.25}
 
 /* ── Points on offer and the reveal ledger ── */
 

@@ -17,5 +17,13 @@ export { applyRoomCommand, partyAdvanceMs, roomSnapshot, roundDeadlineMs } from 
 export type { RoomCommand } from "./room";
 export { clientMessageSchema, serverMessageSchema, parseClientMessage, parseServerMessage } from "./wire";
 export type { ClientMessage, ServerMessage } from "./wire";
-export { makeRoomCode, sanitizeName, isWireMessage, isHost } from "./protocol";
+export {
+  makeRoomCode,
+  sanitizeName,
+  isWireMessage,
+  isHost,
+  roomCodeFrom,
+  roomKindFrom,
+  JOINED_BY_CODE_KEY,
+} from "./protocol";
 export type { WireMessage } from "./protocol";

@@ -1280,7 +1280,9 @@ html.reduce-motion::view-transition-old(root),html.reduce-motion::view-transitio
 .dot-globe {display:block;pointer-events:none}
 .round-intro-globe {position:absolute;left:50%;top:44%;width:min(96vmin,820px);aspect-ratio:1;transform:translate(-50%,-50%);opacity:.6;animation:globe-in 1.4s var(--ease-smooth-out) backwards}
 @keyframes globe-in {from{opacity:0;transform:translate(-50%,-50%) scale(.82)}}
-.lobby-globe {position:absolute;top:-70px;right:-120px;width:min(440px,110vw);aspect-ratio:1;opacity:.55;animation:fade-in 1.2s var(--ease-out) backwards}
+/* Phones: pushed up and out, so only the top row can sit over it; the
+   invite card below is opaque. */
+.lobby-globe {position:absolute;top:-120px;right:-140px;width:min(440px,110vw);aspect-ratio:1;opacity:.45;animation:fade-in 1.2s var(--ease-out) backwards}
 @media (min-width: 900px) {.lobby-globe {top:50%;right:-9vw;width:min(600px,44vw);transform:translateY(-50%);opacity:.75}}
 /* A new photo arrives out of focus and pulls sharp (filter on the image only,
    never on text). */
@@ -1493,6 +1495,58 @@ button.duel-mode:hover .duel-mode-go {transform:translateX(4px);color:var(--colo
 .duel-mode.is-open .duel-mode-go {transform:rotate(180deg)}
 .duel-collapse {display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s var(--ease-out)}
 .duel-collapse.is-open {grid-template-rows:1fr}
+/* Settings on a phone held sideways: the title, the tabs and Close share one
+   row and the footer slims, so the choices get the height (88px before). */
+@media (orientation:landscape) and (max-height:500px) {
+  .settings-shell.settings-shell {display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"title tabs close" "body body body" "foot foot foot"}
+  .settings-shell > .settings-header {display:contents}
+  .settings-shell > .settings-header > div {grid-area:title;align-self:center;padding:10px 4px 10px 20px}
+  .settings-shell > .settings-header .eyebrow {display:none}
+  .settings-shell > .settings-header h2 {margin:0;font-size:20px;line-height:1.1;white-space:nowrap}
+  .settings-shell > .settings-header > button {grid-area:close;align-self:center;margin-right:10px}
+  .settings-shell > .settings-tabs {grid-area:tabs;align-self:center;margin:10px 8px 10px 12px}
+  .settings-shell > .settings-content {grid-area:body;padding-top:4px;padding-bottom:16px}
+  .settings-shell > .settings-footer {grid-area:foot;padding-top:8px;padding-bottom:8px}
+}
+/* Menu screens: back at the top left, two columns where the screen is wide.
+   DOM order is reading order, so keyboards and screen readers are unchanged. */
+@media (min-width:760px) {
+  .duel-lobby .lobby-frame {max-width:880px}
+  .duel-lobby .lobby-grid {display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px;align-items:start}
+  .duel-lobby .lobby-grid > .lobby-col:last-child {padding-top:28px}
+}
+/* Short screens (a phone on its side): start at the top, a smaller title,
+   so the name card and the first way to play are on the first screen. */
+@media (max-height:560px) {
+  .duel-lobby .lobby-frame {justify-content:flex-start;padding-top:max(1rem,env(safe-area-inset-top));padding-bottom:1rem}
+  .duel-lobby .lobby-title {font-size:2.25rem;line-height:2.5rem}
+  .duel-lobby .lobby-grid > .lobby-col:last-child {padding-top:0}
+}
+/* Create a room, or join with a code: a rule with words between the two. */
+.lobby-divider {display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--color-subtle)}
+.lobby-divider::before,.lobby-divider::after {content:"";flex:1;height:1px;background:var(--color-border)}
+/* The code cells and Join: Join under the cells on narrow phones, beside them from 400px. */
+.code-join {display:grid;gap:8px}
+.code-join-go {width:100%;height:48px}
+@media (min-width:400px) {.code-join {grid-template-columns:minmax(0,1fr) auto;align-items:center}.code-join-go {width:auto}}
+.join-pop {animation:tick-pop .5s cubic-bezier(.34,1.56,.64,1)}
+/* Six cells drawn under one real, see-through text field. */
+.code-field {position:relative;min-width:0;border-radius:12px}
+.code-field:focus-within {outline:2px solid var(--color-accent);outline-offset:3px}
+.code-cells {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.code-cell {display:grid;place-items:center;height:48px;border:1px solid var(--color-border);border-radius:10px;background:#0f0f0f;font:500 22px/1 var(--font-mono);font-variant-numeric:lining-nums tabular-nums;color:var(--color-fg);transition:border-color .15s}
+.code-cell.is-filled {border-color:#6a6a6a}
+.code-cell.is-next,.code-field.is-full .code-cell {border-color:var(--color-accent)}
+.code-cell.is-next::after {content:"";width:2px;height:20px;background:var(--color-accent);animation:code-caret 1s steps(1) infinite}
+@keyframes code-caret {50%{opacity:0}}
+.code-input {position:absolute;inset:0;width:100%;height:100%;padding:0 8px;border:0;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:transparent;font-size:16px;outline:none;cursor:text}
+.code-input::selection {background:transparent}
+/* Enter with a short code: the cells shake; with Reduce motion they flash red instead. */
+.code-field.is-short .code-cells {animation:atlas-shake .3s var(--ease-out)}
+.code-field.is-short.is-still .code-cells,.reduce-motion .code-field.is-short .code-cells {animation:none}
+.code-field.is-short.is-still .code-cell,.reduce-motion .code-field.is-short .code-cell {border-color:var(--color-danger)}
+.code-field.is-still .code-cell.is-next::after,.reduce-motion .code-cell.is-next::after {animation:none}
+@media (prefers-reduced-motion: reduce) {.code-field.is-short .code-cells,.code-cell.is-next::after {animation:none}.code-field.is-short .code-cell {border-color:var(--color-danger)}}
 .avatar-builder {display:flex;flex-direction:column;align-items:center;gap:12px}
 .avatar-builder-row {display:grid;justify-content:center;gap:8px}
 .avatar-builder-row:has(.avatar-shape) {grid-template-columns:repeat(4,44px)}
@@ -1844,16 +1898,100 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @media (max-width:359px) {.brand-lockup {font-size:16px;gap:7px}.brand-lockup>svg {width:22px}.expedition-nav nav {gap:4px}.nav-link {padding:12px 4px}}
 @media (max-width:340px) {.settings-tabs button svg {display:none}}
 
-/* Duel room. The code flips in letter by letter; the opponent's row slides
-   in with a burst when they sit down, a VS stamp lands between the two, and
-   Start pulses once both are here. */
-.room-code span {display:inline-block;animation:code-flip .5s cubic-bezier(.3,1.4,.5,1) backwards;animation-delay:calc(var(--i) * 70ms + 150ms);transform-origin:50% 60%}
+/* ── Rooms (duel and party): one invite card ── */
+/* Opaque, so the turning globe never shows through the code or the words. */
+.invite-card {margin-top:10px;padding:14px;border:1px solid var(--color-border);border-radius:18px;background:var(--color-bg-elevated)}
+.invite-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.invite-label {font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--color-subtle)}
+.invite-copy-code {position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--color-border);font-size:12px;color:var(--color-muted);transition:color .15s,border-color .15s}
+/* An invisible 44px hit area around the 32px pill. */
+.invite-copy-code::after {content:"";position:absolute;inset:-6px}
+.invite-copy-code:hover {color:var(--color-fg);border-color:#676767}
+.invite-copy-code.is-copied {color:var(--color-accent);border-color:color-mix(in oklab,var(--color-accent) 60%,transparent)}
+/* The code on six board tiles. Plex Mono's lining digits keep 9, 5 and 4 on
+   the line, where the display face's old-style ones dropped below it. */
+.room-code {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-width:372px;margin:8px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.room-code span {position:relative;display:grid;place-items:center;aspect-ratio:5/6;border:1px solid var(--color-border);border-radius:10px;background:#0f0f0f;font-family:var(--font-mono);font-weight:500;font-size:clamp(24px,8.4vw,36px);line-height:1;font-variant-numeric:lining-nums tabular-nums;color:var(--color-fg);transition:border-color .2s;animation:code-flip .5s cubic-bezier(.3,1.4,.5,1) backwards;animation-delay:calc(var(--i) * 70ms + 150ms);transform-origin:50% 60%}
+/* The split-flap seam across each tile. */
+.room-code span::after {content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#00000080}
+.room-code b {display:block;font-weight:inherit}
+.room-code:hover span {border-color:#676767}
+/* Copied: the tiles light up and tick in turn. The tick is on the letter,
+   not the tile, so the tile's flip-in never replays when it ends. */
+.room-code.is-copied span {border-color:var(--color-accent)}
+.room-code.is-copied b {animation:code-tick .3s var(--ease-out) backwards;animation-delay:calc(var(--i) * 30ms)}
 @keyframes code-flip {0%{opacity:0;transform:perspective(300px) rotateX(-90deg)}100%{opacity:1;transform:none}}
-.lobby-player {animation:lobby-seat-in .55s cubic-bezier(.34,1.4,.64,1) backwards;background:color-mix(in oklab,var(--color-bg) 70%,transparent)}
+@keyframes code-tick {40%{transform:translateY(-4px)}}
+/* Reduce motion: the tiles are simply there (a delayed flip would still
+   hide them for half a second), and copying lights them without a tick. */
+.reduce-motion .room-code span,.reduce-motion .room-code b {animation:none!important}
+@media (prefers-reduced-motion: reduce) {.room-code span,.room-code b {animation:none}}
+.invite-helper {margin-top:10px;font-size:13px;line-height:1.5;color:var(--color-muted)}
+/* Two actions side by side where they fit, stacked on the narrowest phones. */
+.invite-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
+.invite-actions button {padding-inline:12px}
+.invite-actions.is-single {grid-template-columns:1fr}
+.invite-url {margin-top:10px;font:500 12px/1.4 var(--font-mono);color:var(--color-subtle);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:all;-webkit-user-select:all}
+/* The QR code: behind a button on phones, beside the code on wide screens.
+   Always black on a white tile, in both looks. */
+.invite-qr-fold {margin-top:4px;text-align:center}
+.invite-qr-toggle {color:var(--color-muted)}
+.invite-qr-toggle[aria-expanded=true] {color:var(--color-fg)}
+.invite-qr-big,.invite-qr-side {display:grid;justify-items:center;gap:8px;margin:0}
+.invite-qr-big {padding:6px 0 4px}
+.qr-code {display:block;box-sizing:content-box;padding:8px;border-radius:10px;background:#fff}
+.invite-qr-big .qr-code {width:200px;height:200px}
+.invite-qr-big figcaption {font-size:12px;color:var(--color-muted)}
+.invite-qr-side {display:none}
+.invite-qr-side figcaption {font-size:11px;letter-spacing:.04em;color:var(--color-muted)}
+@media (max-height:500px) {.invite-qr-big .qr-code {width:160px;height:160px}}
+/* Wide screens: the room widens and the code sits beside the tiles, for a
+   party on a laptop or a TV with friends holding phones. */
+@media (min-width:900px) and (min-height:561px) {
+  .room-column {max-width:640px}
+  /* The globe starts past the wider column's edge, so no word sits on it. */
+  .room-page .lobby-globe {left:calc(50% + 340px);right:auto}
+  .invite-card.has-qr {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;align-items:center}
+  .invite-qr-side {display:grid}
+  .invite-qr-fold {display:none}
+}
+.room-eyebrow {margin-top:14px}
+.room-players-head {margin-top:28px}
+/* A phone on its side: the invite beside the seats, so Start and who has
+   arrived are on the first screen too. The globe moves behind the card. */
+@media (min-width:700px) and (max-height:560px) {
+  .room-column {max-width:820px}
+  .room-body {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+  .room-players-head {margin-top:12px}
+  .room-code {max-width:300px}
+  .lobby-globe {top:auto;right:auto;bottom:-230px;left:-190px;transform:none;opacity:.35}
+  .party-room-foot {margin-top:12px}
+  .room-body .party-roster {grid-template-columns:minmax(0,1fr)}
+}
+/* The setup line under the seats, the same in both rooms. */
+.room-setup {margin-top:14px;text-align:center;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--color-subtle)}
+/* Somebody typed a code nobody hosts: it may be the wrong one. */
+.room-notice {margin-top:12px;padding:10px 12px 6px;border:1px solid color-mix(in oklab,var(--color-accent) 40%,transparent);border-radius:12px;background:color-mix(in oklab,var(--color-accent) 8%,transparent);font-size:13px;line-height:1.5;color:var(--color-fg);animation:room-notice-in .4s var(--ease-out) backwards}
+.room-notice-retry {margin:4px 0 0 -8px;color:var(--color-accent)}
+@keyframes room-notice-in {from{opacity:0;transform:translateY(-6px)}}
+/* Start while the room waits: a readable dashed label and three dots that
+   fade in turn, not a dim orange block that looks broken. */
+.is-waiting:disabled,.is-waiting {background:var(--color-bg-subtle);color:var(--color-muted);border:1px dashed var(--color-border);opacity:1}
+.wait-dots {display:inline-flex;align-items:center;gap:4px;margin-left:2px}
+.wait-dots i {width:4px;height:4px;border-radius:999px;background:currentColor;animation:wait-dot 1.2s ease-in-out infinite}
+.wait-dots i:nth-child(2) {animation-delay:.15s}
+.wait-dots i:nth-child(3) {animation-delay:.3s}
+@keyframes wait-dot {0%,60%,100%{opacity:.25}30%{opacity:1}}
+.reduce-motion .wait-dots i {animation:none!important;opacity:.6}
+@media (prefers-reduced-motion: reduce) {.wait-dots i {animation:none;opacity:.6}}
+/* Duel seats: the party's seats, one column; the rival's row slides in with
+   a burst when they sit down, and a VS stamp lands between the two. */
+.duel-seats {display:grid;gap:12px}
+.party-seat-avatar {position:relative;display:inline-flex;flex:none}
+.duel-seats .party-seat + .party-seat:not(.is-empty) {animation:lobby-seat-in .55s cubic-bezier(.34,1.4,.64,1) backwards}
+.duel-seats .party-seat + .party-seat:not(.is-empty) .party-seat-avatar::after {content:"";position:absolute;inset:-4px;border-radius:999px;border:2px solid var(--color-accent);opacity:0;pointer-events:none;animation:splash-ring 1s var(--ease-out) .25s 2 both}
 @keyframes lobby-seat-in {from{opacity:0;transform:translateX(36px) scale(.94)}}
-.lobby-player-avatar {position:relative;display:inline-flex}
-.lobby-player + .lobby-player .lobby-player-avatar::after {content:"";position:absolute;inset:-4px;border-radius:999px;border:2px solid var(--color-accent);opacity:0;pointer-events:none;animation:splash-ring 1s var(--ease-out) .25s 2 both}
-.lobby-vs {position:absolute;right:18px;top:50%;z-index:1;display:grid;place-items:center;width:42px;height:42px;margin-top:-21px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);font-family:var(--font-display);font-size:15px;font-weight:800;letter-spacing:.02em;box-shadow:0 0 0 4px var(--color-bg),0 0 22px color-mix(in oklab,var(--color-accent) 55%,transparent);animation:vs-slam .6s .2s cubic-bezier(.2,1.6,.4,1) backwards}
+.lobby-vs {position:absolute;right:50%;top:50%;margin-right:-21px;z-index:1;display:grid;place-items:center;width:42px;height:42px;margin-top:-21px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);font-family:var(--font-display);font-size:15px;font-weight:800;letter-spacing:.02em;box-shadow:0 0 0 4px var(--color-bg),0 0 22px color-mix(in oklab,var(--color-accent) 55%,transparent);animation:vs-slam .6s .2s cubic-bezier(.2,1.6,.4,1) backwards}
 @keyframes vs-slam {0%{opacity:0;transform:scale(2.6) rotate(-20deg)}60%{opacity:1;transform:scale(.9) rotate(4deg)}100%{transform:none}}
 .start-ready {animation:atlas-pulse-ready 1.8s var(--ease-out) .6s 3}
 .is-copied svg {animation:tick-pop .5s cubic-bezier(.34,1.56,.64,1);color:var(--color-accent)}

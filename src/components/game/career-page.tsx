@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useNavigate } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
-import { MusicHudButton } from "@/components/game/music-player";
+import { MenuTopBar } from "@/components/game/menu-top-bar";
 import { PlayerAvatar } from "@/components/game/player-avatar";
 import { LevelBadge, MedalDisc } from "@/components/game/career-bits";
 import {
@@ -65,15 +65,7 @@ export function CareerPage() {
   return (
     <main className="career-page relative min-h-dvh overflow-hidden">
       <div className="relative z-10 mx-auto max-w-2xl px-5 py-8 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
-        <div className="atlas-rise flex items-center justify-between gap-3">
-          <Button variant="ghost" size="sm" className="-ml-2" onClick={() => navigate("/")}>
-            <ArrowLeft className="size-4" aria-hidden />
-            Home
-          </Button>
-          <div className="-my-2">
-            <MusicHudButton />
-          </div>
-        </div>
+        <MenuTopBar label="Home" onBack={() => navigate("/")} className="atlas-rise" />
 
         <section className="career-hero atlas-rise atlas-rise-1 mt-4" aria-labelledby="career-name">
           <div className="career-hero-avatar">

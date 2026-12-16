@@ -53,4 +53,29 @@ export function makeRoomCode(): string {
   const random = crypto.getRandomValues(new Uint8Array(6));
   return [...random].map(n => alphabet[n % alphabet.length]).join("");
 }
+/** A room link anywhere in pasted text: /duel/CODE or /party/CODE at the end of a URL. */
+const ROOM_LINK = /\/(DUEL|PARTY)\/([A-Z0-9]{6})(?:[/?#].*)?$/;
+/**
+ * The room code in whatever was typed or pasted: a whole invite link, a code
+ * with stray spaces or a dash from a chat message, or lower case. Cleaned
+ * before it is cut to six, so a paste never loses its last character.
+ */
+export function roomCodeFrom(text: string): string {
+  const clean = text.trim().toUpperCase();
+  const link = ROOM_LINK.exec(clean);
+  if (link) return link[2];
+  const chars = clean.replace(/[^A-Z0-9]/g, "");
+  if (chars.length <= 6) return chars;
+  // A sentence from a share sheet ("Join my Atlas Duel party: K7QW3N"): the
+  // code is the six-character word, the last one with a digit if several.
+  const words = clean.match(/(?<![A-Z0-9])[A-Z0-9]{6}(?![A-Z0-9])/g) ?? [];
+  return [...words].reverse().find((w) => /\d/.test(w)) ?? words.at(-1) ?? chars.slice(0, 6);
+}
+/** Which kind of room a pasted link is for, or null for a bare code. */
+export function roomKindFrom(text: string): "duel" | "party" | null {
+  const link = ROOM_LINK.exec(text.trim().toUpperCase());
+  return link ? (link[1] === "DUEL" ? "duel" : "party") : null;
+}
+/** Set by a lobby when someone joins with a typed code, so the room can say when nobody is there. */
+export const JOINED_BY_CODE_KEY = "atlas-joined-by-code";
 export function isHost(selfId: string, state: MatchState | PublicSnapshot): boolean { return state.hostId === selfId; }

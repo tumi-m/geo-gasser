@@ -1,8 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@/lib/navigation";
 import {
-  Check,
-  Copy,
   Eye,
   Map,
   Maximize,
@@ -10,7 +8,6 @@ import {
   Flame,
   Pause as PauseIcon,
   Settings as SettingsIcon,
-  Share2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -102,6 +99,8 @@ import { PointsPot } from "./points-pot";
 import { PauseMenu } from "./pause-menu";
 import { VsFaceoff } from "./vs-faceoff";
 import { PartyRoom, RoomRefused } from "./party-room";
+import { DuelRoom } from "./duel-room";
+import { forgetJoinedByCode } from "./join-by-code";
 import { PartyBoard, PartyHud, PartyRollCall, PartyRoundSplash } from "./party-bits";
 import { usePartyCountdown } from "./use-party-countdown";
 import { RoundIntro } from "./round-intro";
@@ -113,10 +112,8 @@ import { SettingsPanel } from "./settings-panel";
 import { MatchMeta, QuestionMark, RoundPips, TimerRing } from "./timer-ring";
 import { ScoreTally } from "./score-tally";
 import { FinalResults } from "./final-results";
-import { cn, copyText } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { applyTheme, useTheme } from "@/lib/theme";
-import { DotGlobe } from "@/components/motion/dot-globe";
-import { globeForAtlas } from "@/components/motion/globe-presets";
 
 // three.js and the reconstruction scene load only when a round needs them, so
 // flat-photo matches (most of them) never download the 3D code.
@@ -194,12 +191,7 @@ export function MatchApp({
       /* Unsupported browsers keep the normal viewport. */
     }
   };
-  const [copied, setCopied] = useState(false);
   const [shutter, setShutter] = useState(0);
-  // The native share sheet exists only on some browsers; learn that after mount
-  // so the server and first client render agree.
-  const [canShare, setCanShare] = useState(false);
-  useEffect(() => setCanShare(typeof navigator.share === "function"), []);
   const [shake, setShake] = useState(false);
   const [panoFailed, setPanoFailed] = useState(false);
   // Street View where it is configured and covers the place; the photo is one
@@ -1517,7 +1509,7 @@ export function MatchApp({
     socketSend,
   ]);
 
-  const quit = () => {
+  const leaveRoom = (to: string) => {
     audio.stopAmbience();
     // Leaving a party says so. On the match server the seat goes at once
     // (no reconnect grace); peer to peer, the host frees a guest's seat, or
@@ -1545,12 +1537,13 @@ export function MatchApp({
         // Anything that reached the relay for this page meanwhile (a guest's
         // hello sent before it heard the goodbye) goes with it.
         if (!serverMode && roomCode) leaveRoomForGood(`atlas-${party ? "party-" : ""}${roomCode}`, selfId);
-        navigate("/");
+        navigate(to);
       }, 150);
       return;
     }
-    navigate("/");
+    navigate(to);
   };
+  const quit = () => leaveRoom("/");
 
   const keyboardStart = useRef(false);
   useEffect(() => {
@@ -1687,6 +1680,7 @@ export function MatchApp({
           else dispatch({ type: "START_MATCH", now: Date.now() });
         }}
         onHome={quit}
+        onRetry={() => leaveRoom("/party#join")}
       />
     );
   }
@@ -1703,170 +1697,42 @@ export function MatchApp({
     // A match starts with two players who are here: a seat whose player has
     // dropped away is not one, and Start did nothing when pressed.
     const lobbyReady = state.players.filter((p) => p.connected).length >= 2;
+    const seatText =
+      (serverMode ? null : p2pError) ??
+      (failed
+        ? "Using the room relay to connect"
+        : (serverMode ? socketJoined && socketConnected : p2pJoined)
+          ? state.players.length === 0
+            ? "Joining room…"
+            : "Waiting for opponent"
+          : "Connecting…");
     return (
-      <main className="relative min-h-dvh overflow-hidden bg-bg px-5 py-10 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
-        {/* The world waits with you: a dotted Earth turns behind the room. */}
-        <DotGlobe
-          className="lobby-globe"
-          reducedMotion={settings.reducedMotion}
-          {...globeForAtlas(state.atlas)}
-        />
-        <div className="relative mx-auto max-w-md">
-          <div className="flex items-center justify-between gap-3">
-            {mono ? (
-              <p className="eyebrow">
-                <span className="index-no" aria-hidden>
-                  01
-                </span>{" "}
-                Private room
-              </p>
-            ) : (
-              <p className="text-xs uppercase tracking-[0.28em] text-muted">Private room</p>
-            )}
-            <div className="-my-2">
-              <MusicHudButton />
-            </div>
-          </div>
-          {/* The code flips in a letter at a time, like a departures board. */}
-          <h1
-            className={
-              mono
-                ? "room-code mt-4 font-mono text-5xl font-semibold tracking-[0.04em]"
-                : "room-code font-display mt-2 text-5xl tracking-tight"
-            }
-          >
-            {[...(roomCode ?? "")].map((ch, i) => (
-              <span key={i} style={{ "--i": i } as React.CSSProperties}>
-                {ch}
-              </span>
-            ))}
-          </h1>
-          <p className="mt-3 text-muted">Share the invite. Start when you’re both ready.</p>
-          <div className="mt-6 flex gap-2">
-            {canShare && (
-              <Button
-                className="flex-1"
-                onClick={async () => {
-                  try {
-                    await navigator.share({
-                      title: "Atlas Duel",
-                      text: `Join my Atlas Duel room ${roomCode}`,
-                      url: shareUrl,
-                    });
-                  } catch {
-                    // Dismissed, or the share target failed: the copy button remains.
-                  }
-                }}
-              >
-                <Share2 size={16} /> Share invite
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              className={cn("flex-1", copied && "is-copied")}
-              onClick={async () => {
-                const ok = await copyText(shareUrl || roomCode || "");
-                setCopied(ok);
-                if (ok) window.setTimeout(() => setCopied(false), 1600);
-              }}
-            >
-              {copied ? <Check size={16} /> : <Copy size={16} />}
-              {copied ? "Copied" : canShare ? "Copy link" : "Copy invite"}
-            </Button>
-          </div>
-          <p className="sr-only" role="status" aria-live="polite">
-            {copied ? "Invite link copied" : ""}
-          </p>
-          <input
-            aria-label="Invite link"
-            readOnly
-            value={shareUrl}
-            onFocus={(e) => e.target.select()}
-            className="atlas-search mt-3 text-xs"
-          />
-          <div className="relative mt-8">
-            <ul className="space-y-2">
-              {state.players.map((p) => (
-                <li
-                  key={p.id}
-                  className="lobby-player flex items-center gap-3 rounded-[var(--radius-md)] border border-border px-3 py-3"
-                >
-                  <span className="lobby-player-avatar">
-                    <PlayerAvatar id={p.avatarId} size={40} sleepy />
-                  </span>
-                  <span className="min-w-0 truncate">
-                    {p.name} {p.id === state.hostId ? "· host" : ""}
-                  </span>
-                </li>
-              ))}
-              {state.players.length < 2 && (
-                <li className="lobby-empty flex items-center gap-3 rounded-[var(--radius-md)] border border-dashed border-border px-3 py-3 text-muted">
-                  <span className="lobby-seat" aria-hidden>
-                    {/* A ghost bot keeps the seat, typing dots until someone sits. */}
-                    <PlayerAvatar
-                      id="circle-grey"
-                      size={30}
-                      mood="waiting"
-                      gaze={false}
-                      className="lobby-ghost"
-                    />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    {(serverMode ? null : p2pError) ??
-                      (failed
-                        ? "Using the room relay to connect"
-                        : (serverMode ? socketJoined && socketConnected : p2pJoined)
-                          ? state.players.length === 0
-                            ? "Joining room…"
-                            : "Waiting for opponent"
-                          : "Connecting…")}
-                  </span>
-                </li>
-              )}
-            </ul>
-            {/* Both seats taken: the rivalry is stamped between them. */}
-            {state.players.length === 2 && (
-              <span className="lobby-vs" aria-hidden>
-                VS
-              </span>
-            )}
-          </div>
-          <p className="sr-only" role="status">
-            {lobbyRival ? `${lobbyRival.name} is here` : ""}
-          </p>
-          {/* A guest whose host has gone quiet is told so here too, not left
-              reading "waiting for the host to start" for good. */}
-          {!hostRef.current && !serverMode && hostNotice ? (
-            <p role="status" className="mt-6 text-center text-sm text-fg">
-              {hostNotice}
-            </p>
-          ) : (
-            !hostRef.current &&
-            state.players.length === 2 &&
-            !serverMode && (
-              <p role="status" className="mt-6 text-center text-sm text-muted">
-                Both players are here. Waiting for the host to start.
-              </p>
-            )
-          )}
-          {hostRef.current && !serverMode && (
-            <Button
-              className={cn("mt-8 w-full", lobbyReady && "start-ready")}
-              disabled={!lobbyReady}
-              onClick={() => dispatch({ type: "START_MATCH", now: Date.now() })}
-            >
-              {lobbyReady ? "Start match" : "Start when they join"}
-            </Button>
-          )}
-          <Button variant="secondary" className="mt-3 w-full" onClick={() => navigate("/duel/bot")}>
-            <PlayerAvatar id="grok" size={24} />
-            Play vs Grok instead
-          </Button>
-          <Button variant="ghost" className="mt-3 w-full" onClick={quit}>
-            Home
-          </Button>
-        </div>
-      </main>
+      <DuelRoom
+        state={state}
+        selfId={selfId}
+        roomCode={roomCode ?? ""}
+        shareUrl={shareUrl}
+        hosting={hostRef.current}
+        serverMode={serverMode}
+        ready={lobbyReady}
+        rival={lobbyRival}
+        seatText={seatText}
+        hostNotice={hostNotice}
+        reducedMotion={settings.reducedMotion}
+        onStart={() => dispatch({ type: "START_MATCH", now: Date.now() })}
+        onBot={() => {
+          forgetJoinedByCode();
+          navigate("/duel/bot");
+        }}
+        onLeave={() => {
+          forgetJoinedByCode();
+          quit();
+        }}
+        onRetry={() => {
+          forgetJoinedByCode();
+          leaveRoom("/duel#join");
+        }}
+      />
     );
   }
 

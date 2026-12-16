@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Crown, PartyPopper, Share2 } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { MusicHudButton } from "./music-player";
-import { PlayerAvatar } from "./player-avatar";
+import { MenuTopBar } from "./menu-top-bar";
+import { EmptySeat, RoomInvite, RoomNotice, RoomSeat, WaitDots } from "./room-invite";
+import { forgetJoinedByCode, useLoneByCode } from "./join-by-code";
 import { DotGlobe } from "@/components/motion/dot-globe";
 import { globeForAtlas } from "@/components/motion/globe-presets";
 import {
@@ -13,7 +13,7 @@ import {
   PARTY_MIN_PLAYERS,
   type MatchState,
 } from "@/lib/game";
-import { cn, copyText } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useMono } from "@/lib/theme";
 
 /**
@@ -31,6 +31,7 @@ export function PartyRoom({
   reducedMotion,
   onStart,
   onHome,
+  onRetry,
 }: {
   state: MatchState;
   selfId: string;
@@ -43,17 +44,22 @@ export function PartyRoom({
   reducedMotion?: boolean;
   onStart: () => void;
   onHome: () => void;
+  /** Leave for the party lobby, to type the code again. */
+  onRetry: () => void;
 }) {
   const mono = useMono();
-  const [copied, setCopied] = useState(false);
-  const [canShare, setCanShare] = useState(false);
-  useEffect(() => setCanShare(typeof navigator.share === "function"), []);
-  const shareUrl = typeof window === "undefined" ? "" : `${window.location.origin}/party/${roomCode}`;
+  const shareUrl =
+    typeof window === "undefined" ? "" : `${window.location.origin}/party/${roomCode}`;
   const players = state.players;
   const host = players.find((p) => p.id === state.hostId);
   const enough = players.filter((p) => p.connected).length >= PARTY_MIN_PLAYERS;
   const again = state.phase === "rematch_pending";
   const places = state.totalQuestions;
+  const lone = useLoneByCode(roomCode, isHost && players.length === 1, players.length > 1);
+  const leave = () => {
+    forgetJoinedByCode();
+    onHome();
+  };
 
   // A soft pop each time someone arrives (not for the first render's roster).
   const seen = useRef<number | null>(null);
@@ -65,134 +71,113 @@ export function PartyRoom({
   return (
     // `overflow-clip`, not hidden: hidden makes the page its own scroller and
     // the sticky Start bar at the foot would scroll away with the roster.
-    <main className="party-room relative min-h-dvh overflow-clip bg-bg px-5 py-10 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
-      <DotGlobe className="lobby-globe" reducedMotion={reducedMotion} {...globeForAtlas(state.atlas)} />
-      <div className="relative mx-auto max-w-xl">
-        <div className="flex items-center justify-between gap-3">
-          <p className={mono ? "eyebrow" : "flex items-center gap-2 text-xs uppercase tracking-[0.28em] text-muted"}>
-            {!mono && <PartyPopper size={14} className="text-accent" aria-hidden />}
-            Party room
-          </p>
-          <div className="-my-2">
-            <MusicHudButton />
+    <main className="party-room room-page relative min-h-dvh overflow-clip bg-bg px-5 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+      <DotGlobe
+        className="lobby-globe"
+        reducedMotion={reducedMotion}
+        {...globeForAtlas(state.atlas)}
+      />
+      <div className="room-column relative mx-auto max-w-xl">
+        <MenuTopBar label="Leave" onBack={leave} />
+        <p
+          className={cn(
+            "room-eyebrow",
+            mono ? "eyebrow" : "text-xs uppercase tracking-[0.28em] text-muted",
+          )}
+        >
+          Party room
+        </p>
+        {/* One column; on a phone held sideways, the invite beside the seats. */}
+        <div className="room-body">
+          <div className="room-invite-col">
+            <RoomInvite
+              code={roomCode}
+              url={shareUrl}
+              helper={
+                again
+                  ? "Same room, new places. The host starts when everyone is ready."
+                  : `Share the code or the link. Up to ${PARTY_MAX_PLAYERS} players; the host starts the party.`
+              }
+              share={{ title: "Atlas Duel party", text: `Join my Atlas Duel party: ${roomCode}` }}
+            />
+            {lone && (
+              <RoomNotice
+                code={roomCode}
+                onRetry={() => {
+                  forgetJoinedByCode();
+                  onRetry();
+                }}
+              />
+            )}
+          </div>
+          <div className="room-seats-col">
+            <div className="room-players-head flex items-baseline justify-between gap-3">
+              <h2
+                className={mono ? "eyebrow" : "text-[11px] uppercase tracking-[0.2em] text-subtle"}
+              >
+                Players
+              </h2>
+              <p className="text-sm tabular text-muted" role="status">
+                <span className="text-fg">{players.length}</span> / {PARTY_MAX_PLAYERS}
+              </p>
+            </div>
+            <ul className="party-roster mt-3">
+              {players.map((p, i) => (
+                <RoomSeat
+                  key={p.id}
+                  player={p}
+                  index={i}
+                  you={p.id === selfId}
+                  host={p.id === state.hostId}
+                />
+              ))}
+              {players.length < PARTY_MAX_PLAYERS && (
+                <EmptySeat text={status ?? "Waiting for more players"} />
+              )}
+            </ul>
+            <p className="room-setup">
+              {atlasLabel(state.atlas)} · {places} {places === 1 ? "place" : "places"} ·{" "}
+              {DIFFICULTY_SECONDS[state.timeDifficulty]}s each · highest total wins
+            </p>
+
+            <div className="party-room-foot">
+              {isHost ? (
+                <Button
+                  className={cn("w-full", enough ? "start-ready" : "is-waiting")}
+                  size="lg"
+                  disabled={!enough}
+                  onClick={onStart}
+                >
+                  {enough ? (
+                    `Start the party · ${players.length} ${players.length === 1 ? "player" : "players"}`
+                  ) : (
+                    <>
+                      Start when someone joins
+                      <WaitDots />
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <>
+                  <p
+                    role="status"
+                    className={cn("text-center text-sm", notice ? "text-fg" : "text-muted")}
+                  >
+                    {notice?.text ??
+                      (host
+                        ? `Waiting for ${host.name} to start the party.`
+                        : "Waiting for the host.")}
+                  </p>
+                  {notice?.final && (
+                    <Button className="mt-3 w-full" size="lg" onClick={leave}>
+                      Leave party
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         </div>
-        <h1
-          className={
-            mono
-              ? "room-code mt-4 font-mono text-5xl font-semibold tracking-[0.04em]"
-              : "room-code font-display mt-2 text-5xl tracking-tight"
-          }
-        >
-          {[...roomCode].map((ch, i) => (
-            <span key={i} style={{ "--i": i } as React.CSSProperties}>
-              {ch}
-            </span>
-          ))}
-        </h1>
-        <p className="mt-3 text-muted">
-          {again
-            ? "Same room, new places. The host starts when everyone is ready."
-            : `Share the code or the link. Up to ${PARTY_MAX_PLAYERS} players; the host starts the party.`}
-        </p>
-        <div className="mt-5 flex gap-2">
-          {canShare && (
-            <Button
-              className="flex-1"
-              onClick={async () => {
-                try {
-                  await navigator.share({
-                    title: "Atlas Duel party",
-                    text: `Join my Atlas Duel party: ${roomCode}`,
-                    url: shareUrl,
-                  });
-                } catch {
-                  // Dismissed, or the share target failed: the copy button remains.
-                }
-              }}
-            >
-              <Share2 size={16} /> Share invite
-            </Button>
-          )}
-          <Button
-            variant="secondary"
-            className={cn("flex-1", copied && "is-copied")}
-            onClick={async () => {
-              const ok = await copyText(shareUrl || roomCode);
-              setCopied(ok);
-              if (ok) window.setTimeout(() => setCopied(false), 1600);
-            }}
-          >
-            {copied ? <Check size={16} /> : <Copy size={16} />}
-            {copied ? "Copied" : "Copy invite link"}
-          </Button>
-        </div>
-        <p className="sr-only" role="status" aria-live="polite">
-          {copied ? "Invite link copied" : ""}
-        </p>
-
-        <div className="mt-8 flex items-baseline justify-between gap-3">
-          <h2 className={mono ? "eyebrow" : "text-[11px] uppercase tracking-[0.2em] text-subtle"}>Players</h2>
-          <p className="text-sm tabular text-muted" role="status">
-            <span className="text-fg">{players.length}</span> / {PARTY_MAX_PLAYERS}
-          </p>
-        </div>
-        <ul className="party-roster mt-3">
-          {players.map((p, i) => (
-            <li
-              key={p.id}
-              className={cn("party-seat", p.id === selfId && "is-you", !p.connected && "is-away")}
-              style={{ "--i": Math.min(i, 12) } as React.CSSProperties}
-            >
-              <PlayerAvatar id={p.avatarId} size={36} sleepy />
-              <span className="min-w-0 flex-1 truncate">
-                {p.name}
-                {p.id === selfId && <span className="party-seat-tag"> · you</span>}
-              </span>
-              {p.id === state.hostId && (
-                <span className="party-seat-host">
-                  <Crown size={13} aria-hidden /> Host
-                </span>
-              )}
-            </li>
-          ))}
-          {players.length < PARTY_MAX_PLAYERS && (
-            <li className="party-seat is-empty">
-              <PlayerAvatar id="circle-grey" size={30} mood="waiting" gaze={false} className="lobby-ghost" />
-              <span className="min-w-0 flex-1 truncate">{status ?? "Waiting for more players"}</span>
-            </li>
-          )}
-        </ul>
-
-        <div className="party-room-foot">
-          {isHost ? (
-            <Button className={cn("w-full", enough && "start-ready")} size="lg" disabled={!enough} onClick={onStart}>
-              {enough
-                ? `Start the party · ${players.length} ${players.length === 1 ? "player" : "players"}`
-                : "Start when someone joins"}
-            </Button>
-          ) : (
-            <>
-              <p role="status" className={cn("text-center text-sm", notice ? "text-fg" : "text-muted")}>
-                {notice?.text ?? (host ? `Waiting for ${host.name} to start the party.` : "Waiting for the host.")}
-              </p>
-              {notice?.final && (
-                <Button className="mt-3 w-full" size="lg" onClick={onHome}>
-                  Leave party
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-        <p className="mt-4 text-center text-[11px] uppercase tracking-wider text-subtle">
-          {atlasLabel(state.atlas)} · {places} {places === 1 ? "place" : "places"} ·{" "}
-          {DIFFICULTY_SECONDS[state.timeDifficulty]}s each · highest total wins
-        </p>
-        {!notice?.final && (
-          <Button variant="ghost" className="mt-3 w-full" onClick={onHome}>
-            Leave
-          </Button>
-        )}
       </div>
     </main>
   );
@@ -219,9 +204,12 @@ export function RoomRefused({
   const mono = useMono();
   const what = party ? "party" : "duel";
   return (
-    <main className="relative grid min-h-dvh place-items-center bg-bg px-5 py-10">
-      <div className="atlas-rise max-w-sm text-center">
-        <p className={mono ? "eyebrow" : "text-xs uppercase tracking-[0.28em] text-muted"}>Room {roomCode}</p>
+    <main className="relative min-h-dvh bg-bg px-5 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+      <MenuTopBar label="Home" onBack={onHome} className="mx-auto max-w-xl" />
+      <div className="atlas-rise mx-auto mt-[12vh] max-w-sm text-center">
+        <p className={mono ? "eyebrow" : "text-xs uppercase tracking-[0.28em] text-muted"}>
+          Room {roomCode}
+        </p>
         <h1 className="mt-3 font-display text-4xl leading-tight tracking-tight">
           {reason === "full" ? `This ${what} is full` : `This ${what} has already started`}
         </h1>
@@ -241,9 +229,6 @@ export function RoomRefused({
         )}
         <div className="mt-6 grid gap-2">
           <Button onClick={onOwn}>{party ? "Start your own party" : "Start your own duel"}</Button>
-          <Button variant="ghost" onClick={onHome}>
-            Home
-          </Button>
         </div>
       </div>
     </main>
