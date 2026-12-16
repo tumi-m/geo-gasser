@@ -82,9 +82,18 @@ import {
   type MatchState,
 } from "@/lib/game";
 import { mergeHostSnapshot, matchesQuestion, missesHistory, slimSnapshot } from "@/lib/multiplayer/sync";
+import { forgetFollowedHost, loadFollowedHost, saveFollowedHost, tabStorage } from "@/lib/multiplayer/follow";
+import {
+  goodbyeEvent,
+  HOST_GONE_AFTER_MS,
+  hostLeftNotice,
+  hostMissing,
+  isHostGoodbye,
+  yieldsRoomTo,
+} from "@/lib/multiplayer/room-life";
+import { anyPlacePlayed, firstRecordOf, matchRecordKey } from "@/lib/game/match-record";
 import {
   isWireMessage,
-  leaveRoomForGood,
   sanitizeName,
   useMatchRoom,
   useP2PRoom,
@@ -254,15 +263,23 @@ export function MatchApp({
 
   // Party rooms are their own namespace: a duel link with the same code is
   // a different room, on both transports.
+  const p2pRoom = roomCode ? `atlas-${party ? "party-" : ""}${roomCode}` : "atlas-idle";
+  const p2pOn = mode === "duel" && duelKind === "online" && Boolean(roomCode) && !serverMode;
+  // The host this tab followed before a reload (follow.ts). Until that host's
+  // next snapshot names it again, the page is its guest: it never asks the
+  // relay for the room, so a sleeping host cannot lose it to a reload.
+  const [followed, setFollowed] = useState<string | null>(() =>
+    p2pOn ? loadFollowedHost(tabStorage(), p2pRoom, Date.now()) : null,
+  );
   const p2p = useP2PRoom({
-    room: roomCode ? `atlas-${party ? "party-" : ""}${roomCode}` : "atlas-idle",
+    room: p2pRoom,
     name,
-    enabled: mode === "duel" && duelKind === "online" && Boolean(roomCode) && !serverMode,
+    enabled: p2pOn,
     // A party's guests connect to the host only: 19 links, not 190.
     star: party,
     // Once the room exists, its host is whoever the game says, not whoever
     // holds the relay's lease: the lease only decides who opens a room.
-    hub: state.hostId || null,
+    hub: state.hostId || followed || null,
   });
   const socket = useMatchRoom({
     url: matchServerUrl || undefined,
@@ -286,6 +303,7 @@ export function MatchApp({
     joined: p2pJoined,
     error: p2pError,
     send: p2pSend,
+    leaveForGood: p2pLeaveForGood,
     onMessage: p2pOnMessage,
   } = p2p;
   const {
@@ -302,13 +320,16 @@ export function MatchApp({
           socketSelfId || "p-unseated"
         : p2pSelfId
       : selfIdRef.current;
+  // Whom this page follows before its state names a host (after a reload).
+  const following = !serverMode && followed && followed !== selfId ? followed : null;
   const hostRef = useRef(false);
   // The relay assigns one owner even when both players open an invite directly.
   // Router history is only a navigation hint, never room ownership.
   hostRef.current =
     mode === "solo" ||
     duelKind !== "online" ||
-    (!serverMode && (state.hostId === selfId || (state.phase === "lobby" && p2pHostId === selfId)));
+    (!serverMode &&
+      (state.hostId === selfId || (state.phase === "lobby" && p2pHostId === selfId && !following)));
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -427,7 +448,8 @@ export function MatchApp({
 
   useEffect(() => {
     if (mode !== "duel" || duelKind !== "online" || serverMode) return;
-    if (p2pHostId === selfId && state.phase === "lobby") {
+    // A page that follows another host never opens (or resumes) a room here.
+    if (p2pHostId === selfId && state.phase === "lobby" && !following) {
       hostRef.current = true;
       try {
         const raw = sessionStorage.getItem(`atlas-host:${party ? "party:" : ""}${roomCode}`);
@@ -474,6 +496,7 @@ export function MatchApp({
     duelKind,
     serverMode,
     p2pHostId,
+    following,
     selfId,
     name,
     avatarId,
@@ -526,13 +549,34 @@ export function MatchApp({
   // round on screen that will never resolve.
   const lastHostWord = useRef(0);
   const [hostSilent, setHostSilent] = useState(false);
-  // A party's host said goodbye: on this transport the party goes with them.
+  // The host said goodbye (or vanished mid-duel): on this transport the room
+  // goes with them. Read as a ref too: a late snapshot from that host is
+  // dropped even before the next render.
   const [hostGone, setHostGone] = useState(false);
+  const hostGoneRef = useRef(false);
+  const hostLeft = useCallback(() => {
+    hostGoneRef.current = true;
+    setHostGone(true);
+    setFollowed(null);
+    forgetFollowedHost(tabStorage(), p2pRoom);
+  }, [p2pRoom]);
   // This player pressed Leave and the page is about to go. Until it does,
   // nothing may announce the player again: the room's answer to the goodbye
   // (the seat removed) would otherwise read as "not seated yet" and the
   // hello that follows would sit them straight back down.
   const leaving = useRef(false);
+  // Remember whose game this is, so a reload keeps following that host
+  // (and when it was last heard from: every snapshot moves `seq` on).
+  const followHostId = p2pOn && state.hostId && state.hostId !== selfId ? state.hostId : "";
+  useEffect(() => {
+    if (!followHostId || hostGone || leaving.current) return;
+    saveFollowedHost(tabStorage(), p2pRoom, followHostId, Date.now());
+  }, [followHostId, hostGone, p2pRoom, state.seq]);
+  // A reloaded guest waiting for its host is told if that host stays quiet,
+  // as it would have been before the reload.
+  useEffect(() => {
+    if (following && lastHostWord.current === 0) lastHostWord.current = Date.now();
+  }, [following]);
   // A rematch request is said again until the host acts on it or the results
   // are left. Said once, it was lost for good when the host's page happened
   // to be reloading (a page reads no mail until its room is back), and the
@@ -561,7 +605,7 @@ export function MatchApp({
   const askForSnapshot = useCallback(() => {
     if (leaving.current || Date.now() - askedAt.current < 1000) return;
     askedAt.current = Date.now();
-    p2pSend({ t: "hello", peerId: selfId, name, avatarId });
+    p2pSend({ t: "hello", peerId: selfId, name, avatarId }, stateRef.current.hostId || undefined);
   }, [p2pSend, selfId, name, avatarId]);
 
   useEffect(() => {
@@ -570,13 +614,13 @@ export function MatchApp({
       if (leaving.current || !isWireMessage(data)) return;
       const msg = data as WireMessage;
       if (msg.t === "snapshot") {
-        if (hostRef.current || msg.state.hostId !== _from) return;
+        if (hostRef.current || hostGoneRef.current || msg.state.hostId !== _from) return;
         // A room this page already follows is its host's, whatever the relay
         // says now: the relay's lease lapses when a host's phone sleeps for
         // two minutes, and guests who then stopped listening to that host
         // never heard it again. Before any room is known, the relay's host
         // is the one to listen to.
-        const follows = stateRef.current.hostId;
+        const follows = stateRef.current.hostId || following;
         if (follows ? follows !== _from : p2pHostId && p2pHostId !== _from) return;
         clockOffset.current = msg.sentAt - Date.now();
         lastHostWord.current = Date.now();
@@ -590,7 +634,7 @@ export function MatchApp({
         return;
       }
       if (msg.t === "beat") {
-        if (hostRef.current) return;
+        if (hostRef.current || hostGoneRef.current) return;
         if (stateRef.current.hostId !== _from) return;
         clockOffset.current = msg.sentAt - Date.now();
         lastHostWord.current = Date.now();
@@ -599,12 +643,14 @@ export function MatchApp({
         return;
       }
       if (msg.t === "bye") {
-        // The host of a party closing it: nothing more will come.
-        if (!hostRef.current && stateRef.current.hostId === _from && isParty(stateRef.current)) setHostGone(true);
-        // A guest leaving a party gives up the seat at once, so nobody
-        // waits out the clock for an empty chair.
-        if (hostRef.current && isParty(stateRef.current))
-          dispatch({ type: "PLAYER_LEAVE", playerId: _from, now: Date.now() });
+        // The host leaving, party or duel: nothing more will come. A guest
+        // leaving gives up the seat at once, so nobody starts a match against
+        // an empty chair or waits out the clock for one (room-life.ts).
+        const current = stateRef.current;
+        const host = hostRef.current;
+        if (isHostGoodbye({ hostId: current.hostId || following || "" }, _from, host)) hostLeft();
+        const event = goodbyeEvent(current, _from, host, Date.now());
+        if (event) dispatch(event);
         return;
       }
       // Mail read before this page has its room is not kept for later: the
@@ -645,7 +691,7 @@ export function MatchApp({
       if (msg.t === "rematch" && ["final_reveal", "match_complete"].includes(current.phase))
         setRematchAsk(_from);
     });
-  }, [mode, serverMode, p2pOnMessage, p2pSend, dispatch, selfId, p2pHostId, askForSnapshot]);
+  }, [mode, serverMode, p2pOnMessage, p2pSend, dispatch, selfId, p2pHostId, following, hostLeft, askForSnapshot]);
 
   useEffect(() => {
     if (!serverMode) return;
@@ -725,10 +771,10 @@ export function MatchApp({
   const away = isParty(state) && state.players.some((p) => p.id === selfId && !p.connected);
 
   // What a guest is told when the host has gone: on every screen of the
-  // party, the waiting room and the results included, not only mid-round.
+  // room, the waiting room and the results included, not only mid-round.
   const hostName = state.players.find((p) => p.id === state.hostId)?.name;
   const hostNotice = hostGone
-    ? `${hostName ?? "The host"} ended the party.`
+    ? hostLeftNotice(hostName, party || isParty(state))
     : hostSilent
       ? `Lost touch with ${hostName ?? "the host"}. Waiting for them to come back…`
       : null;
@@ -749,13 +795,16 @@ export function MatchApp({
     // The host ended the party: a hello now would wait at the relay and seat
     // this player in whatever room that host opens next.
     if (hostGone) return;
+    // A page that knows its host says hello to that host only: a stranger
+    // holding the relay's lease must not seat it in a room of its own.
+    const to = state.hostId || following || undefined;
     const ping = () => {
-      if (!leaving.current) p2pSend({ t: "hello", peerId: selfId, name, avatarId });
+      if (!leaving.current) p2pSend({ t: "hello", peerId: selfId, name, avatarId }, to);
     };
     ping();
     const id = window.setInterval(ping, 1500);
     return () => window.clearInterval(id);
-  }, [mode, duelKind, serverMode, p2pSend, selfId, name, avatarId, seated, away, p2pHostId, refusal, hostGone]);
+  }, [mode, duelKind, serverMode, p2pSend, selfId, name, avatarId, seated, away, p2pHostId, refusal, hostGone, state.hostId, following]);
 
   // On the match server a seat is given when the socket connects. A visitor
   // the room turned away (full, or already playing) who is still watching
@@ -798,6 +847,21 @@ export function MatchApp({
     }
   }, [state, mode, duelKind, serverMode, roomCode, party]);
 
+  // Two rooms under one code: this host's tab was frozen past the relay's
+  // lease and a visitor opened a room of its own. A room nobody has played
+  // in, with nobody else in it, closes and joins the lease holder's, whose
+  // hello-answering host seats this player there (room-life.ts).
+  useEffect(() => {
+    if (mode !== "duel" || duelKind !== "online" || serverMode || !roomCode) return;
+    if (!yieldsRoomTo(state, selfId, p2pHostId)) return;
+    try {
+      sessionStorage.removeItem(`atlas-host:${party ? "party:" : ""}${roomCode}`);
+    } catch {
+      /* Nothing saved, nothing to resume. */
+    }
+    setState(createLobbyState());
+  }, [state, mode, duelKind, serverMode, roomCode, party, selfId, p2pHostId]);
+
   // The P2P transport drops a peer from the roster once its signaling lease
   // expires (~30s). Treat a missing opponent as a forfeit so the host does
   // not play out every remaining round against a ghost. The countdown keys
@@ -822,6 +886,28 @@ export function MatchApp({
     }, 8000);
     return () => window.clearTimeout(id);
   }, [ghostKey, dispatch]);
+
+  // The guest's side of the same rule: a duel host gone from the roster
+  // and silent mid-match (a closed tab says no goodbye) is waited for as long
+  // as the relay keeps its room, then has left. Until then "Lost touch…" shows.
+  const hostAway =
+    mode === "duel" &&
+    duelKind === "online" &&
+    !serverMode &&
+    !hostRef.current &&
+    !hostGone &&
+    hostSilent &&
+    hostMissing(state, selfId, p2pPeers.map((peer) => peer.id));
+  useEffect(() => {
+    if (!hostAway) return;
+    const id = window.setTimeout(() => {
+      const current = stateRef.current;
+      hostLeft();
+      const event = goodbyeEvent(current, current.hostId, false, Date.now());
+      if (event) dispatch(event);
+    }, HOST_GONE_AFTER_MS);
+    return () => window.clearTimeout(id);
+  }, [hostAway, hostLeft, dispatch]);
 
   const grokTimer = useRef(0);
   /** How long Grok meant to think this question (it is scored on this). */
@@ -1310,6 +1396,17 @@ export function MatchApp({
     // seat: the result on screen is not theirs to record.
     if (mode === "duel" && duelKind === "online" && !state.players.some((p) => p.id === selfId)) return;
     statsRecorded.current = true;
+    // A rival gone before the first place was played leaves no result: a
+    // forfeit of a match nobody played is not a win (match-record.ts).
+    if (!anyPlacePlayed({ roundHistory: state.roundHistory })) return;
+    // A reload brings a finished online match back (the host's saved room, a
+    // guest's snapshot): it was counted the first time.
+    const recordKey = matchRecordKey({
+      roomCode: state.roomCode,
+      hostId: state.hostId,
+      roundHistory: state.roundHistory,
+    });
+    if (mode === "duel" && duelKind === "online" && !firstRecordOf(tabStorage(), recordKey)) return;
     // Hotseat switches the active seat; record the seat that just finished so
     // its score, distances and win flag all describe the same player.
     const statsId = you?.id ?? selfId;
@@ -1399,6 +1496,8 @@ export function MatchApp({
     state.phase,
     state.locationIds,
     state.roundHistory,
+    state.roomCode,
+    state.hostId,
     state.winnerIds,
     state.mode,
     state.matchLength,
@@ -1517,40 +1616,52 @@ export function MatchApp({
     socketSend,
   ]);
 
-  const quit = () => {
+  /** Leave the match for `to`: Home, Quit match, New opponent, Play vs Grok. */
+  const leaveTo = (to: string) => {
     audio.stopAmbience();
-    // Leaving a party says so. On the match server the seat goes at once
-    // (no reconnect grace); peer to peer, the host frees a guest's seat, or
-    // the guests learn the host ended the party. The message needs a moment
-    // on the wire before the page lets go of the connection.
+    // Leaving an online room says so, in a duel as in a party. On the match
+    // server the seat goes at once (no reconnect grace); peer to peer, the
+    // host frees a guest's seat, or the guests learn the host has gone. A
+    // duel without a goodbye left the guest on a round that never ended, and
+    // gave the host a free win for pressing Start before the empty seat was
+    // noticed. The message needs a moment on the wire before the page lets
+    // go of the connection.
     // Said whether or not this page has seen its own seat yet: the host may
     // have given it one a moment ago (a guest who leaves straight away would
     // otherwise sit on the table until the relay forgets them). A goodbye
     // from someone without a seat changes nothing.
-    const inParty = mode === "duel" && duelKind === "online" && (party || isParty(stateRef.current));
-    if (inParty && !hostGone) {
+    const online = mode === "duel" && duelKind === "online";
+    // Leaving is for good: a later visit to this room starts fresh.
+    if (online && !serverMode) forgetFollowedHost(tabStorage(), p2pRoom);
+    if (online && !hostGone) {
       leaving.current = true;
-      // A host who closes the party closes it: coming back by Back must open
-      // a fresh room, not quietly resume the one the guests were told ended.
+      // A host who leaves a room closes it: coming back by Back must open a
+      // fresh one, not quietly resume a match the guests were told is over
+      // (and win it by forfeit once the empty seat is noticed).
       if (!serverMode && hostRef.current && roomCode) {
         try {
-          sessionStorage.removeItem(`atlas-host:party:${roomCode}`);
+          sessionStorage.removeItem(`atlas-host:${party ? "party:" : ""}${roomCode}`);
         } catch {
           /* Nothing saved, nothing to resume. */
         }
       }
       if (serverMode) socketSend({ t: "leave" });
-      else p2pSend({ t: "bye" });
+      // A guest's goodbye is addressed to its host: the relay drops what a
+      // leaver said to the room at large (its hellos, a host's heartbeat).
+      else p2pSend({ t: "bye" }, hostRef.current ? undefined : state.hostId || following || p2pHostId || undefined);
       window.setTimeout(() => {
         // Anything that reached the relay for this page meanwhile (a guest's
-        // hello sent before it heard the goodbye) goes with it.
-        if (!serverMode && roomCode) leaveRoomForGood(`atlas-${party ? "party-" : ""}${roomCode}`, selfId);
-        navigate("/");
+        // hello sent before it heard the goodbye) goes with it, and so does a
+        // host's room. The room stops polling first, so it cannot take back
+        // the room it just gave up.
+        if (!serverMode) p2pLeaveForGood();
+        navigate(to);
       }, 150);
       return;
     }
-    navigate("/");
+    navigate(to);
   };
+  const quit = () => leaveTo("/");
 
   const keyboardStart = useRef(false);
   useEffect(() => {
@@ -1657,7 +1768,7 @@ export function MatchApp({
         party={isParty(state)}
         roomCode={roomCode}
         onHome={quit}
-        onOwn={() => navigate(isParty(state) ? "/party" : "/duel")}
+        onOwn={() => leaveTo(isParty(state) ? "/party" : "/duel")}
         notice={hostNotice ? { text: hostNotice, final: hostGone } : null}
       />
     );
@@ -1858,7 +1969,7 @@ export function MatchApp({
               {lobbyReady ? "Start match" : "Start when they join"}
             </Button>
           )}
-          <Button variant="secondary" className="mt-3 w-full" onClick={() => navigate("/duel/bot")}>
+          <Button variant="secondary" className="mt-3 w-full" onClick={() => leaveTo("/duel/bot")}>
             <PlayerAvatar id="grok" size={24} />
             Play vs Grok instead
           </Button>
@@ -1917,7 +2028,7 @@ export function MatchApp({
         }}
         rematchNote={
           hostGone
-            ? `${hostName ?? "The host"} ended the party.`
+            ? hostLeftNotice(hostName, partyOn)
             : hostSilent
             ? `Lost touch with ${hostName ?? "the host"}`
             : partyOn
@@ -1943,8 +2054,9 @@ export function MatchApp({
                 ? "Waiting…"
                 : undefined
         }
-        rematchPending={rematchSent || hostSilent || (partyOn && !partyHost)}
+        rematchPending={rematchSent || hostSilent || hostGone || (partyOn && !partyHost)}
         onHome={quit}
+        onNewOpponent={() => leaveTo("/duel")}
       />
     );
   }

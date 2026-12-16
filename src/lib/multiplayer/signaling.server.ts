@@ -20,6 +20,11 @@ const signalSchema = z.object({
  * coming back (Back, a new tab) must not read it as news: a host who ended a
  * party would otherwise seat the old guests in their next room. A refresh
  * keeps its mail, so nothing sent during the reload is lost.
+ *
+ * What the leaver said to the whole room goes too: a host alone in its room
+ * says it to nobody in particular, and the next visitor read that room and
+ * waited in it for a host who had gone. A goodbye meant for someone (a host
+ * ending a party with guests in it) is addressed to them and stays.
  */
 const leaveSchema = z.object({ op: z.literal("leave"), room: ID, peer: ID, drop: z.boolean().optional() });
 const mailSchema = z.object({
@@ -203,7 +208,9 @@ async function handlePost(request: Request): Promise<Response> {
     s.peers.delete(`${msg.room}:${msg.peer}`);
     if (msg.drop) {
       for (let i = s.signals.length - 1; i >= 0; i--) {
-        if (s.signals[i].room === msg.room && s.signals[i].to === msg.peer) s.signals.splice(i, 1);
+        const sig = s.signals[i];
+        if (sig.room === msg.room && (sig.to === msg.peer || (sig.from === msg.peer && sig.to === "*")))
+          s.signals.splice(i, 1);
       }
       // A host who leaves for good gives the room up with it: the next
       // arrival opens a new one at once instead of dialling a hub that is gone.
@@ -310,7 +317,10 @@ async function sqlPost(
     // A deliberate goodbye drops what was waiting for the leaver (leaveSchema),
     // and the room with it when the leaver was its host.
     if (msg.drop) {
-      await sql.query(`DELETE FROM webrtc_signals WHERE room = $1 AND to_peer = $2`, [msg.room, msg.peer]);
+      await sql.query(
+        `DELETE FROM webrtc_signals WHERE room = $1 AND (to_peer = $2 OR (from_peer = $2 AND to_peer = '*'))`,
+        [msg.room, msg.peer],
+      );
       await sql.query(`DELETE FROM webrtc_room_hosts WHERE room = $1 AND peer_id = $2`, [msg.room, msg.peer]);
     }
   }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { P2PRoom, type PeerInfo } from "./p2p";
+import { leaveRoomForGood, P2PRoom, type PeerInfo } from "./p2p";
 
 export interface UseP2PRoomOptions {
   room?: string;
@@ -20,6 +20,8 @@ export interface P2PRoomHandle {
   error: string | null;
   broadcast: (data: unknown) => void;
   send: (data: unknown, peerId?: string) => void;
+  /** Leave the room for good (P2PRoom.leaveForGood); a refresh never calls this. */
+  leaveForGood: () => void;
   onMessage: (
     fn: (from: string, data: unknown, channel: "state" | "reliable") => void,
   ) => () => void;
@@ -95,6 +97,12 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
     (data: unknown, peerId?: string) => roomRef.current?.send(data, peerId),
     [],
   );
+  const leaveForGood = useCallback(() => {
+    if (roomRef.current) void roomRef.current.leaveForGood();
+    // The page let go of the room while its goodbye was on the wire. Its
+    // polling has stopped already, so the relay can simply be told.
+    else if (enabled) void leaveRoomForGood(room, selfId);
+  }, [enabled, room, selfId]);
   const onMessage = useCallback(
     (fn: (from: string, data: unknown, channel: "state" | "reliable") => void) => {
       listeners.current.add(fn);
@@ -105,5 +113,5 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
     [],
   );
 
-  return { selfId, hostId, room, peers, joined, error, broadcast, send, onMessage };
+  return { selfId, hostId, room, peers, joined, error, broadcast, send, leaveForGood, onMessage };
 }

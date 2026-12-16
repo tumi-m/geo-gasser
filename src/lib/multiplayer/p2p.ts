@@ -123,13 +123,16 @@ class RoomStorageUnavailable extends Error {
  * this peer at once and drops whatever is still waiting for it, so the same
  * peer returning later starts clean.
  */
-export function leaveRoomForGood(room: string, selfId: string): void {
-  void fetch("/api/rtc", {
+export function leaveRoomForGood(room: string, selfId: string): Promise<void> {
+  return fetch("/api/rtc", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ op: "leave", room, peer: selfId, drop: true }),
     keepalive: true,
-  }).catch(() => {});
+  }).then(
+    () => {},
+    () => {},
+  );
 }
 
 export class P2PRoom {
@@ -142,6 +145,8 @@ export class P2PRoom {
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private closed = false;
   private everPolled = false;
+  /** The poll on the wire, if any (see leaveForGood). */
+  private request: Promise<unknown> | null = null;
   private lastPeersFingerprint = "";
   /** The relay's room owner, from the latest poll (the hub of a star). */
   private hostId: string | null = null;
@@ -199,12 +204,31 @@ export class P2PRoom {
     return this.pinnedHub ?? this.hostId;
   }
 
-  close(): void {
+  /** Stop polling and pinging and hang up every pair. */
+  private stop(): void {
     this.closed = true;
     if (this.pollTimer) clearTimeout(this.pollTimer);
     if (this.pingTimer) clearInterval(this.pingTimer);
     for (const slot of this.peers.values()) slot.pc.close();
     this.peers.clear();
+  }
+
+  /**
+   * Leave for good (Leave, Home, Quit match; not a refresh). Polling stops
+   * first: the page lives on for a moment after a Leave, and a host's poll
+   * in that gap took back the room the goodbye had just given up. A poll
+   * already on the wire lands before the goodbye does, for the same reason.
+   */
+  async leaveForGood(): Promise<void> {
+    if (this.closed) return;
+    this.stop();
+    await this.request?.catch(() => {});
+    await leaveRoomForGood(this.opts.room, this.opts.selfId);
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.stop();
     // Leaving the roster is the teardown broadcast: everyone's next poll
     // drops this peer and closes their side of the pair.
     void fetch("/api/rtc", {
@@ -300,7 +324,11 @@ export class P2PRoom {
     });
     // Following someone else's game: read who holds the room, never take it.
     if (this.pinnedHub && this.pinnedHub !== this.opts.selfId) params.set("guest", "1");
-    const res = await fetch(`/api/rtc?${params}`, { signal: AbortSignal.timeout(10000) });
+    const request = fetch(`/api/rtc?${params}`, { signal: AbortSignal.timeout(10000) });
+    this.request = request;
+    const res = await request.finally(() => {
+      if (this.request === request) this.request = null;
+    });
     if (this.closed) return;
     if (!res.ok) {
       const failure = await res.json().catch(() => null);

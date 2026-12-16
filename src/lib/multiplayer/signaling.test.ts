@@ -191,3 +191,25 @@ test("a host who leaves for good gives the room up at once; a refresh keeps it",
   await post({ op: "leave", room, peer: "p-other", drop: true });
   assert.equal((await poll(room, "p-third")).hostId, "p-late");
 });
+
+test("a host's goodbye takes what it said to the whole room with it; what it said to someone stays", async () => {
+  const room = `test-${crypto.randomUUID()}`;
+  await poll(room, "host");
+  // Alone in its room, the host's heartbeat goes to nobody in particular.
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot" } });
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "bye" } });
+  await post({ op: "mail", room, from: "guest", to: "*", payload: { t: "hello" } });
+  await post({ op: "leave", room, peer: "host", drop: true });
+  // A newcomer no longer reads the departed host's room and waits in it.
+  const late = await poll(room, "late");
+  assert.deepEqual(
+    late.mail.map((m: { from: string }) => m.from),
+    ["guest"],
+  );
+  // The guest it was meant for still hears the goodbye.
+  const guest = await poll(room, "guest");
+  assert.deepEqual(
+    guest.mail.map((m: { payload: { t: string } }) => m.payload.t),
+    ["bye"],
+  );
+});

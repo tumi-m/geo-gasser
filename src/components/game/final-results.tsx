@@ -40,6 +40,7 @@ export function FinalResults({
   selfId,
   onRematch,
   onHome,
+  onNewOpponent,
   reducedMotion,
   rematchNote,
   rematchLabel,
@@ -51,6 +52,8 @@ export function FinalResults({
   selfId: string;
   onRematch: () => void;
   onHome: () => void;
+  /** Leaves for the duel menu; an online room says goodbye on the way out. */
+  onNewOpponent?: () => void;
   reducedMotion?: boolean;
   /** Online: "Guesty wants a rematch", or that this player has asked. */
   rematchNote?: string;
@@ -345,7 +348,7 @@ export function FinalResults({
             {rematchLabel ?? "Rematch"}
           </Button>
           {state.mode === "duel" && !party && (
-            <Button variant="secondary" className="sm:flex-1" onClick={() => navigate("/duel")}>
+            <Button variant="secondary" className="sm:flex-1" onClick={onNewOpponent ?? (() => navigate("/duel"))}>
               New opponent
             </Button>
           )}
