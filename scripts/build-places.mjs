@@ -49,7 +49,39 @@ function provinceOf(lon, lat, cc) {
     if (bb && (lon < bb[0] || lon > bb[2] || lat < bb[1] || lat > bb[3])) continue;
     if (inFeature(f, lon, lat)) return f.properties.n;
   }
-  return null;
+  return shoreProvince(lon, lat, cc);
+}
+
+// The outlines are simplified, so a harbour town's centre can sit just past
+// the drawn coast or border (Richards Bay, Mossel Bay, Vlissingen were lost
+// this way). Within 3 km it belongs to the nearest province of its country.
+const SHORE_KM = 3;
+function shoreProvince(lon, lat, cc) {
+  const k = Math.cos((lat * Math.PI) / 180);
+  let best = null;
+  let bestKm = SHORE_KM;
+  for (const f of detail.provinces.features) {
+    if (f.properties.c !== cc) continue;
+    const g = f.geometry;
+    for (const poly of g.type === "Polygon" ? [g.coordinates] : g.coordinates) {
+      for (const ring of poly) {
+        for (let i = 1; i < ring.length; i++) {
+          const [ax, ay] = ring[i - 1];
+          const [bx, by] = ring[i];
+          const dx = (bx - ax) * k;
+          const dy = by - ay;
+          const len = dx * dx + dy * dy || 1;
+          const t = Math.max(0, Math.min(1, ((lon - ax) * k * dx + (lat - ay) * dy) / len));
+          const km = Math.hypot((lon - ax) * k - t * dx, lat - ay - t * dy) * 111.32;
+          if (km < bestKm) {
+            bestKm = km;
+            best = f.properties.n;
+          }
+        }
+      }
+    }
+  }
+  return best;
 }
 
 // ── Names ───────────────────────────────────────────────────────────────────

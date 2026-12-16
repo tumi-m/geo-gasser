@@ -53,6 +53,19 @@ describe("map places", () => {
     assert.equal(searchPlaces("agra")[0]?.nation, "IN");
   });
 
+  it("keeps harbour towns whose centre lies just past the drawn coast", () => {
+    for (const [query, name] of [
+      ["richards bay", "Richards Bay"],
+      ["mossel bay", "Mossel Bay"],
+      ["hermanus", "Hermanus"],
+      ["plet", "Plettenberg Bay"],
+      ["vlissingen", "Vlissingen"],
+      ["flushing", "Vlissingen"],
+    ]) {
+      assert.equal(searchPlaces(query)[0]?.name, name, query);
+    }
+  });
+
   it("does not answer landmark names", () => {
     for (const q of [
       "taj mahal",
