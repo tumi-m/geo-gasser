@@ -309,3 +309,13 @@ Rules this repo has already paid for:
 - **Test the words through the code that writes them.** A probe that copied
   the screen's sentence kept failing after the screen was fixed. Wording
   with a rule in it lives in a function the screen and the test both call.
+- **A photo file can carry the answer.** EXIF holds the GPS position a photo
+  was taken from, and Table Mountain's plate shipped with it. Every served
+  JPEG has its EXIF, XMP and IPTC stripped (`scripts/strip-photo-metadata.mjs`,
+  lossless; the fetch scripts strip on download), and
+  `plate-metadata.test.ts` fails on one that still has them.
+- **Read what an image says about itself.** Seven plates had passed a review
+  by eye, but their content credentials (C2PA) named the model that
+  generated them, and six were being dealt as photographs. The test now reads
+  the credentials of every plate a photo round can open on. Strip camera
+  data, never the credentials.

@@ -30,6 +30,7 @@
  * badly framed one, and a photo must not show the place's name.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { stripMetadata } from "./strip-photo-metadata.mjs";
 
 const { NEW_LOCATIONS, NEW_LOCATION_SOURCES } = await import("../src/lib/game/new-locations.ts");
 const { enabledLocations } = await import("../src/lib/game/locations.ts");
@@ -164,7 +165,8 @@ async function download(url, path) {
     if (attempt) await sleep(3000 * attempt);
     const res = await fetch(url, { headers: UA });
     if (res.ok) {
-      writeFileSync(path, Buffer.from(await res.arrayBuffer()));
+      // Commons thumbnails keep some EXIF; the game serves none (see the script).
+      writeFileSync(path, stripMetadata(Buffer.from(await res.arrayBuffer())));
       return true;
     }
   }

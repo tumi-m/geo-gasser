@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Cache Wikipedia page images into public/locations for pack sites. */
 import { writeFile, mkdir, stat } from "node:fs/promises";
+import { stripMetadata } from "./strip-photo-metadata.mjs";
 
 async function loadLocations() {
   const { enabledLocations } = await import("../src/lib/game/locations.ts");
@@ -94,7 +95,7 @@ for (const loc of locs) {
     continue;
   }
   const buf = Buffer.from(await img.arrayBuffer());
-  await writeFile(dest, buf);
+  await writeFile(dest, stripMetadata(buf));
   console.log("saved", loc.id, loc.title, buf.length);
   ok++;
   await new Promise((r) => setTimeout(r, 450));

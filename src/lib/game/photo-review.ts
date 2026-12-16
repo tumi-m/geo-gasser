@@ -2,9 +2,9 @@ import { PHOTO_EXTRAS } from "./photo-manifest.ts";
 
 /**
  * Plates that cannot be played as photographs, found by looking at every one
- * of them. Each either shows something that is not the place (a seagull, a
- * pair of hornbills, a plaque, a guard) or is an AI "cinematic
- * reconstruction" that invents what the place looks like. They are never
+ * of them and by reading their content credentials. Each either shows
+ * something that is not the place (a seagull, a pair of hornbills, a plaque,
+ * a guard) or is an AI image that invents what the place looks like. They are never
  * dealt as photos. Where Street View is configured the place still plays,
  * in Street View; and a real photograph fetched for it
  * (`node --experimental-strip-types scripts/fetch-new-photos.mjs --unfit`)
@@ -38,6 +38,14 @@ export const UNFIT_PHOTOS: Record<string, string> = {
   loc_65: "AI-generated reconstruction (Koppelpoort)",
   loc_67: "AI-generated reconstruction (Muiderslot)",
   loc_68: "AI-generated reconstruction (Oldehove)",
+  // AI-generated too, found by their content credentials (C2PA), which name
+  // the model that made them. plate-metadata.test.ts now checks every plate.
+  loc_03: "AI-generated image (Sandton City)",
+  loc_05: "AI-generated image (North Beach, Durban)",
+  loc_15: "AI-generated image (Donkin Reserve)",
+  loc_17: "AI-generated image (Erasmusbrug)",
+  loc_20: "AI-generated image (Lichttoren, Strijp-S)",
+  loc_21: "AI-generated image (Grote Markt, Groningen)",
 };
 
 /** True when the place's plate shows the place, as a real photograph. */
