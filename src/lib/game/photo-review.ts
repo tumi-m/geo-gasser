@@ -44,7 +44,7 @@ export const UNFIT_PHOTOS: Record<string, string> = {
   loc_05: "AI-generated image (North Beach, Durban)",
   loc_15: "AI-generated image (Donkin Reserve)",
   loc_17: "AI-generated image (Erasmusbrug)",
-  loc_20: "AI-generated image (Lichttoren, Strijp-S)",
+  loc_20: "AI-generated image (Lichttoren)",
   loc_21: "AI-generated image (Grote Markt, Groningen)",
 };
 

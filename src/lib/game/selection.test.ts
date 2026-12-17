@@ -187,7 +187,7 @@ describe("what the menus count", () => {
     assert.equal(plan.locationIds.length, atlasPoolSize(small));
   });
   it("nation counts skip unplayable places", () => {
-    // Mahikeng's only plate is unfit (a plaque).
+    // Benched places count only once Street View is on.
     const plain = nationCounts(false);
     const withStreet = nationCounts(true);
     assert.ok((withStreet.NL ?? 0) > (plain.NL ?? 0));
@@ -196,9 +196,25 @@ describe("what the menus count", () => {
   it("lists only cities a match can reach", () => {
     const plain = playableCities(["NL", "ZA"], false);
     const withStreet = playableCities(["NL", "ZA"], true);
-    assert.ok(!plain.includes("Mahikeng"), "Mahikeng has only an unfit plate");
-    assert.ok(withStreet.includes("Mahikeng"));
+    // A town whose every place is benched joins the list with Street View.
+    // Which towns those are changes as photos arrive, so read it from the data.
+    const unfit = new Set(STILL_UNFIT);
+    const benchedTowns = [
+      ...new Set(STILL_UNFIT.map((id) => getLocation(id)?.city).filter((c): c is string => Boolean(c))),
+    ].filter((city) =>
+      playableLocations(true).every((l) => l.city !== city || unfit.has(l.id) || l.sceneKind === "street"),
+    );
+    for (const city of benchedTowns) {
+      assert.ok(!plain.includes(city), `${city} has only benched plates`);
+      assert.ok(withStreet.includes(city), city);
+    }
+    // A town whose plate was replaced by a real photo is back without Street View.
+    for (const id of LIFTED) {
+      const loc = getLocation(id);
+      if (loc && (loc.country === "NL" || loc.country === "ZA") && loc.city) assert.ok(plain.includes(loc.city), id);
+    }
     assert.ok(plain.includes("Assen"), "Assen's unfit plate was replaced by a real photo");
+    assert.ok(plain.includes("Mahikeng"), "Mahikeng's plaque was replaced by a real photo");
     assert.ok(withStreet.includes("Urk"), "Street View places add their towns");
     assert.ok(!plain.includes("Urk"));
     for (const city of plain) {

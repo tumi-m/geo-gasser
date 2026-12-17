@@ -322,11 +322,13 @@ export const LAUNCH_LOCATIONS: GeoLocation[] = [
   loc({
     id: "loc_20",
     country: "NL",
-    title: "Lichttoren, Strijp-S",
+    title: "Lichttoren",
     city: "Eindhoven",
     region: "North Brabant",
-    latitude: 51.4474,
-    longitude: 5.4563,
+    // The tower stands on Emmasingel by the city centre, not in Strijp-S:
+    // where Commons photos of it were taken.
+    latitude: 51.4409,
+    longitude: 5.4755,
     difficulty: 4,
     tags: ["modern", "industrial", "urban", "infrastructure"],
     attribution:
