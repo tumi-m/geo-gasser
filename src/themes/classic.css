@@ -1973,7 +1973,7 @@ html.reduce-motion .street-view-hint {animation:sv-hint-out .01s linear 7s forwa
   100% {opacity:0;transform:translate(var(--dx),var(--down)) rotate(var(--rot))}
 }
 .win-banner {display:flex;flex-direction:column;align-items:center;gap:10px}
-.win-banner .win-big {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 .06em;font-family:var(--font-display);font-weight:800;font-size:clamp(44px,13vw,88px);line-height:.95;letter-spacing:-.03em;text-transform:uppercase;color:var(--win);text-shadow:0 0 28px color-mix(in oklab,var(--win) 45%,transparent),0 5px 0 #0006;animation:win-slam .6s cubic-bezier(.2,1.5,.35,1) backwards}
+.win-banner .win-big {display:block;max-width:100%;white-space:nowrap;padding:0 .06em;font-family:var(--font-display);font-weight:800;font-size:clamp(44px,13vw,88px);line-height:.95;letter-spacing:-.03em;text-transform:uppercase;color:var(--win);text-shadow:0 0 28px color-mix(in oklab,var(--win) 45%,transparent),0 5px 0 #0006;animation:win-slam .6s cubic-bezier(.2,1.5,.35,1) backwards}
 .win-banner.is-draw .win-big {color:var(--color-fg);text-shadow:0 5px 0 #0006}
 /* The round's banner is sized to fit its column, as the party splash's is:
    --chars is its longest line in letters (WinBanner), --per the display
@@ -1981,8 +1981,12 @@ html.reduce-motion .street-view-hint {animation:sv-hint-out .01s linear 7s forwa
    7.98 em). A verdict of a few words stacks one word a line. */
 .round-splash .win-banner {--per:1.24;--fit:calc(min(440px,100vw - 32px) / (var(--chars,8) * var(--per)))}
 .round-splash .win-banner .win-big {font-size:max(20px,min(clamp(40px,11vw,80px),var(--fit)))}
-.win-banner.is-phrase .win-big {white-space:normal;overflow:visible;line-height:.92}
-.win-banner.is-phrase .win-big > span {display:block}
+.win-banner.is-phrase .win-big {white-space:normal;line-height:.92}
+/* One word a line, as wide as its letters, so useFitLines can measure it. */
+.win-banner.is-phrase .win-big > span {display:block;width:fit-content;margin-inline:auto;white-space:nowrap}
+/* The last resort for a line too long even at the smallest size: wrap it,
+   never cut it short. */
+.win-banner .win-big.is-wrapped,.win-banner .win-big.is-wrapped > span {white-space:normal;overflow-wrap:anywhere;width:auto}
 /* Landscape phones show the splash on the left half only. */
 @media (orientation: landscape) and (max-height: 520px) {.round-splash .win-banner {--fit:calc(min(440px,50vw - 32px) / (var(--chars,8) * var(--per)))}}
 /* Desktop: the moment was a 440 px island on a wide stage. */

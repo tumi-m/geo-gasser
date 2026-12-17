@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { ArrowLeftRight, Flame, Scale, ShieldCheck, Target, Trophy } from "lucide-react";
 import { calloutLabel, type Callout } from "@/lib/game";
 import { cn } from "@/lib/utils";
@@ -96,15 +97,17 @@ export function WinBanner({
 }) {
   const words = phrase ? big.split(/\s+/).filter(Boolean) : [big];
   // The banner sizes itself to fit (classic.css: --fit): --chars is the
-  // longest line in letters.
+  // longest line in letters. That is an estimate; useFitLines measures.
   const chars = Math.max(3, ...words.map((w) => w.length));
+  const bigRef = useRef<HTMLSpanElement>(null);
+  useFitLines(bigRef, big);
   return (
     <div
       className={cn("win-banner", draw && "is-draw", phrase && "is-phrase")}
       aria-hidden
       style={{ "--win": color, "--chars": chars } as React.CSSProperties}
     >
-      <span className="win-big">
+      <span ref={bigRef} className="win-big">
         {phrase ? words.map((word, i) => <span key={`${word}-${i}`}>{word}</span>) : big}
       </span>
       <span className="win-label">{label}</span>
@@ -124,6 +127,55 @@ export function WinBanner({
       )}
     </div>
   );
+}
+
+/** The smallest the banner's words get before a long line wraps instead. */
+const FIT_MIN_PX = 14;
+
+/**
+ * Shrink the banner's words until every line fits across the banner. The
+ * CSS size is an estimate from the letter count, and wide letters (W, M),
+ * a name of 24 letters, or a narrow screen beat it: a laptop showed "TOU…"
+ * for TOUGH ONE. This measures the real lines and never cuts one short: at
+ * the smallest size a line that still does not fit wraps.
+ *
+ * It measures layout widths, which the banner's slam-in scale does not
+ * change, and runs again when the fonts arrive and when the window resizes
+ * (not on the banner's own resize: shrinking it would trigger another fit).
+ */
+function useFitLines(ref: React.RefObject<HTMLElement | null>, text: string) {
+  useLayoutEffect(() => {
+    const big = ref.current;
+    const banner = big?.parentElement;
+    if (!big || !banner) return;
+    const fit = () => {
+      big.style.fontSize = "";
+      big.classList.remove("is-wrapped");
+      const room = Math.min(banner.clientWidth, document.documentElement.clientWidth - 24);
+      if (room < 40) return;
+      const lines = big.children.length ? [...big.children].map((c) => (c as HTMLElement).offsetWidth) : [big.scrollWidth];
+      const widest = Math.max(...lines);
+      if (widest <= room) return;
+      const size = parseFloat(getComputedStyle(big).fontSize);
+      const next = Math.floor((size * room) / widest - 0.5);
+      big.style.fontSize = `${Math.max(FIT_MIN_PX, next)}px`;
+      if (next < FIT_MIN_PX) big.classList.add("is-wrapped");
+    };
+    fit();
+    let raf = 0;
+    const again = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(fit);
+    };
+    window.addEventListener("resize", again);
+    document.fonts?.addEventListener("loadingdone", again);
+    void document.fonts?.ready.then(again);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", again);
+      document.fonts?.removeEventListener("loadingdone", again);
+    };
+  }, [ref, text]);
 }
 
 /** A crown that drops onto the winner's avatar. */

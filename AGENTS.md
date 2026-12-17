@@ -396,3 +396,9 @@ Rules this repo has already paid for:
   map now retries quietly on a fresh element, and reloads the page once
   only if the site answers and its files still fail. A `catch` that
   swallows the error also hides the cause, so log it.
+- **Big type that must fit is measured, not estimated.** The round banner
+  sized its words from a letter count. Wide letters and long names beat
+  that estimate, and the old one-line banner showed "TOU…" on a laptop.
+  `useFitLines` measures layout widths (the slam-in scale does not change
+  them), refits when fonts arrive or the window resizes, and wraps instead
+  of using an ellipsis.
