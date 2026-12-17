@@ -47,6 +47,17 @@ The picks and their credits are committed with the photos
 - Photo credits are stored per place but not shown in the game (only a
   general Wikimedia credit on the home page).
 
+## 17 December
+
+- 24 more places got real photographs (see checks.md). Six remain benched.
+- Two problems seen in play and not yet on any list: FNB Stadium is shown
+  from an aircraft, and the Sultan Ahmed Mosque is a 19th-century sepia
+  print (its first search gave up on rate limits).
+- The Lichttoren's pin sits in Strijp-S, about 1.4 km from the tower named
+  in its title, which stands near the city centre. Settle the pin and the
+  title together when its photo is replaced.
+
 ## Next action
 
-Review the pass-2 sheets; then the remaining 23 places.
+Review the targeted third search (the six benched places, the Rijksmuseum
+still, FNB Stadium and the Sultan Ahmed Mosque).
