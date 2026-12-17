@@ -724,7 +724,7 @@ button.setup-card:hover .setup-card-change {color:var(--color-fg);text-decoratio
 .qr-code {border-radius:0;outline:1px solid var(--color-rule)}
 .room-notice {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);box-shadow:inset 3px 0 0 var(--color-accent)}
 .room-notice-retry {color:var(--color-fg)}
-.is-waiting:disabled,.is-waiting {background:var(--color-bg);color:var(--color-fg);border:1px dashed var(--color-rule);opacity:1}
+.room-page .is-waiting:disabled,.room-page .is-waiting {background:var(--color-bg);color:var(--color-fg);border:1px dashed var(--color-rule);opacity:1}
 .code-field {border-radius:0}
 .code-cell {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);color:var(--color-fg)}
 .code-cell.is-filled {border-color:var(--color-rule)}

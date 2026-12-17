@@ -614,6 +614,11 @@ export function GuessMap({
   function resizeKeepingFrame() {
     const map = mapRef.current;
     if (!map) return;
+    // A hidden map (Explore view folds it away) has no frame to keep. Leave
+    // Leaflet its last real size and centre: measuring a 0x0 box would move
+    // the centre, and the view would come back panned.
+    const box = map.getContainer();
+    if (box.clientWidth < 80 || box.clientHeight < 80) return;
     // The reveal frames itself (revealFrameRef); its framing is not touched
     // here. A fly in progress ends where it was aimed. A region still waiting
     // for its first fit gets that fit (applyPending).
@@ -761,8 +766,19 @@ export function GuessMap({
   useEffect(() => {
     const you = pins.current.you;
     if (!you) return;
-    if (disabled) you.dragging?.disable();
-    else you.dragging?.enable();
+    if (!disabled) {
+      you.dragging?.enable();
+      return;
+    }
+    you.dragging?.disable();
+    // A drag the clock cut short: Leaflet unhooks the marker's dragend before
+    // it ends the drag, so that handler never runs. Set the pin down here, or
+    // it stays lifted off its point with the old place name over the reveal.
+    const pin = you.getElement()?.querySelector<HTMLElement>(".atlas-pin");
+    pin?.classList.remove("is-dragging");
+    const live = pin?.querySelector(".atlas-pin-live");
+    if (live) live.textContent = "";
+    setDragAt(null);
   }, [disabled]);
 
   useEffect(() => {

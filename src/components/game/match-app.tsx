@@ -1970,6 +1970,7 @@ export function MatchApp({
         rival={lobbyRival}
         seatText={seatText}
         hostNotice={hostWord?.text ?? null}
+        hostLeft={Boolean(hostWord?.final)}
         reducedMotion={settings.reducedMotion}
         onStart={() => dispatch({ type: "START_MATCH", now: Date.now() })}
         onBot={() => {

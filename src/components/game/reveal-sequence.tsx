@@ -220,6 +220,7 @@ export function RevealOverlay({
             <RoundVerdictCard
               players={opponent ? [you, opponent] : [you]}
               selfId={verdictFirstId(you.id, opponent?.id, Boolean(whose))}
+              accentId={you.id}
               markSelf={markSelf}
               showMiss={Boolean(whose)}
               reducedMotion={reducedMotion}

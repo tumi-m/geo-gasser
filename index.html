@@ -11,11 +11,29 @@
          Without it a dark game opened on a white page. The body is named too:
          its bg-bg class paints Classic's dark until Mono's colours arrive. -->
     <style id="boot-paint">html,body{background:#151515}</style>
+    <!-- The brand faces come from this site (src/styles.css), never a third
+         party. Classic's two are preloaded; Mono draws in system faces and
+         never uses them, so a Mono player does not fetch them. -->
     <script>
-      try {
-        if (JSON.parse(localStorage.getItem("atlas-duel-settings-v3") || "{}").theme === "mono")
+      (function () {
+        var mono = false;
+        try {
+          mono = JSON.parse(localStorage.getItem("atlas-duel-settings-v3") || "{}").theme === "mono";
+        } catch (e) {}
+        if (mono) {
           document.getElementById("boot-paint").textContent = "html,body{background:#fff}";
-      } catch (e) {}
+          return;
+        }
+        ["syne", "figtree"].forEach(function (face) {
+          var link = document.createElement("link");
+          link.rel = "preload";
+          link.as = "font";
+          link.type = "font/woff2";
+          link.crossOrigin = "anonymous";
+          link.href = "/fonts/" + face + "-latin-wght-normal.woff2";
+          document.head.appendChild(link);
+        });
+      })();
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -33,9 +51,6 @@
     <meta property="x:game:image" content="%SITE_URL%/x-banner.jpg" />
     <meta property="x:game:image:width" content="1200" />
     <meta property="x:game:image:height" content="264" />
-    <!-- The brand faces come from this site (src/styles.css), never a third party. -->
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/syne-latin-wght-normal.woff2" crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/figtree-latin-wght-normal.woff2" crossorigin />
     <!-- The hero's first photo: a crop for phones, a 1280px copy or the full
          frame for the rest. These match the hero's <picture> (HERO_SIZES in
          src/lib/game/warmup.ts), so it is fetched once. -->

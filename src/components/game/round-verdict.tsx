@@ -27,6 +27,7 @@ const TOTAL_MS = 650;
 export function RoundVerdictCard({
   players,
   selfId,
+  accentId = selfId,
   markSelf = true,
   showMiss,
   reducedMotion,
@@ -34,6 +35,12 @@ export function RoundVerdictCard({
 }: {
   players: PlayerState[];
   selfId?: string;
+  /**
+   * The player drawn in the accent colour on the map and in the splash; the
+   * other is the rival. Pass and play lists its rows in another order, so the
+   * colour follows the player, not the row.
+   */
+  accentId?: string;
   /** Tag the viewer's row "you"; off for pass-and-play, where both share a screen. */
   markSelf?: boolean;
   /** Each row says how far off it was (pass and play, where the card above is one player's). */
@@ -93,6 +100,7 @@ export function RoundVerdictCard({
             key={row.id}
             row={row}
             index={i}
+            rival={row.id !== accentId}
             winner={duel && settled && row.id === verdict.winnerId}
             trail={trail}
             mood={
@@ -127,6 +135,7 @@ export function RoundVerdictCard({
 function Row({
   row,
   index,
+  rival,
   winner,
   you,
   miss,
@@ -139,6 +148,7 @@ function Row({
   mood: AvatarMood;
   row: VerdictRow;
   index: number;
+  rival: boolean;
   winner: boolean;
   you: boolean;
   miss?: string;
@@ -153,8 +163,8 @@ function Row({
         "verdict-row",
         index === 0 ? "is-left-in" : "is-right-in",
         winner && "is-winner",
-        // The second row is the rival, blue on the map and in the splash.
-        winner && index === 1 && "is-rival",
+        // The rival wears its colour from the map and the splash.
+        winner && rival && "is-rival",
       )}
     >
       <PlayerAvatar id={row.avatarId} size={34} mood={mood} />

@@ -1302,11 +1302,18 @@ html.reduce-motion .flight-path-ring {animation:none;opacity:0}
 @media (max-width:360px) {.play-dock-unit {display:none}}
 .play-dock-go {flex:none;height:48px;min-width:128px;border-radius:12px;font-size:15px;font-weight:700;animation:pack-pick .8s ease-out}
 @media (max-width:700px) {.expedition-home.has-dock {padding-bottom:calc(72px + env(safe-area-inset-bottom))}}
+/* Keyboard focus scrolls a control clear of the dock, not under it. Not
+   keyed on .has-dock: the focus that scrolls the hero away is the one that
+   brings the dock up. */
+html:has(.expedition-home) {scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 @media (min-width:701px) {
-  .play-dock {left:50%;right:auto;bottom:20px;translate:-50% 0;width:min(520px,calc(100% - 48px));padding:8px 8px 8px 20px;border:1px solid var(--color-border);border-radius:999px;box-shadow:0 18px 44px #000a;transform:translateY(calc(100% + 28px))}
+  /* Centred by auto margins, not translate: the minifier folds a translate
+     into the transform below, and the pill ran off the right edge. */
+  .play-dock {left:0;right:0;margin-inline:auto;bottom:20px;width:min(520px,calc(100% - 48px));padding:8px 8px 8px 20px;border:1px solid var(--color-border);border-radius:999px;box-shadow:0 18px 44px #000a;transform:translateY(calc(100% + 28px))}
   .play-dock-go {border-radius:999px}
   /* The footer's two lines sit above the pill at full scroll. */
   .expedition-home.has-dock {padding-bottom:96px}
+  html:has(.expedition-home) {scroll-padding-bottom:100px}
 }
 @media (max-height:480px) {.play-dock {padding-block:6px}.play-dock-go {height:44px}}
 @media (orientation: landscape) and (max-height:480px) {.play-dock {bottom:max(8px,env(safe-area-inset-bottom))}}
@@ -2234,7 +2241,7 @@ button.setup-card:hover .setup-card-change {color:var(--color-accent)}
 @keyframes room-notice-in {from{opacity:0;transform:translateY(-6px)}}
 /* Start while the room waits: a readable dashed label and three dots that
    fade in turn, not a dim orange block that looks broken. */
-.is-waiting:disabled,.is-waiting {background:var(--color-bg-subtle);color:var(--color-muted);border:1px dashed var(--color-border);opacity:1}
+.room-page .is-waiting:disabled,.room-page .is-waiting {background:var(--color-bg-subtle);color:var(--color-muted);border:1px dashed var(--color-border);opacity:1}
 .wait-dots {display:inline-flex;align-items:center;gap:4px;margin-left:2px}
 .wait-dots i {width:4px;height:4px;border-radius:999px;background:currentColor;animation:wait-dot 1.2s ease-in-out infinite}
 .wait-dots i:nth-child(2) {animation-delay:.15s}
@@ -2244,7 +2251,7 @@ button.setup-card:hover .setup-card-change {color:var(--color-accent)}
 @media (prefers-reduced-motion: reduce) {.wait-dots i {animation:none;opacity:.6}}
 /* Duel seats: the party's seats, one column; the rival's row slides in with
    a burst when they sit down, and a VS stamp lands between the two. */
-.duel-seats {display:grid;gap:12px}
+.duel-seats {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .party-seat-avatar {position:relative;display:inline-flex;flex:none}
 .duel-seats .party-seat + .party-seat:not(.is-empty) {animation:lobby-seat-in .55s cubic-bezier(.34,1.4,.64,1) backwards}
 .duel-seats .party-seat + .party-seat:not(.is-empty) .party-seat-avatar::after {content:"";position:absolute;inset:-4px;border-radius:999px;border:2px solid var(--color-accent);opacity:0;pointer-events:none;animation:splash-ring 1s var(--ease-out) .25s 2 both}

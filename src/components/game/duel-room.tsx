@@ -31,6 +31,7 @@ export function DuelRoom({
   rival,
   seatText,
   hostNotice,
+  hostLeft = false,
   reducedMotion,
   onStart,
   onBot,
@@ -51,6 +52,11 @@ export function DuelRoom({
   seatText: string;
   /** For a guest whose host has gone quiet. */
   hostNotice: string | null;
+  /**
+   * For a guest: the host has left, or been away long enough to read as gone.
+   * Its seat is still drawn, so the way on is offered here.
+   */
+  hostLeft?: boolean;
   reducedMotion?: boolean;
   onStart: () => void;
   onBot: () => void;
@@ -126,7 +132,7 @@ export function DuelRoom({
               )}
             </div>
             <p className="sr-only" role="status">
-              {rival ? `${rival.name} is here` : ""}
+              {rival && !hostLeft ? `${rival.name} is here` : ""}
             </p>
             {/* The host's setup, so a guest knows the map, clock and rule before the start. */}
             <p className="room-setup">
@@ -165,12 +171,17 @@ export function DuelRoom({
                 )}
               </Button>
             )}
-            {/* Only while the seat is free: once a friend is in, a stray tap
-            here would leave them alone in the room. */}
-            {players.length < 2 && (
+            {/* Only while the seat is free, or the host has gone: once a friend
+            is in, a stray tap here would leave them alone in the room. */}
+            {(players.length < 2 || hostLeft) && (
               <Button variant="secondary" className="mt-3 w-full" onClick={onBot}>
                 <PlayerAvatar id="grok" size={24} />
                 Play vs Grok instead
+              </Button>
+            )}
+            {hostLeft && (
+              <Button variant="ghost" className="mt-2 w-full" onClick={onLeave}>
+                Home
               </Button>
             )}
           </div>
