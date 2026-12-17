@@ -2,7 +2,9 @@ import { levelOf } from "./career.ts";
 import { roundStars } from "./round-summary.ts";
 import { ROUND_MAX } from "./scoring.ts";
 import { QUESTIONS_PER_ROUND } from "./selection.ts";
-import type { RoundRecord } from "./types.ts";
+import { isHealthDuel, START_HEALTH } from "./rules.ts";
+import type { MatchState, RoundRecord } from "./types.ts";
+import { forfeitNote } from "./verdict.ts";
 
 /**
  * The results screen's words and tallies that carry a rule: the solo rating,
@@ -150,22 +152,33 @@ export function resultFanfare({ crowned, youWin, hotseat, beatBest, reducedMotio
 }
 
 /**
- * The line under a points duel's face-off. A rival who left decides the match
- * whatever the points say, so the forfeit note comes first; otherwise the
- * margin, and nothing for a shared win or a dead heat.
+ * The line under a duel's result, on the results screen and the share
+ * picture alike. What decided the match decides the words: a rival who left
+ * hands it over whatever the points say; a health duel is won on health; a
+ * points duel by its margin, and when the points are level, by the closer
+ * guesses and then the quicker ones (as rankPlayers ranks them). Nothing for
+ * a shared win.
  */
-export function duelMarginLine({
-  forfeit,
-  winnerName,
-  delta,
-  shared,
-}: {
-  forfeit: string | null;
-  winnerName: string | undefined;
-  delta: number;
-  shared: boolean;
-}): string | null {
+export function duelOutcomeLine(
+  state: Pick<MatchState, "players" | "winnerIds" | "roundHistory"> &
+    Partial<Pick<MatchState, "forfeitBy" | "duelRule" | "mode">>,
+): string | null {
+  const forfeit = forfeitNote({ forfeitBy: state.forfeitBy, players: state.players, winnerIds: state.winnerIds });
   if (forfeit) return forfeit;
-  if (shared || delta <= 0 || !winnerName) return null;
-  return `${winnerName} won by ${delta.toLocaleString()} ${delta === 1 ? "point" : "points"}`;
+  if (state.winnerIds.length !== 1) return null;
+  const winner = state.players.find((p) => p.id === state.winnerIds[0]);
+  const other = state.players.find((p) => p.id !== state.winnerIds[0]);
+  if (!winner || !other) return null;
+  if (isHealthDuel({ mode: state.mode ?? "duel", duelRule: state.duelRule })) {
+    const left = (winner.health ?? START_HEALTH).toLocaleString();
+    const knockedOut = state.players.some((p) => (p.health ?? START_HEALTH) <= 0);
+    return knockedOut
+      ? `${winner.name} won with ${left} health left, in ${state.roundHistory.length} rounds`
+      : `${winner.name} won on health: ${left} left when the places ran out`;
+  }
+  const delta = winner.totalScore - other.totalScore;
+  if (delta > 0) return `${winner.name} won by ${delta.toLocaleString()} ${delta === 1 ? "point" : "points"}`;
+  return winner.totalDistanceKm !== other.totalDistanceKm
+    ? `Level on points · ${winner.name}’s guesses were closer`
+    : `Level on points · ${winner.name} was quicker`;
 }

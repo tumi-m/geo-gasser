@@ -2472,6 +2472,8 @@ export function MatchApp({
         <button
           type="button"
           className="scene-expand"
+          // Behind the pass-the-phone cover it must not take focus or a tap.
+          inert={handingOff}
           aria-pressed={exploring}
           aria-label={exploring ? "Show map" : "Explore view"}
           title={exploring ? "Show map" : "Explore view: the photo, full screen"}

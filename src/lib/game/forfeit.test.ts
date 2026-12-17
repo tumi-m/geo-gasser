@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createLobbyState, matchOver, reduce, toPublicSnapshot } from "./machine.ts";
 import type { MatchState } from "./types.ts";
-import { duelMarginLine } from "./results-copy.ts";
+import { duelOutcomeLine } from "./results-copy.ts";
+import { shareImageAlt, shareImageModel } from "./share-card.ts";
 import { forfeitNote } from "./verdict.ts";
 import { mergeHostSnapshot } from "../multiplayer/sync.ts";
 
@@ -83,6 +84,36 @@ describe("a rival leaving a duel", () => {
   });
 });
 
+describe("duelOutcomeLine", () => {
+  it("names the margin of a points duel the points decided", () => {
+    const { s, t } = decided("points");
+    const done = reduce(s, { type: "CONTINUE", now: t + 1_000 });
+    const [w, l] = [done.players.find((p) => p.id === done.winnerIds[0])!, done.players.find((p) => p.id !== done.winnerIds[0])!];
+    const gap = w.totalScore - l.totalScore;
+    assert.ok(gap > 0);
+    assert.equal(duelOutcomeLine(done), `${w.name} won by ${gap.toLocaleString()} points`);
+    assert.equal(shareImageModel(done, "host").duel?.line, duelOutcomeLine(done));
+  });
+
+  it("says a health duel was won on health, even by the player with fewer points", () => {
+    const { s, t } = decided("health");
+    const done = reduce(s, { type: "CONTINUE", now: t + 1_000 });
+    assert.match(duelOutcomeLine(done) ?? "", /^Guesty won (with [\d,]+ health left, in \d+ rounds|on health)/);
+    assert.doesNotMatch(duelOutcomeLine(done) ?? "", /won by/);
+  });
+
+  it("says how level points were broken, and nothing for a shared win", () => {
+    const base = { roundHistory: [], winnerIds: ["a"], forfeitBy: undefined, duelRule: "points" as const, mode: "duel" as const };
+    const p = (id: string, name: string, km: number) => ({ id, name, totalScore: 9_000, totalDistanceKm: km, totalResponseMs: 50_000 });
+    const closer = { ...base, players: [p("a", "Ann", 120), p("b", "Bob", 480)] } as unknown as MatchState;
+    assert.equal(duelOutcomeLine(closer), "Level on points · Ann’s guesses were closer");
+    const quicker = { ...base, players: [p("a", "Ann", 120), p("b", "Bob", 120)] } as unknown as MatchState;
+    assert.equal(duelOutcomeLine(quicker), "Level on points · Ann was quicker");
+    assert.equal(duelOutcomeLine({ ...closer, winnerIds: ["a", "b"] }), null);
+    assert.equal(shareImageModel({ ...closer, winnerIds: ["a", "b"], atlas: { preset: "sa-nl", nations: [] } } as unknown as MatchState, "a").duel?.line, null);
+  });
+});
+
 describe("a duel won by forfeit", () => {
   it("says who left, on the host's results and the guest's", () => {
     let t = 1_000_000;
@@ -103,25 +134,21 @@ describe("a duel won by forfeit", () => {
     assert.equal(toPublicSnapshot(left).forfeitBy, "guest");
   });
 
-  it("puts the forfeit under the points duel's face-off, not a points margin", () => {
+  it("tells a forfeit as a forfeit on the results and the share picture, not a points margin", () => {
     let t = 1_000_000;
+    // The guest leads after place one, then quits: the points alone name the wrong winner.
     const s = play(duel("points", t), (t += 100));
     const left = reduce(s, { type: "PLAYER_LEAVE", playerId: "guest", now: t + 9_000 });
     const host = left.players.find((p) => p.id === "host")!;
     const guest = left.players.find((p) => p.id === "guest")!;
-    const delta = Math.abs(host.totalScore - guest.totalScore);
-    assert.ok(delta > 0, "the points alone would name a margin");
-    assert.equal(
-      duelMarginLine({ forfeit: forfeitNote(left), winnerName: "Hosty", delta, shared: false }),
-      "Guesty left the match · Hosty wins by forfeit",
-    );
-    // With nobody gone it is the margin, and nothing for a shared win.
-    assert.equal(duelMarginLine({ forfeit: null, winnerName: "Hosty", delta: 1, shared: false }), "Hosty won by 1 point");
-    assert.equal(
-      duelMarginLine({ forfeit: null, winnerName: "Hosty", delta: 1406, shared: false }),
-      "Hosty won by 1,406 points",
-    );
-    assert.equal(duelMarginLine({ forfeit: null, winnerName: "Hosty", delta: 0, shared: true }), null);
+    assert.ok(guest.totalScore > host.totalScore, "the leaver is ahead on points");
+    const line = "Guesty left the match · Hosty wins by forfeit";
+    assert.equal(duelOutcomeLine(left), line);
+    const picture = shareImageModel(left, "host");
+    assert.equal(picture.duel?.line, line);
+    assert.equal(picture.duel?.winner, "you");
+    assert.match(shareImageAlt(picture), /wins by forfeit/);
+    assert.doesNotMatch(shareImageAlt(picture), /won by/);
   });
 
   it("is not a forfeit once a reveal decided the match, and a rematch forgets it", () => {

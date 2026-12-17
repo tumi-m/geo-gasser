@@ -4,8 +4,7 @@ import { Button } from "@/components/ui/button";
 import { House, RotateCcw, Target, Trophy } from "lucide-react";
 import {
   bestLine,
-  duelMarginLine,
-  forfeitNote,
+  duelOutcomeLine,
   formatDistance,
   formatMiss,
   getLocation,
@@ -21,7 +20,6 @@ import {
   ROUND_MAX,
   scoreTier,
   soloRating,
-  START_HEALTH,
   streakCount,
   placeCity,
   resultFanfare,
@@ -106,7 +104,6 @@ export function FinalResults({
   }, [streak]);
   const shared = state.winnerIds.length > 1;
   const youWin = state.winnerIds.includes(selfId);
-  const delta = you && other ? Math.abs(you.totalScore - other.totalScore) : 0;
   const closest = state.roundHistory
     .filter((r) => !r.cosmos)
     .map((r) => r.guesses[selfId]?.score.distanceKm)
@@ -157,10 +154,8 @@ export function FinalResults({
           : state.mode === "solo"
             ? "Match complete"
             : "Champion";
-  const winnerName = youWin ? you?.name : other?.name;
-  // A rival who left hands over the match whatever the points say.
-  const forfeit = forfeitNote(state);
-  const marginLine = duelMarginLine({ forfeit, winnerName, delta, shared });
+  // What decided the duel, in words the share picture uses too.
+  const outcomeLine = duelOutcomeLine(state);
   // A duel's winner wears the crown, whoever it is.
   const crowned = (duel || party) && !shared;
   // Confetti for a win or a new best, never over a lost duel or party.
@@ -341,29 +336,12 @@ export function FinalResults({
               markSelf={!hotseat}
               reduced={Boolean(reducedMotion)}
             />
-            {marginLine ? <p className="mt-3 text-center text-sm text-muted">{marginLine}</p> : null}
+            {outcomeLine ? <p className="mt-3 text-center text-sm text-muted">{outcomeLine}</p> : null}
           </>
         ) : duel ? (
           <div className="atlas-rise atlas-rise-2 mt-6">
             <ScoreTally players={state.players} selfId={selfId} winnerIds={state.winnerIds} health={health} />
-            {forfeit ? (
-              <p className="mt-2 text-sm text-muted">{forfeit}</p>
-            ) : health && !shared ? (
-              <p className="mt-2 text-sm text-muted">
-                {(() => {
-                  const winner = state.players.find((p) => p.id === state.winnerIds[0]);
-                  const left = (winner?.health ?? START_HEALTH).toLocaleString();
-                  const knockedOut = state.players.some((p) => (p.health ?? START_HEALTH) <= 0);
-                  return knockedOut
-                    ? `${winnerName} won with ${left} health left, in ${state.roundHistory.length} rounds`
-                    : `${winnerName} won on health: ${left} left when the places ran out`;
-                })()}
-              </p>
-            ) : delta > 0 && !shared ? (
-              <p className="mt-2 text-sm text-muted">
-                {winnerName} won by {delta.toLocaleString()} {delta === 1 ? "point" : "points"}
-              </p>
-            ) : null}
+            {outcomeLine ? <p className="mt-2 text-sm text-muted">{outcomeLine}</p> : null}
           </div>
         ) : streak ? (
           <div className="atlas-rise atlas-rise-2 mt-6">

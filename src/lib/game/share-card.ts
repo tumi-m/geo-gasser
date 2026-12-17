@@ -3,6 +3,7 @@ import { formatDistance } from "./geo.ts";
 import { ordinal, partyStandings } from "./party.ts";
 import { isParty } from "./rules.ts";
 import { roundStars } from "./round-summary.ts";
+import { duelOutcomeLine } from "./results-copy.ts";
 import { ROUND_MAX } from "./scoring.ts";
 import { MATCH_LENGTH_NAME } from "./timer.ts";
 import type { MatchState } from "./types.ts";
@@ -92,13 +93,15 @@ export interface ShareImageModel {
     you: { name: string; total: number };
     rival: { name: string; total: number };
     winner: "you" | "rival" | null;
+    /** What decided it, as the results screen words it; null for a draw. */
+    line: string | null;
   };
   party?: { place: number; of: number };
 }
 
 export function shareImageModel(
   state: Pick<MatchState, "mode" | "atlas" | "players" | "roundHistory" | "winnerIds"> &
-    Partial<Pick<MatchState, "party" | "streak" | "matchLength">>,
+    Partial<Pick<MatchState, "party" | "streak" | "matchLength" | "forfeitBy" | "duelRule">>,
   selfId: string,
 ): ShareImageModel {
   const you = state.players.find((p) => p.id === selfId);
@@ -133,6 +136,7 @@ export function shareImageModel(
         you: { name: you?.name ?? "You", total },
         rival: { name: other.name, total: other.totalScore },
         winner: shared ? null : state.winnerIds[0] === selfId ? "you" : "rival",
+        line: duelOutcomeLine(state),
       },
     };
   }
@@ -155,7 +159,9 @@ export function shareImageAlt(m: ShareImageModel): string {
     parts.push(
       `${m.duel.you.name} ${m.duel.you.total.toLocaleString()}, ${m.duel.rival.name} ${m.duel.rival.total.toLocaleString()}.`,
     );
-    if (m.duel.winner) parts.push(`${m.duel.winner === "you" ? m.duel.you.name : m.duel.rival.name} won.`);
+    if (m.duel.line) parts.push(`${m.duel.line}.`);
+    else if (m.duel.winner) parts.push(`${m.duel.winner === "you" ? m.duel.you.name : m.duel.rival.name} won.`);
+    else parts.push("A draw.");
   } else if (m.kind === "party" && m.party) {
     parts.push(`${ordinal(m.party.place)} of ${m.party.of}, ${m.total.toLocaleString()} points.`);
   } else if (m.kind === "streak") {

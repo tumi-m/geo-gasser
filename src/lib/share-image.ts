@@ -222,11 +222,11 @@ export async function renderShareCard(state: MatchState, selfId: string, theme: 
       if (c.won) crown(ctx, c.x, 430, theme === "mono" ? look.accent : "#ffd166");
     }
     text(ctx, "vs", W / 2, 620, `600 30px ${look.sans}`, look.subtle, "center", 4);
-    const line =
-      m.duel.winner === null
-        ? "A draw"
-        : `${m.duel.winner === "you" ? m.duel.you.name : m.duel.rival.name} won by ${Math.abs(m.duel.you.total - m.duel.rival.total).toLocaleString()}`;
-    text(ctx, line, W / 2, 770, `500 34px ${look.sans}`, look.ink, "center");
+    // The same words as the results screen: a forfeit, a health win or a
+    // tie-break is never told as a points margin.
+    const line = m.duel.line ?? (m.duel.winner === null ? "A draw" : `${m.duel.winner === "you" ? m.duel.you.name : m.duel.rival.name} won`);
+    const lineSize = fitSize(ctx, line, 500, 34, look.sans, W - 2 * M);
+    text(ctx, line, W / 2, 770, `500 ${lineSize}px ${look.sans}`, look.ink, "center");
   } else if (m.kind === "party" && m.party) {
     const value = `${ordinal(m.party.place)} of ${m.party.of}`;
     const size = fitSize(ctx, value, 700, 160, look.display, middle);
