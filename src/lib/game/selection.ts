@@ -228,6 +228,22 @@ export function atlasPoolSize(spec: AtlasSpec, streetView = false): number {
   return photos + (ROUND4_3D_LIVE ? filterByAtlas(ROUND4_LOCATIONS, spec).length : 0);
 }
 
+/** What a map holds: the places a match can deal and the countries they are in. */
+export function atlasFacts(spec: AtlasSpec, streetView = false): { places: number; countries: number } {
+  const pool = [
+    ...filterByAtlas(playableLocations(streetView), spec),
+    ...(ROUND4_3D_LIVE ? filterByAtlas(ROUND4_LOCATIONS, spec) : []),
+  ];
+  const countries = new Set(pool.filter((l) => l.country !== "SPACE").map(nationOf)).size;
+  return { places: atlasPoolSize(spec, streetView), countries };
+}
+
+/** The line under a map card: "114 places · 2 countries". */
+export function atlasFactsLine({ places, countries }: { places: number; countries: number }): string {
+  const say = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+  return `${say(places, "place", "places")} · ${say(countries, "country", "countries")}`;
+}
+
 /**
  * What a planned match plays, against the size of its map: Earth places,
  * cosmos targets (not places on the map), and how many places the map holds.

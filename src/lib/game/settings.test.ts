@@ -44,3 +44,14 @@ test("isThemeId knows exactly the two looks", () => {
   assert.ok(!isThemeId("dark"));
   assert.ok(!isThemeId(undefined));
 });
+
+test("How to play is unseen until a save says otherwise", () => {
+  assert.equal(DEFAULT_SETTINGS.tutorialSeen, false);
+  withStorage({}, () => assert.equal(loadSettings().tutorialSeen, false));
+  withStorage({ [KEY]: JSON.stringify({ tutorialSeen: true }) }, () => {
+    assert.equal(loadSettings().tutorialSeen, true);
+  });
+  withStorage({ [KEY]: JSON.stringify({ tutorialSeen: "yes" }) }, () => {
+    assert.equal(loadSettings().tutorialSeen, false);
+  });
+});

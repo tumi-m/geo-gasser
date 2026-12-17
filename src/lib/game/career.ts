@@ -103,19 +103,33 @@ export function xpForLevel(level: number): number {
   return n * 300 + (100 * n * (n - 1)) / 2;
 }
 
-const TITLES: [number, string][] = [
-  [40, "Atlas"],
-  [30, "Globetrotter"],
-  [20, "Cartographer"],
-  [15, "Pathfinder"],
-  [10, "Navigator"],
-  [6, "Explorer"],
-  [3, "Backpacker"],
-  [1, "Tourist"],
+/** The eight titles, lowest first, with the level each starts at. */
+export const TITLE_STEPS: readonly { level: number; title: string }[] = [
+  { level: 1, title: "Tourist" },
+  { level: 3, title: "Backpacker" },
+  { level: 6, title: "Explorer" },
+  { level: 10, title: "Navigator" },
+  { level: 15, title: "Pathfinder" },
+  { level: 20, title: "Cartographer" },
+  { level: 30, title: "Globetrotter" },
+  { level: 40, title: "Atlas" },
 ];
 
 export function titleFor(level: number): string {
-  return TITLES.find(([from]) => level >= from)?.[1] ?? "Tourist";
+  return [...TITLE_STEPS].reverse().find((step) => level >= step.level)?.title ?? "Tourist";
+}
+
+/** The next title up from `level`, or null once the top one is held. */
+export function nextTitle(level: number): { level: number; title: string } | null {
+  return TITLE_STEPS.find((step) => step.level > level) ?? null;
+}
+
+/** The line under the career's title route: the next title and how far it is. */
+export function titleRouteLine(level: number): string {
+  const next = nextTitle(level);
+  if (!next) return "Top title reached";
+  const gap = next.level - level;
+  return `${next.title} at level ${next.level} · ${gap} ${gap === 1 ? "level" : "levels"} to go`;
 }
 
 export interface Level {
@@ -172,6 +186,16 @@ export interface Medal {
   icon: MedalIcon;
   /** Earned by this match, given the stats after it. */
   earned: (m: MatchSummary, s: PlayerStats) => boolean;
+  /**
+   * For medals that count toward a number: how far the stats have got.
+   * Read through `medalProgress`, which holds `have` to `need`.
+   */
+  progress?: (s: PlayerStats) => MedalProgress;
+}
+
+export interface MedalProgress {
+  have: number;
+  need: number;
 }
 
 const points = (m: MatchSummary) => m.kind !== "streak";
@@ -205,6 +229,9 @@ export const MEDALS: Medal[] = [
     hint: "Score 20,000 points in one match.",
     icon: "trophy",
     earned: (m) => points(m) && m.score >= 20000,
+    // Bests leave out pass and play and health duels, which earn no medal,
+    // so a full bar here was earned by a match that could award it.
+    progress: (s) => ({ have: Math.max(0, ...Object.values(s.bests ?? {})), need: 20000 }),
   },
   {
     id: "quick-draw",
@@ -247,6 +274,7 @@ export const MEDALS: Medal[] = [
     hint: "Win three duels in a row.",
     icon: "swords",
     earned: (_m, s) => (s.duelRun ?? 0) >= 3,
+    progress: (s) => ({ have: s.duelRun ?? 0, need: 3 }),
   },
   {
     id: "knockout",
@@ -268,6 +296,7 @@ export const MEDALS: Medal[] = [
     hint: "Name 5 countries in a row in Country Streak.",
     icon: "flame",
     earned: (m) => m.kind === "streak" && (m.run ?? 0) >= 5,
+    progress: (s) => ({ have: s.bestCountryStreak ?? 0, need: 5 }),
   },
   {
     id: "unstoppable",
@@ -275,6 +304,7 @@ export const MEDALS: Medal[] = [
     hint: "Name 15 countries in a row in Country Streak.",
     icon: "rocket",
     earned: (m) => m.kind === "streak" && (m.run ?? 0) >= 15,
+    progress: (s) => ({ have: s.bestCountryStreak ?? 0, need: 15 }),
   },
   {
     id: "purist",
@@ -289,6 +319,7 @@ export const MEDALS: Medal[] = [
     hint: "Name South Africa right on 10 places.",
     icon: "home",
     earned: (_m, s) => s.zaCountryHits >= 10,
+    progress: (s) => ({ have: s.zaCountryHits, need: 10 }),
   },
   {
     id: "lowlands",
@@ -296,6 +327,7 @@ export const MEDALS: Medal[] = [
     hint: "Name the Netherlands right on 10 places.",
     icon: "waves",
     earned: (_m, s) => s.nlCountryHits >= 10,
+    progress: (s) => ({ have: s.nlCountryHits, need: 10 }),
   },
   {
     id: "stamped",
@@ -303,6 +335,7 @@ export const MEDALS: Medal[] = [
     hint: "See places in 10 countries.",
     icon: "stamp",
     earned: (_m, s) => (s.nations?.length ?? 0) >= 10,
+    progress: (s) => ({ have: s.nations?.length ?? 0, need: 10 }),
   },
   {
     id: "well-travelled",
@@ -310,6 +343,7 @@ export const MEDALS: Medal[] = [
     hint: "See places in 25 countries.",
     icon: "plane",
     earned: (_m, s) => (s.nations?.length ?? 0) >= 25,
+    progress: (s) => ({ have: s.nations?.length ?? 0, need: 25 }),
   },
   {
     id: "regular",
@@ -317,11 +351,74 @@ export const MEDALS: Medal[] = [
     hint: "Finish 25 matches.",
     icon: "calendar",
     earned: (_m, s) => s.matchesPlayed + (s.streakRuns ?? 0) >= 25,
+    progress: (s) => ({ have: s.matchesPlayed + (s.streakRuns ?? 0), need: 25 }),
   },
 ];
 
 export function medalById(id: string): Medal | undefined {
   return MEDALS.find((m) => m.id === id);
+}
+
+/**
+ * How far a countable medal has got, never more than it needs (a record can
+ * pass the mark before a match awards the medal). Null for medals that are
+ * won in one go.
+ */
+export function medalProgress(medal: Medal, s: PlayerStats): MedalProgress | null {
+  if (!medal.progress) return null;
+  const { have, need } = medal.progress(s);
+  return { have: Math.max(0, Math.min(need, Math.floor(have || 0))), need };
+}
+
+/** A match that did nothing: what the stats alone would award at a match's end. */
+const NO_MATCH: MatchSummary = {
+  kind: "solo",
+  score: 0,
+  won: false,
+  places: 0,
+  rightCountries: 0,
+  perfect: 0,
+  closestKm: null,
+  fastestAccurateMs: null,
+  movement: "moving",
+  nations: [],
+};
+
+/**
+ * True for a locked medal the stats already meet, so the end of the next
+ * match (any match that counts) will award it: a full bar that is not yet a
+ * medal says so instead of looking stuck.
+ */
+export function medalDue(medal: Medal, s: PlayerStats): boolean {
+  return !s.medals?.[medal.id] && medal.earned(NO_MATCH, s);
+}
+
+export interface MedalShelf {
+  /** Earned, newest first. */
+  earned: Medal[];
+  /** The three locked medals closest to being earned. */
+  next: Medal[];
+  /** Every other locked medal, in the list's own order. */
+  rest: Medal[];
+}
+
+/**
+ * The career's medals in three groups. "Next up" is the locked medals with
+ * the most of their count done; ties (and a new player, with nothing done)
+ * keep the list's own order, so the first ones to aim for come first.
+ */
+export function medalShelf(s: PlayerStats): MedalShelf {
+  const owned = s.medals ?? {};
+  const earned = MEDALS.filter((m) => owned[m.id]).sort((a, b) => owned[b.id] - owned[a.id]);
+  const share = (m: Medal) => {
+    const p = medalProgress(m, s);
+    return p && p.need > 0 ? p.have / p.need : 0;
+  };
+  const locked = MEDALS.filter((m) => !owned[m.id]);
+  // Array sort is stable, so equal shares stay in the list's order.
+  const next = [...locked].sort((a, b) => share(b) - share(a)).slice(0, 3);
+  const rest = locked.filter((m) => !next.includes(m));
+  return { earned, next, rest };
 }
 
 // ── recording ─────────────────────────────────────────────────────────────

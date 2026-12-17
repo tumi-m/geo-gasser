@@ -497,7 +497,10 @@ div.leaflet-container {
 }
 
 /* Expedition identity */
-.expedition-home { max-width: 1600px; margin: auto; padding: 0 5.2%; background: radial-gradient(ellipse at 76% 15%, #34343466, transparent 50%); }
+.expedition-home { max-width: 1600px; margin: auto; padding: 0 5.2%; }
+/* The home page's glow is painted on the whole page, not the 1600px column:
+   on wide screens the column's edge cut it off in a visible seam. */
+#root:has(.expedition-home) {background-image:radial-gradient(ellipse at 76% 15%,#34343466,transparent 50%);background-repeat:no-repeat}
 .expedition-nav { height: 106px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--color-border); }
 .brand-lockup {display:flex; align-items:center; gap:10px; color:var(--color-fg); font-size:22px; font-weight:800; letter-spacing:-1px; line-height:1; }
 .brand-lockup svg {color:var(--color-accent)}
@@ -541,7 +544,7 @@ div.leaflet-container {
 .pack-card:hover {transform:translateY(-4px);}
 .pack-card.is-selected {border:2px solid var(--color-accent);}
 .pack-card > img {position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:transform 500ms;}
-.pack-card:hover > img {transform:scale(1.045);}
+.pack-card:hover > img,.pack-card:hover > .pack-seam {transform:scale(1.045);}
 .pack-shade {position:absolute; inset:0; background:linear-gradient(#1a1a1a66, #1a1a1a20 20%,#1a1a1aee 95%);}
 .pack-top {position:absolute; top:16px; left:17px; right:17px; display:flex; justify-content:space-between; align-items:center; font-family:var(--font-mono); font-size:8px; letter-spacing:1px; color:#f4f1e7;}
 .pack-check {border:1px solid #ffffff66; width:27px; height:27px; display:grid; place-items:center; border-radius:50%;}
@@ -588,29 +591,42 @@ button:focus-visible,a:focus-visible {outline:2px solid var(--color-accent)!impo
 @media(max-width:600px) {.expedition-nav{height:82px}.brand-lockup{font-size:18px}.brand-lockup small{font-size:5px;letter-spacing:1.2px}.brand-lockup>svg{width:25px}.nav-link{font-size:10px;gap:5px}.nav-link svg{width:14px}.expedition-hero{grid-template-columns:1fr;padding-top:35px;padding-bottom:25px;gap:28px}.hero-copy h1{font-size:clamp(52px,13.7vw,76px);letter-spacing:-3px;margin:20px 0}.hero-description{font-size:14px}.hero-actions{margin-top:22px;gap:25px}.hero-meta{margin-top:23px}.hero-collage{height:310px;max-width:400px;width:100%;margin:auto}.destination-card{height:258px;width:62%}.destination-front{top:20px;left:6%}.destination-back{height:243px;width:55%;right:5%;top:8px}.coordinate-note{bottom:0;right:13%}.floating-stamp{bottom:15px;right:0}.orbit{width:300px;height:240px;top:20px}.orbit-two{height:280px;width:265px;top:0}.pack-grid{grid-template-columns:1fr;gap:12px}.pack-card{height:176px}.pack-card>img{object-position:center 45%}.pack-copy{bottom:15px}.pack-copy h3{font-size:21px}.pack-copy>span{max-width:none;font-size:11px}.pack-top{top:12px}.section-heading h2{font-size:25px}.selected-strip{padding:13px;flex-wrap:wrap}.selected-strip>span{font-size:12px}.selected-strip button{width:100%}.expedition-bottom{gap:14px}.daily-card{padding:17px;gap:12px}.daily-card h3{font-size:14px}.daily-icon{width:38px;height:38px}.eyebrow{font-size:8px;letter-spacing:1.8px}.expedition-footer{flex-direction:column;font-size:9px}.scene-label{left:17px;top:128px}.result-stop{grid-template-columns:22px 43px 1fr auto;gap:8px;padding:12px 0}.result-stop img{width:43px;height:43px}}
 @media(max-width:640px){.scene-controls{left:15px;bottom:calc(var(--atlas-map-h) + 0.75rem)}}
 
-.expedition-hero{min-height:530px;padding:40px 0 36px}.hero-copy h1{font-size:clamp(49px,5.35vw,79px);letter-spacing:-3.7px}.hero-actions{gap:12px}.hero-actions button{font-size:14px;border-radius:9px}.hero-setup{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--color-muted);padding:18px 0 6px}.hero-setup i{width:3px;height:3px;background:var(--color-subtle);border-radius:50%}.pack-card{height:178px}.pack-copy h3{font-size:20px}.expedition-footer{margin-top:33px}.section-heading h2{font-size:24px}.expedition-nav{height:90px}.duel-lobby{background:radial-gradient(ellipse at 20% 0,#3f3f3f88,transparent 55%),var(--color-bg)}.duel-panel{border:1px solid var(--color-border);background:#222222e8;border-radius:24px;padding:28px;box-shadow:var(--shadow-panel)}
-@media(max-width:600px){.expedition-hero{padding-top:32px;gap:22px}.hero-copy h1{font-size:clamp(47px,12vw,66px);letter-spacing:-2.5px}.hero-actions{gap:10px}.hero-actions>button:first-child{gap:17px;padding-inline:21px}.hero-actions>button:nth-child(2){padding-inline:17px}.hero-setup{padding-top:15px;font-size:11px}.hero-collage{height:284px}.destination-card{height:237px}.destination-back{height:221px}.pack-card{height:132px}.pack-grid{gap:10px}.section-heading{margin-bottom:17px}.section-heading h2{font-size:21px}.pack-copy h3{font-size:19px}.pack-copy>span{font-size:10px}.pack-top{top:11px}.duel-panel{padding:20px;border-radius:18px}}
+.expedition-hero{min-height:530px;padding:40px 0 36px}.hero-copy h1{font-size:clamp(49px,5.35vw,79px);letter-spacing:-3.7px}.hero-actions{gap:12px}.hero-actions button{font-size:14px;border-radius:9px}.pack-card{height:178px}.pack-copy h3{font-size:20px}.expedition-footer{margin-top:33px}.section-heading h2{font-size:24px}.expedition-nav{height:90px}.duel-lobby{background:radial-gradient(ellipse at 20% 0,#3f3f3f88,transparent 55%),var(--color-bg)}.duel-panel{border:1px solid var(--color-border);background:#222222e8;border-radius:24px;padding:28px;box-shadow:var(--shadow-panel)}
+@media(max-width:600px){.expedition-hero{padding-top:32px;gap:22px}.hero-copy h1{font-size:clamp(47px,12vw,66px);letter-spacing:-2.5px}.hero-actions{gap:10px}.hero-actions>button:first-child{gap:17px;padding-inline:21px}.hero-actions>button:nth-child(2){padding-inline:17px}.hero-collage{height:284px}.destination-card{height:237px}.destination-back{height:221px}.pack-card{height:132px}.pack-grid{gap:10px}.section-heading{margin-bottom:17px}.section-heading h2{font-size:21px}.pack-copy h3{font-size:19px}.pack-copy>span{font-size:10px}.pack-top{top:11px}.duel-panel{padding:20px;border-radius:18px}}
 
 /* A photographic opening, with enough quiet space to find your next game. */
 .journey-hero {position:relative;isolation:isolate;min-height:565px;margin:26px 0 36px;border:1px solid #ffffff1c;border-radius:24px;overflow:hidden;display:flex;align-items:center;background:#1e1e1e}
 .journey-image {position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:65% center;animation:journey-fade .45s ease-out}
-.journey-shade {position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#181818f5 0%,#181818d6 30%,#18181860 62%,#18181812),linear-gradient(0deg,#161616e6,transparent 65%)}
+/* The corner wash keeps the caption readable over a bright sky. */
+.journey-shade {position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse 48% 75% at 100% 100%,#161616b8,transparent),linear-gradient(90deg,#181818f5 0%,#181818d6 30%,#18181860 62%,#18181812),linear-gradient(0deg,#161616e6,transparent 65%)}
 .journey-copy {padding:48px;width:65%}
 .journey-copy h1 {font-family:var(--font-display);font-size:clamp(48px,5.4vw,80px);font-weight:600;letter-spacing:-3.5px;line-height:1.08;margin:26px 0 22px;color:#faf8ef}
 .journey-copy>p:not(.eyebrow) {color:#d6d6d6;font-size:16px;line-height:1.7}
-.journey-copy .eyebrow {color:#e4e4e4;font-size:9px;letter-spacing:2px}
-.journey-copy .hero-setup {color:#d5d5d5;margin-top:3px}
+.journey-copy .eyebrow {color:#e4e4e4;font-size:10px;letter-spacing:2px}
+/* The setup chips: dark glass so they read over any photo (7:1 or more). */
+.journey-copy .hero-setup {display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding:0}
+.setup-chip {position:relative;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:#f5f5ef;background:#141414c7;border:1px solid #ffffff38;transition:border-color .15s,transform .15s}
+.setup-chip:active {transform:scale(.96)}
+/* 44px to a finger without growing the chips (see .hit-44). */
+.setup-chip::after,.hero-quiz-chip::after {content:"";position:absolute;inset:-4px 0}
+.setup-chip > svg:last-child {opacity:.7}
+.setup-chip-value {display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (hover:hover) and (pointer:fine) {.setup-chip:hover {border-color:var(--color-accent)}}
 .journey-copy .hero-actions>button:nth-child(2) {background:#202020bb;backdrop-filter:blur(12px);border:1px solid #ffffff40;color:#f5f5ef}
-.journey-destination {position:absolute;right:34px;bottom:28px;text-align:right;color:#f4f6ef;max-width:38%}
-.journey-destination>p {font-size:10px;letter-spacing:1.5px;text-transform:uppercase;display:flex;gap:7px;justify-content:flex-end;align-items:center}
+/* The shine clips the main button, which let it shrink until its arrow
+   vanished; it keeps its size, and the pair wraps when it has to. */
+.journey-copy .hero-actions>button {flex-shrink:0}
+.journey-destination {position:absolute;right:34px;bottom:28px;text-align:right;color:#f4f6ef;max-width:max(38%,340px);text-shadow:0 1px 10px #000a}
+.journey-label {font-size:10px;letter-spacing:1.5px;text-transform:uppercase;display:flex;gap:7px;justify-content:flex-end;align-items:center}
 .journey-destination h2 {font-family:Georgia,serif;font-size:34px;margin:9px 0;letter-spacing:-.8px}
-.journey-destination>span {font-size:11px;color:#e2e2e2}
 .destination-switcher {display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
 .destination-switcher button {position:relative;width:64px;height:48px;border:1px solid #ffffff66;border-radius:8px;overflow:hidden;padding:3px;background:#242424;transition:transform .2s}
 .destination-switcher button[aria-pressed=true] {border:2px solid var(--color-accent);transform:translateY(-4px)}
 .destination-switcher img {width:100%;height:100%;object-fit:cover;border-radius:4px}
 .destination-switcher span {position:absolute;inset:auto 5px 4px auto;font-size:8px;color:white;text-shadow:0 1px 4px black}
-.journey-credit {display:block;font-size:8px;color:#d5d5d5;margin-top:11px;text-decoration:underline;text-underline-offset:3px}
+.journey-credit {display:block;font-size:10px;color:#d5d5d5;margin-top:11px;text-decoration:underline;text-underline-offset:3px}
+/* Before the answer the credit is plain text: the link's address names the place. */
+span.journey-credit {text-decoration:none}
 .expedition-packs {padding:0}
 .pack-card {height:190px;border-radius:14px}
 .pack-copy h3 {font-size:21px}
@@ -673,19 +689,24 @@ button:focus-visible,a:focus-visible {outline:2px solid var(--color-accent)!impo
 .view-mode-button[aria-pressed=true] {background:var(--color-accent);color:#1e1e1e;border-color:var(--color-accent)}
 .match-stage:fullscreen {height:100dvh}
 .hc .settings-choice,.hc .settings-tabs,.hc .settings-shell {border-color:var(--color-fg)}
-@media(max-width:1000px) {.journey-copy{padding:32px;width:70%}.journey-copy h1{font-size:58px}.journey-destination{right:25px;bottom:26px}.journey-destination h2{font-size:27px}.journey-destination>span{display:none}.journey-hero{min-height:555px}.journey-copy .hero-actions{flex-wrap:wrap}}
+@media(max-width:1000px) {.journey-copy{padding:32px;width:70%}.journey-copy h1{font-size:58px}.journey-destination{right:25px;bottom:26px}.journey-destination h2{font-size:27px}.hero-answer-line{display:none}.journey-hero{min-height:555px}.journey-copy .hero-actions{flex-wrap:wrap}}
 @media(max-width:640px) {
   .journey-hero{min-height:650px;align-items:flex-start;margin-top:16px;border-radius:18px;margin-bottom:28px}
   .journey-image{object-position:67% center}
-  .journey-shade{background:linear-gradient(180deg,#181818dd 0%,#181818a6 40%,#18181810 67%,#161616e6 100%)}
+  .journey-shade{background:linear-gradient(180deg,#181818dd 0%,#181818a6 38%,#18181814 56%,#161616c4 74%,#161616ee 100%)}
   .journey-copy{width:100%;padding:29px 23px}.journey-copy h1{font-size:clamp(42px,10.8vw,64px);letter-spacing:-2.5px;margin:22px 0 18px}.journey-copy>p:not(.eyebrow){font-size:14px}
-  .journey-copy .eyebrow{font-size:8px;letter-spacing:1.4px}.journey-copy .hero-actions{gap:8px;flex-wrap:nowrap}.journey-copy .hero-actions button{font-size:12px;padding:0 14px;height:49px;gap:10px}.journey-copy .hero-setup{font-size:10px;gap:9px}
-  .journey-destination{left:23px;right:23px;bottom:21px;max-width:none;text-align:left}.journey-destination>p{justify-content:flex-start;font-size:9px}.journey-destination h2{font-size:28px;margin:6px 0}.destination-switcher{position:absolute;right:0;bottom:27px;margin:0;gap:5px}.destination-switcher button{width:44px;height:40px}.journey-credit{font-size:8px}
+  .journey-copy .eyebrow{font-size:10px;letter-spacing:1.4px}.journey-copy .hero-actions{gap:8px}.journey-copy .hero-actions button{font-size:12px;padding:0 14px;height:49px;gap:10px}
+  /* Stacked chips keep 44px from row to row. */
+  .setup-chip{height:40px;font-size:12px;padding:0 10px;gap:6px}.journey-copy .hero-setup{gap:6px}
+  .journey-label{font-size:10px}
+  .destination-switcher{gap:5px}.destination-switcher button{width:44px;height:40px}
+  .journey-destination h2{font-size:clamp(22px,7.2vw,28px);margin:0 0 4px;overflow-wrap:anywhere}
+  .journey-credit{font-size:10.5px;margin-top:0}
   .pack-card{height:145px}.pack-copy h3{font-size:19px}
   .settings-shell{height:min(760px,calc(100dvh - 1.5rem));border-radius:20px}.settings-header{padding:22px 19px 17px}.settings-header h2{font-size:26px}.settings-tabs{margin:0 16px 9px}.settings-tabs button{font-size:12px;gap:6px}.settings-content{padding:12px 18px 24px}.settings-footer{padding:14px 18px}.settings-footer small{max-width:140px}.settings-choices.lengths{grid-template-columns:repeat(3,1fr)}.settings-choice{padding:12px;min-height:73px}.settings-choice>span{font-size:12px}.settings-toggle{gap:14px}.settings-toggle small{font-size:11px}
   .scene-viewport{bottom:var(--atlas-map-h)}.is-exploring .scene-viewport{bottom:0}.scene-controls{left:13px;bottom:12px;padding:3px}.scene-controls button{width:33px;height:33px}.scene-hint{bottom:65px;font-size:10px}.view-mode-button{padding:9px;font-size:10px;gap:5px}.match-hud{padding-inline:10px}.match-hud .view-mode-button+button{display:none}
 }
-@media(max-width:370px){.journey-copy{padding:25px 17px}.journey-copy .hero-actions{flex-wrap:wrap}.journey-destination h2{font-size:24px}.destination-switcher button{width:35px}.settings-footer>span{font-size:10px}}
+@media(max-width:370px){.journey-copy{padding:25px 17px}.journey-copy .hero-actions{flex-wrap:wrap}.destination-switcher button{width:35px}.settings-footer>span{font-size:10px}}
 
 /* Music player — the player's own Spotify / Apple Music soundtrack. Opened
    from a music button in each screen's header; the panel drops from just under
@@ -738,6 +759,14 @@ button:focus-visible,a:focus-visible {outline:2px solid var(--color-accent)!impo
 .reduce-motion .music-bars i {animation:none}
 .reduce-motion .music-bars.is-playing i {height:9px}
 .reduce-motion .music-panel {transition:none}
+/* On a phone the panel covers most of the page: dim the rest, so the cut-off
+   page around it reads as behind, not as part of the panel. */
+.music-scrim {display:none}
+@media (max-width:480px) {
+  .music-scrim {position:fixed;inset:0;z-index:-1;display:block;background:#000a;opacity:0;pointer-events:none;transition:opacity .2s var(--ease-out)}
+  .music-scrim.is-open {opacity:1;pointer-events:auto}
+  .reduce-motion .music-scrim {transition:none}
+}
 .hc .music-panel {background:var(--color-bg-elevated);border-color:var(--color-fg)}
 .hc .music-tabs {border-color:var(--color-fg)}
 @media (prefers-reduced-motion: reduce) {
@@ -946,7 +975,9 @@ button:focus-visible,a:focus-visible {outline:2px solid var(--color-accent)!impo
 
 /* ───────────────────────── Home hero ───────────────────────── */
 .journey-image {opacity:0;transition:opacity .9s var(--ease-out);animation:none}
-.journey-image.is-active {opacity:1;animation:hero-drift 16s ease-in-out infinite alternate}
+/* A photo fades in once it has arrived, and only then starts to drift. */
+.journey-image.is-active.is-loaded {opacity:1;animation:hero-drift 16s ease-in-out infinite alternate}
+.journey-ph {position:absolute;inset:0;z-index:-3}
 @keyframes hero-drift {from{transform:scale(1.04) translate3d(0,0,0)}to{transform:scale(1.12) translate3d(-1.8%,-1.2%,0)}}
 .journey-swap {animation:hero-swap .7s var(--ease-smooth-out) backwards}
 .journey-swap.is-late {animation-delay:.08s}
@@ -960,7 +991,7 @@ button:focus-visible,a:focus-visible {outline:2px solid var(--color-accent)!impo
   .journey-image.is-active {translate:calc(var(--mx,0) * -16px) calc(var(--my,0) * -10px);transition:opacity .9s var(--ease-out),translate 1s var(--ease-out)}
   .journey-copy {translate:calc(var(--mx,0) * 6px) calc(var(--my,0) * 4px);transition:translate 1s var(--ease-out)}
   .journey-destination {translate:calc(var(--mx,0) * 10px) calc(var(--my,0) * 7px);transition:translate 1s var(--ease-out)}
-  .pack-card > img {scale:1.07;translate:calc(var(--mx,0) * -10px) calc(var(--my,0) * -8px);transition:transform .5s,translate .7s var(--ease-out)}
+  .pack-card > img,.pack-card > .pack-seam {scale:1.07;translate:calc(var(--mx,0) * -10px) calc(var(--my,0) * -8px);transition:transform .5s,translate .7s var(--ease-out)}
   .pack-card .pack-copy,.pack-card .pack-top {translate:calc(var(--mx,0) * 5px) calc(var(--my,0) * 4px);transition:translate .7s var(--ease-out)}
   .pack-card::after {content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(circle at calc(50% + var(--mx,0) * 50%) calc(50% + var(--my,0) * 50%),#ffffff22,transparent 58%);opacity:0;transition:opacity .35s}
   .pack-card:hover::after {opacity:1}
@@ -970,13 +1001,168 @@ button:focus-visible,a:focus-visible {outline:2px solid var(--color-accent)!impo
 /* Phones: map card photos drift as they scroll past (where supported). */
 @supports (animation-timeline: view()) {
   @media (hover: none) {
-    .pack-card > img {scale:1.14;animation:pack-drift linear both;animation-timeline:view()}
+    .pack-card > img,.pack-card > .pack-seam {scale:1.14;animation:pack-drift linear both;animation-timeline:view()}
   }
 }
 @keyframes pack-drift {from{translate:0 -6%}to{translate:0 6%}}
-.reduce-motion .journey-image.is-active,.reduce-motion .journey-copy,.reduce-motion .journey-destination,.reduce-motion .pack-card > img,.reduce-motion .pack-card .pack-copy,.reduce-motion .pack-card .pack-top {translate:none;animation:none}
-@media (prefers-reduced-motion: reduce) {.journey-image.is-active,.journey-copy,.journey-destination,.pack-card > img,.pack-card .pack-copy,.pack-card .pack-top {translate:none}.pack-card > img {animation:none}}
+.reduce-motion .journey-image.is-active,.reduce-motion .journey-copy,.reduce-motion .journey-destination,.reduce-motion .pack-card > img,.reduce-motion .pack-card > .pack-seam,.reduce-motion .pack-card .pack-copy,.reduce-motion .pack-card .pack-top {translate:none;animation:none}
+@media (prefers-reduced-motion: reduce) {.journey-image.is-active,.journey-copy,.journey-destination,.pack-card > img,.pack-card > .pack-seam,.pack-card .pack-copy,.pack-card .pack-top {translate:none}.pack-card > img,.pack-card > .pack-seam {animation:none}}
 @keyframes dest-progress {from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* ───────────────────────── Map cards ───────────────────────── */
+/* South Africa × Netherlands: two photos split on a diagonal, with an accent
+   seam drawn over the join. The seam takes the photos' scale and drift, so
+   the line and the cut never part. */
+.pack-card > img.pack-split-a {clip-path:polygon(0 0,60% 0,40% 100%,0 100%)}
+.pack-card > img.pack-split-b {clip-path:polygon(60% 0,100% 0,100% 100%,40% 100%)}
+.pack-seam {position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;transition:transform 500ms}
+.pack-seam line {stroke:var(--color-accent);stroke-width:2}
+/* The night photos are darker than the daylight ones beside them. */
+.pack-card.is-split .pack-shade {background:linear-gradient(#1a1a1a33,#1a1a1a00 22%,#1a1a1ae6 95%)}
+/* The label sits on its own dark chip, so it reads over sky or bridge. */
+.pack-top .pack-label {font-size:10px;letter-spacing:1.2px;padding:4px 8px;border-radius:6px;background:#151515cc;color:#f4f1e7}
+/* Card text is always over a photo: fixed light colours in either look. */
+.pack-copy h3 {color:#f7f5ee}
+.pack-copy .pack-meta {display:block;max-width:none;font-size:11px;line-height:1.5;color:#d8d8d8}
+.pack-meta b {font-weight:600;color:var(--color-accent)}
+
+/* ───────────────────────── Under the hero ───────────────────────── */
+/* A new player is shown how a round works; a returning one, their career.
+   It mounts once storage is read, so the slot holds some height first. */
+.home-brief-slot {min-height:84px;margin-bottom:36px}
+.brief-heading {margin-bottom:18px}
+.brief-heading h2 {margin-top:0}
+.brief-steps {display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:0;padding:0;list-style:none}
+.brief-step .tut-art {height:104px}
+/* The art is shorter here than in How to play: a smaller score keeps clear of the line. */
+.brief-step .tut-score-points {right:12px;bottom:8px;font-size:24px}
+.brief-step-copy {display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:10px;row-gap:3px;margin-top:12px}
+.brief-num {display:grid;place-items:center;width:20px;height:20px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);font-family:var(--font-mono);font-size:11px;font-weight:500}
+.brief-step h3 {font-family:var(--font-display);font-size:16px;font-weight:600;letter-spacing:-.2px;line-height:1.25}
+.brief-step p {grid-column:2;font-size:12.5px;line-height:1.5;color:var(--color-muted)}
+/* The little loops wait until their card has scrolled in. */
+.reveal-armed .brief-step:not([data-shown]) .tut-art * {animation-play-state:paused}
+/* The career: one control, the same card as the tiles around it. */
+.brief-career {display:grid;grid-template-columns:auto minmax(0,1fr) 180px auto 16px;grid-template-areas:"av who xp chips chev";align-items:center;column-gap:18px;width:100%;min-height:76px;padding:12px 18px;border:1px solid var(--color-border);border-radius:14px;background:linear-gradient(140deg,#2a2a2a,#1e1e1e);text-align:left;color:var(--color-fg);transition:translate .18s var(--ease-out),scale .12s var(--ease-out),border-color .18s}
+.reveal-armed .brief-career[data-reveal] {transition:opacity .6s var(--ease-smooth-out),transform .7s var(--ease-smooth-out),translate .18s var(--ease-out),scale .12s var(--ease-out),border-color .18s;transition-delay:0s}
+.brief-career:active {scale:.99}
+@media (hover:hover) and (pointer:fine) {
+  .brief-career:hover {translate:0 -2px;border-color:color-mix(in oklab,var(--color-accent) 60%,transparent)}
+  .brief-career:hover .brief-chevron {translate:3px 0}
+}
+.brief-avatar {grid-area:av;display:grid}
+.brief-who {grid-area:who;display:flex;flex-direction:column;min-width:0}
+.brief-who strong {font-family:var(--font-display);font-size:17px;font-weight:600;letter-spacing:-.3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brief-who small {margin-top:2px;font-size:12px;color:var(--color-muted)}
+.brief-xp {grid-area:xp;display:flex;flex-direction:column;gap:6px;min-width:0}
+.brief-xp .xp-bar {margin-top:0}
+.brief-xp small {font-size:11px;color:var(--color-muted)}
+.brief-chips {grid-area:chips;display:flex;flex-wrap:wrap;gap:6px}
+.brief-chip {display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:1px solid var(--color-border);border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.brief-chip svg {flex:none;color:var(--color-accent)}
+.brief-chevron {grid-area:chev;color:var(--color-subtle);transition:translate .2s var(--ease-out)}
+.reduce-motion .brief-career,.reduce-motion .brief-career:hover,.reduce-motion .brief-career:hover .brief-chevron {translate:none}
+/* Narrow windows: who you are on top, then the bar, then the records. */
+@media (max-width:900px) {
+  .brief-career {grid-template-columns:auto minmax(0,1fr) 16px;grid-template-areas:"av who chev" "xp xp xp" "chips chips chips";row-gap:12px;column-gap:12px;padding:14px}
+}
+/* Phones: the steps are a row you swipe, the next card peeking in. */
+@media (max-width:640px) {
+  .home-brief-slot {margin-bottom:24px}
+  .brief-heading {margin-bottom:14px}
+  .brief-steps {grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:76%;gap:10px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;margin-inline:-5%;padding-inline:5%;scroll-padding-inline:5%;scrollbar-width:none}
+  .brief-steps::-webkit-scrollbar {display:none}
+  .brief-step {scroll-snap-align:center}
+  .brief-step .tut-art {height:92px}
+  .brief-step .tut-score-points {font-size:21px}
+  .brief-step-copy {margin-top:10px}
+  /* A long name wraps to a second line rather than losing its end. */
+  .brief-who strong {font-size:16px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+}
+@media (max-width:370px) {.brief-chips {gap:5px}.brief-chip {padding:0 8px;font-size:11px;gap:4px}}
+
+/* ───────────────────────── More ways to play ───────────────────────── */
+/* Three tiles, each one control: copy on the left, a small moving picture of
+   the mode on the right. The hover lift and the press use the separate
+   translate and scale properties, so they never fight the scroll reveal's
+   transform. */
+.mode-section {margin-top:40px}
+.mode-heading {margin-bottom:0}
+.mode-heading h2 {margin-top:0}
+.mode-grid {display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:18px}
+.mode-tile {position:relative;display:flex;justify-content:space-between;gap:12px;min-height:150px;padding:18px;border:1px solid var(--color-border);border-radius:14px;background:linear-gradient(140deg,#2a2a2a,#1e1e1e);text-align:left;color:var(--color-fg);overflow:hidden;transition:translate .18s var(--ease-out),scale .12s var(--ease-out),border-color .18s}
+.reveal-armed .mode-tile[data-reveal] {transition:opacity .6s var(--ease-smooth-out),transform .7s var(--ease-smooth-out),translate .18s var(--ease-out),scale .12s var(--ease-out),border-color .18s;transition-delay:calc(var(--i,0) * 90ms),calc(var(--i,0) * 90ms),0s,0s,0s}
+.mode-tile:active {scale:.98}
+@media (hover:hover) and (pointer:fine) {
+  .mode-tile:hover {translate:0 -3px;border-color:color-mix(in oklab,var(--color-accent) 60%,transparent)}
+  .mode-tile:hover .mode-go svg {translate:3px 0}
+  .mode-tile:hover .mode-duo > svg:first-child {translate:4px 0}
+  .mode-tile:hover .mode-duo > svg:last-child {translate:-4px 0}
+}
+.mode-copy {position:relative;display:flex;flex-direction:column;flex:1;min-width:0}
+.mode-copy strong {font-family:var(--font-display);font-size:20px;font-weight:600;letter-spacing:-.4px;line-height:1.15}
+.mode-copy small {margin-top:4px;font-size:13px;line-height:1.45;color:var(--color-muted)}
+.mode-copy em {margin-top:8px;font-family:var(--font-mono);font-size:10.5px;font-style:normal;font-weight:500;line-height:1.45;letter-spacing:.02em;color:var(--color-subtle)}
+.mode-go {display:inline-flex;align-items:center;gap:6px;margin-top:auto;padding-top:12px;font-size:13px;font-weight:600;color:var(--color-accent)}
+.mode-go svg {flex:none;transition:translate .2s var(--ease-out)}
+.mode-art {flex:none;width:128px;align-self:stretch;display:grid;place-items:center;align-content:center;gap:8px;border-radius:10px;background:radial-gradient(circle at 50% 60%,#363636,#1a1a1a 75%)}
+/* Duel: you, a badge, Grok. */
+.mode-duo {display:flex;align-items:center;gap:4px}
+.mode-duo > svg {transition:translate .2s var(--ease-out)}
+.mode-vs {display:grid;place-items:center;width:26px;height:26px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);font-family:var(--font-display);font-size:11px;font-style:italic;font-weight:800;letter-spacing:-.2px}
+/* Streak: five countries light up one by one, then the run starts over. */
+.mode-chain-wrap {position:relative;padding-top:18px}
+.mode-chain {display:flex;gap:6px;margin:0;padding:0;list-style:none}
+.mode-chain li {position:relative;width:16px;height:16px;border-radius:999px;background:#444}
+.mode-chain li + li::before {content:"";position:absolute;right:100%;top:7px;width:6px;height:2px;background:#444}
+.mode-chain li::after {content:"";position:absolute;inset:0;border-radius:inherit;background:var(--color-accent);opacity:0;animation:3.6s ease-out infinite}
+.mode-chain li:nth-child(1)::after {animation-name:chain-lit-1}
+.mode-chain li:nth-child(2)::after {animation-name:chain-lit-2}
+.mode-chain li:nth-child(3)::after {animation-name:chain-lit-3}
+.mode-chain li:nth-child(4)::after {animation-name:chain-lit-4}
+.mode-chain li:nth-child(5)::after {animation-name:chain-lit-5}
+@keyframes chain-lit-1 {0%,9%{opacity:0}13%,86%{opacity:1}94%,100%{opacity:0}}
+@keyframes chain-lit-2 {0%,21%{opacity:0}25%,86%{opacity:1}94%,100%{opacity:0}}
+@keyframes chain-lit-3 {0%,34%{opacity:0}38%,86%{opacity:1}94%,100%{opacity:0}}
+@keyframes chain-lit-4 {0%,46%{opacity:0}50%,86%{opacity:1}94%,100%{opacity:0}}
+@keyframes chain-lit-5 {0%,59%{opacity:0}63%,86%{opacity:1}94%,100%{opacity:0}}
+.mode-flame {position:absolute;right:-3px;top:-6px;color:var(--color-accent)}
+.mode-flame svg {display:block;transform-origin:50% 85%;animation:flame-flicker 1.8s ease-in-out infinite}
+.mode-count {font-family:var(--font-display);font-size:22px;font-weight:700;line-height:1;letter-spacing:-.5px}
+/* Party: a room of bots, each bobbing on its own beat. */
+.mode-crowd {display:grid;grid-template-columns:repeat(3,30px);gap:6px}
+.mode-crowd > span {display:block;animation:crowd-bob 2.4s ease-in-out infinite alternate;animation-delay:calc(var(--i) * .2s)}
+@keyframes crowd-bob {to{transform:translateY(-3px)}}
+/* Loops wait until their tile has scrolled in. */
+.reveal-armed .mode-tile:not([data-shown]) .mode-art *,.reveal-armed .mode-tile:not([data-shown]) .mode-art *::after {animation-play-state:paused}
+/* Reduced motion: the chain is fully lit and everything holds still. */
+.reduce-motion .mode-chain li::after,.reduce-motion .mode-flame svg,.reduce-motion .mode-crowd > span {animation:none}
+.reduce-motion .mode-chain li::after {opacity:1}
+.reduce-motion .mode-tile,.reduce-motion .mode-tile:hover,.reduce-motion .mode-tile:hover .mode-duo > svg,.reduce-motion .mode-tile:hover .mode-go svg {translate:none}
+@media (prefers-reduced-motion: reduce) {.mode-chain li::after,.mode-flame svg,.mode-crowd > span {animation:none}.mode-chain li::after {opacity:1}}
+/* Tablets: no room for the pictures; the copy keeps the tile. */
+@media (min-width:641px) and (max-width:899px) {.mode-art {display:none}.mode-copy strong {font-size:18px}}
+/* Phones: a column of compact tiles. The go label is read out but not shown;
+   an arrow by the title says the tile is a way in. */
+@media (max-width:640px) {
+  .mode-section {margin-top:32px}
+  .mode-grid {grid-template-columns:1fr;gap:10px;margin-top:14px}
+  .mode-tile {min-height:104px;padding:14px}
+  .mode-art {width:96px}
+  .mode-copy strong {font-size:18px;padding-right:22px}
+  .mode-copy small {font-size:12.5px}
+  .mode-copy em {margin-top:6px}
+  .mode-go {position:absolute;top:2px;right:0;margin:0;padding:0}
+  .mode-go-label {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .mode-duo > svg {width:36px;height:36px}
+  .mode-vs {width:22px;height:22px;font-size:10px}
+  .mode-chain {gap:4px}
+  .mode-chain li {width:13px;height:13px}
+  .mode-chain li + li::before {width:4px;top:5.5px}
+  .mode-crowd {grid-template-columns:repeat(3,24px);gap:5px}
+  .mode-crowd svg {width:24px;height:24px}
+}
+@media (max-width:370px) {.mode-copy em {display:none}.mode-art {width:84px}.mode-duo > svg {width:30px;height:30px}.mode-vs {width:20px;height:20px;font-size:9px}.mode-chain li {width:11px;height:11px}.mode-chain li + li::before {top:4.5px}}
 .journey-copy .status-dot {position:relative}
 .journey-copy .status-dot::after {content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--color-accent);animation:dot-ping 2.4s var(--ease-out) infinite}
 @keyframes dot-ping {0%{opacity:.9;transform:scale(.6)}80%,100%{opacity:0;transform:scale(2)}}
@@ -1000,6 +1186,131 @@ button:focus-visible,a:focus-visible {outline:2px solid var(--color-accent)!impo
 html.reduce-motion .flight-path-ring {animation:none;opacity:0}
 @media (prefers-reduced-motion: reduce) {.flight-path-ring {animation:none;opacity:0}}
 
+/* ───────────────────────── Home hero: the warm-up guess ───────────────────────── */
+/* Three countries under the photo. The chips rise in one after another; a
+   right pick turns accent with a tick, a wrong one shakes and is struck out
+   while the right one is ringed, then the place is named. */
+.hero-ask {display:flex;flex-direction:column;align-items:flex-end}
+.hero-quiz {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:12px 0 4px}
+/* Says what this is: a game, not a travel brochure. */
+.hero-ask-hint {font-size:11.5px;color:#e2e2e2;animation:hero-swap .7s var(--ease-smooth-out) .2s backwards}
+.hero-quiz-chip {position:relative;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:600;color:#f5f5ef;background:#181818cc;border:1px solid #ffffff59;animation:hero-swap .7s var(--ease-smooth-out) backwards;animation-delay:calc(var(--i,0) * 70ms);transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s}
+.hero-quiz-chip:active {transform:scale(.96)}
+@media (hover:hover) and (pointer:fine) {.hero-quiz-chip:hover {border-color:var(--color-accent)}}
+.hero-quiz-chip.is-right {background:var(--color-accent);border-color:var(--color-accent);color:var(--color-accent-fg)}
+.hero-quiz-tick {position:absolute;top:-7px;right:-5px;display:grid;place-items:center;width:20px;height:20px;border-radius:999px;background:#141414;color:var(--color-accent);box-shadow:0 0 0 2px var(--color-accent);animation:tick-pop .5s cubic-bezier(.34,1.56,.64,1)}
+.hero-quiz-chip.is-wrong {opacity:.5;text-decoration:line-through;animation:quiz-shake .3s ease-out;transition:opacity .2s ease-out .3s}
+.hero-quiz-chip.is-answer {border-color:var(--color-accent);box-shadow:0 0 0 1px var(--color-accent)}
+@keyframes quiz-shake {0%,100%{transform:none}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
+/* The answer: country, name, the verdict in accent, and the way on. */
+.hero-answer {display:flex;flex-direction:column;align-items:flex-end}
+.hero-answer-note {font-size:13px;line-height:1.5;color:#e2e2e2}
+.hero-quiz-verdict {display:inline-block;padding:2px 9px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);font-weight:700;text-shadow:none}
+.hero-quiz-verdict.is-miss {background:#141414d9;color:#f5f5ef;box-shadow:inset 0 0 0 1px #ffffff40}
+.hero-next {display:inline-flex;align-items:center;min-height:44px;margin:4px 0 -6px;padding:0 2px;font-size:13px;font-weight:600;color:#f4f6ef}
+.hero-next svg {color:var(--color-accent);transition:transform .2s var(--ease-out)}
+.hero-next:hover svg {transform:translateX(3px)}
+.hero-quiz-done {margin-top:8px;font-size:13px;font-weight:600;color:#f4f6ef}
+/* An answered thumbnail keeps its verdict in the corner. */
+.dest-badge {position:absolute;top:2px;right:2px;display:grid;place-items:center;width:12px;height:12px;border-radius:999px;animation:tick-pop .5s cubic-bezier(.34,1.56,.64,1)}
+.dest-badge.is-right {background:var(--color-accent);color:var(--color-accent-fg)}
+.dest-badge.is-wrong {background:#555;color:#fff}
+/* A right answer sends one ring out from where the flight path lands. */
+.flight-path-burst {fill:none;stroke:var(--color-accent);stroke-width:2;transform-box:fill-box;transform-origin:center;opacity:0;animation:land-burst .7s ease-out forwards}
+@keyframes land-burst {0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(3.4)}}
+/* Warm-up done: the main button catches the light at once, then as before. */
+.cta-shine.is-cue::after {animation:cta-cue 1.1s ease-in-out,cta-shine 5s 4s ease-in-out infinite}
+@keyframes cta-cue {from{transform:skewX(-18deg) translateX(0)}to{transform:skewX(-18deg) translateX(480%)}}
+/* Reduced motion: the answers, verdict and badges are simply there. The
+   blanket rule shortens animations but keeps their delays, which would
+   hold each chip back for a beat. */
+.reduce-motion .hero-quiz-chip,.reduce-motion .hero-ask-hint,.reduce-motion .hero-quiz-tick,.reduce-motion .dest-badge,.reduce-motion .journey-hero .journey-swap,.reduce-motion .play-dock .journey-swap,.reduce-motion .play-dock-go {animation:none}
+/* A dialog over the home page blurs what is behind it; the hero holds still
+   under it, so the blur is not recomputed every frame. */
+.journey-hero.is-paused *,.journey-hero.is-paused *::before,.journey-hero.is-paused *::after {animation-play-state:paused!important}
+
+/* Phones, tablets and narrow windows (not landscape phones): the caption
+   sits in the flow under the copy, so a long headline or wrapped buttons
+   push the hero taller instead of running into it. It is a grid: the
+   question and the thumbnails share the top row, and the place's name gets
+   a row of its own, so it never runs under them. */
+@media (max-width:1000px) and (orientation:portrait), (max-width:1000px) and (min-height:521px) {
+  .journey-hero {flex-direction:column;align-items:stretch}
+  .journey-destination {position:relative;left:auto;right:auto;bottom:auto;margin:auto 32px 26px;max-width:none;text-align:left;display:grid;grid-template-columns:1fr auto;column-gap:12px;row-gap:8px;align-items:center}
+  .journey-destination > * {grid-column:1 / -1}
+  .journey-label {grid-row:1;grid-column:1;justify-content:flex-start}
+  .destination-switcher {grid-row:1;grid-column:2;margin:0}
+  /* Question and answer take the same height, so the caption's top row
+     (and the flight path above it) stays put when the place is named. */
+  .hero-ask,.hero-answer {min-height:88px;align-items:flex-start}
+  .hero-ask-hint {margin-top:8px}
+  .hero-quiz {justify-content:flex-start;margin:0}
+  .hero-answer {flex-direction:row;flex-wrap:wrap;align-items:center;align-content:flex-start;column-gap:14px;row-gap:6px}
+  /* The summary wraps beside the verdict rather than under it. */
+  .hero-quiz-done {flex:1 1 0;min-width:0;margin-top:0}
+  .hero-answer h2 {flex-basis:100%;margin:0 0 4px;line-height:1.2}
+  .hero-answer-line {display:none}
+}
+/* Phones: the three answers share one row and fill it. Sized so the
+   longest set (Switzerland, New Zealand, Canada) fits from 320px up, so the
+   caption keeps its height from photo to photo. */
+@media (max-width:640px) {
+  .journey-destination {margin:auto 23px 21px}
+  .hero-ask {align-items:stretch}
+  .hero-quiz {gap:6px}
+  .hero-quiz-chip {flex:1 1 auto;justify-content:center;height:44px;padding:0 10px}
+  .setup-chip::after {inset:-2px 0}
+}
+/* Up to 380px the setup fits one row without its chevrons. */
+@media (max-width:380px) {.setup-chip > svg:last-child {display:none}}
+/* 320px: the hero keeps a band of photo (and the flight path) between the
+   copy and the question. */
+@media (max-width:370px) {.journey-destination {margin:auto 17px 17px}.hero-quiz-chip {padding:0 8px;font-size:12px}.journey-hero {min-height:744px}}
+/* Landscape phones: the hero fits the screen, so the headline, both
+   buttons and the setup show on load, with the guess beside them. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .expedition-nav {height:64px}
+  .journey-hero {min-height:0;margin:10px 0 24px;border-radius:18px;align-items:flex-start}
+  .journey-copy {width:58%;padding:18px 24px 20px}
+  .journey-copy h1 {font-size:clamp(30px,9.5vh,42px);letter-spacing:-1.6px;margin:10px 0 8px}
+  .journey-copy > p:not(.eyebrow) {font-size:13px;line-height:1.5}
+  .journey-copy .hero-actions {margin-top:12px;gap:8px;flex-wrap:nowrap}
+  .journey-copy .hero-actions button {height:48px;font-size:13px;padding:0 16px;gap:10px}
+  .journey-copy .hero-setup {margin-top:10px}
+  .journey-destination {right:22px;bottom:18px;max-width:40%}
+  .journey-destination h2 {font-size:26px;margin:4px 0}
+  .hero-quiz {margin:8px 0 4px;gap:6px}
+  .hero-quiz-chip {font-size:12.5px;padding:0 11px}
+  .destination-switcher {margin-top:10px}
+  .destination-switcher button {width:52px;height:40px}
+  .hero-answer-line {display:none}
+}
+
+/* ───────────────────────── The Play dock ───────────────────────── */
+/* Follows the player down the home page once the hero's buttons are gone:
+   a bar along the bottom on phones, a floating pill on wider screens.
+   Opaque, with no backdrop blur. */
+.play-dock {position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#1c1c1cf5;border-top:1px solid var(--color-border);transform:translateY(105%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s .32s}
+.play-dock[data-on] {transform:none;visibility:visible;transition-delay:0s}
+.play-dock-setup {flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:48px;text-align:left;color:var(--color-fg)}
+.play-dock-setup > svg {flex:none;color:var(--color-accent)}
+.play-dock-text {display:flex;flex-direction:column;min-width:0}
+.play-dock-text strong {display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.play-dock-text small {display:block;font-size:11px;color:var(--color-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.play-dock-short {display:none}
+@media (max-width:480px) {.play-dock-long {display:none}.play-dock-short {display:inline}}
+@media (max-width:360px) {.play-dock-unit {display:none}}
+.play-dock-go {flex:none;height:48px;min-width:128px;border-radius:12px;font-size:15px;font-weight:700;animation:pack-pick .8s ease-out}
+@media (max-width:700px) {.expedition-home.has-dock {padding-bottom:calc(72px + env(safe-area-inset-bottom))}}
+@media (min-width:701px) {
+  .play-dock {left:50%;right:auto;bottom:20px;translate:-50% 0;width:min(520px,calc(100% - 48px));padding:8px 8px 8px 20px;border:1px solid var(--color-border);border-radius:999px;box-shadow:0 18px 44px #000a;transform:translateY(calc(100% + 28px))}
+  .play-dock-go {border-radius:999px}
+  /* The footer's two lines sit above the pill at full scroll. */
+  .expedition-home.has-dock {padding-bottom:96px}
+}
+@media (max-height:480px) {.play-dock {padding-block:6px}.play-dock-go {height:44px}}
+@media (orientation: landscape) and (max-height:480px) {.play-dock {bottom:max(8px,env(safe-area-inset-bottom))}}
+
 /* ───────────────────────── Screen transitions ───────────────────────── */
 ::view-transition-old(root) {animation:screen-out .28s cubic-bezier(.4,0,1,1) both}
 ::view-transition-new(root) {animation:screen-in .42s cubic-bezier(0,0,.2,1) .06s both}
@@ -1017,7 +1328,9 @@ html.reduce-motion::view-transition-old(root),html.reduce-motion::view-transitio
 .dot-globe {display:block;pointer-events:none}
 .round-intro-globe {position:absolute;left:50%;top:44%;width:min(96vmin,820px);aspect-ratio:1;transform:translate(-50%,-50%);opacity:.6;animation:globe-in 1.4s var(--ease-smooth-out) backwards}
 @keyframes globe-in {from{opacity:0;transform:translate(-50%,-50%) scale(.82)}}
-.lobby-globe {position:absolute;top:-70px;right:-120px;width:min(440px,110vw);aspect-ratio:1;opacity:.55;animation:fade-in 1.2s var(--ease-out) backwards}
+/* Phones: pushed up and out, so only the top row can sit over it; the
+   invite card below is opaque. */
+.lobby-globe {position:absolute;top:-120px;right:-140px;width:min(440px,110vw);aspect-ratio:1;opacity:.45;animation:fade-in 1.2s var(--ease-out) backwards}
 @media (min-width: 900px) {.lobby-globe {top:50%;right:-9vw;width:min(600px,44vw);transform:translateY(-50%);opacity:.75}}
 /* A new photo arrives out of focus and pulls sharp (filter on the image only,
    never on text). */
@@ -1249,6 +1562,9 @@ html.reduce-motion::view-transition-old(root),html.reduce-motion::view-transitio
 .avatar-live.is-sleepy .av-zz text {animation:av-zz 3.2s ease-in-out infinite}
 .avatar-live.is-sleepy .av-zz text + text {animation-delay:1.6s}
 @keyframes av-zz {0%{opacity:0;transform:translate(0,4px)}25%{opacity:1}100%{opacity:0;transform:translate(5px,-8px)}}
+/* Reduce motion: the z's stay put instead of fading out after one short
+   run, so a sleeping bot still reads as asleep. */
+.reduce-motion .avatar-live.is-sleepy .av-zz text {animation:none!important}
 /* Surprised bots jolt; happy ones bounce their eyes. */
 .avatar-live.mood-surprised .av-look {animation:av-jolt .5s cubic-bezier(.34,1.56,.64,1)}
 @keyframes av-jolt {30%{transform:translate(var(--lx,0),calc(var(--ly,0px) - 2px)) scale(1.08)}}
@@ -1283,6 +1599,58 @@ button.duel-mode:hover .duel-mode-go {transform:translateX(4px);color:var(--colo
 .duel-mode.is-open .duel-mode-go {transform:rotate(180deg)}
 .duel-collapse {display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s var(--ease-out)}
 .duel-collapse.is-open {grid-template-rows:1fr}
+/* Settings on a phone held sideways: the title, the tabs and Close share one
+   row and the footer slims, so the choices get the height (88px before). */
+@media (orientation:landscape) and (max-height:500px) {
+  .settings-shell.settings-shell {display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"title tabs close" "body body body" "foot foot foot"}
+  .settings-shell > .settings-header {display:contents}
+  .settings-shell > .settings-header > div {grid-area:title;align-self:center;padding:10px 4px 10px 20px}
+  .settings-shell > .settings-header .eyebrow {display:none}
+  .settings-shell > .settings-header h2 {margin:0;font-size:20px;line-height:1.1;white-space:nowrap}
+  .settings-shell > .settings-header > button {grid-area:close;align-self:center;margin-right:10px}
+  .settings-shell > .settings-tabs {grid-area:tabs;align-self:center;margin:10px 8px 10px 12px}
+  .settings-shell > .settings-content {grid-area:body;padding-top:4px;padding-bottom:16px}
+  .settings-shell > .settings-footer {grid-area:foot;padding-top:8px;padding-bottom:8px}
+}
+/* Menu screens: back at the top left, two columns where the screen is wide.
+   DOM order is reading order, so keyboards and screen readers are unchanged. */
+@media (min-width:760px) {
+  .duel-lobby .lobby-frame {max-width:880px}
+  .duel-lobby .lobby-grid {display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px;align-items:start}
+  .duel-lobby .lobby-grid > .lobby-col:last-child {padding-top:28px}
+}
+/* Short screens (a phone on its side): start at the top, a smaller title,
+   so the name card and the first way to play are on the first screen. */
+@media (max-height:560px) {
+  .duel-lobby .lobby-frame {justify-content:flex-start;padding-top:max(1rem,env(safe-area-inset-top));padding-bottom:1rem}
+  .duel-lobby .lobby-title {font-size:2.25rem;line-height:2.5rem}
+  .duel-lobby .lobby-grid > .lobby-col:last-child {padding-top:0}
+}
+/* Create a room, or join with a code: a rule with words between the two. */
+.lobby-divider {display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--color-subtle)}
+.lobby-divider::before,.lobby-divider::after {content:"";flex:1;height:1px;background:var(--color-border)}
+/* The code cells and Join: Join under the cells on narrow phones, beside them from 400px. */
+.code-join {display:grid;gap:8px}
+.code-join-go {width:100%;height:48px}
+@media (min-width:400px) {.code-join {grid-template-columns:minmax(0,1fr) auto;align-items:center}.code-join-go {width:auto}}
+.join-pop {animation:tick-pop .5s cubic-bezier(.34,1.56,.64,1)}
+/* Six cells drawn under one real, see-through text field. */
+.code-field {position:relative;min-width:0;border-radius:12px}
+.code-field:focus-within {outline:2px solid var(--color-accent);outline-offset:3px}
+.code-cells {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.code-cell {display:grid;place-items:center;height:48px;border:1px solid var(--color-border);border-radius:10px;background:#0f0f0f;font:500 22px/1 var(--font-mono);font-variant-numeric:lining-nums tabular-nums;color:var(--color-fg);transition:border-color .15s}
+.code-cell.is-filled {border-color:#6a6a6a}
+.code-cell.is-next,.code-field.is-full .code-cell {border-color:var(--color-accent)}
+.code-cell.is-next::after {content:"";width:2px;height:20px;background:var(--color-accent);animation:code-caret 1s steps(1) infinite}
+@keyframes code-caret {50%{opacity:0}}
+.code-input {position:absolute;inset:0;width:100%;height:100%;padding:0 8px;border:0;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:transparent;font-size:16px;outline:none;cursor:text}
+.code-input::selection {background:transparent}
+/* Enter with a short code: the cells shake; with Reduce motion they flash red instead. */
+.code-field.is-short .code-cells {animation:atlas-shake .3s var(--ease-out)}
+.code-field.is-short.is-still .code-cells,.reduce-motion .code-field.is-short .code-cells {animation:none}
+.code-field.is-short.is-still .code-cell,.reduce-motion .code-field.is-short .code-cell {border-color:var(--color-danger)}
+.code-field.is-still .code-cell.is-next::after,.reduce-motion .code-cell.is-next::after {animation:none}
+@media (prefers-reduced-motion: reduce) {.code-field.is-short .code-cells,.code-cell.is-next::after {animation:none}.code-field.is-short .code-cell {border-color:var(--color-danger)}}
 .avatar-builder {display:flex;flex-direction:column;align-items:center;gap:12px}
 .avatar-builder-row {display:grid;justify-content:center;gap:8px}
 .avatar-builder-row:has(.avatar-shape) {grid-template-columns:repeat(4,44px)}
@@ -1704,16 +2072,184 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @media (max-width:359px) {.brand-lockup {font-size:16px;gap:7px}.brand-lockup>svg {width:22px}.expedition-nav nav {gap:4px}.nav-link {padding:12px 4px}}
 @media (max-width:340px) {.settings-tabs button svg {display:none}}
 
-/* Duel room. The code flips in letter by letter; the opponent's row slides
-   in with a burst when they sit down, a VS stamp lands between the two, and
-   Start pulses once both are here. */
-.room-code span {display:inline-block;animation:code-flip .5s cubic-bezier(.3,1.4,.5,1) backwards;animation-delay:calc(var(--i) * 70ms + 150ms);transform-origin:50% 60%}
+/* ── Settings: a picture on each choice, sliders that show their level ── */
+.settings-choice > .settings-choice-art {display:flex;align-items:flex-end;justify-content:flex-start;gap:3px;height:28px;margin-bottom:8px;color:var(--color-muted);transition:color .15s}
+.settings-choice.selected > .settings-choice-art {color:var(--color-accent)}
+/* The picture is not the tick: it keeps the card's colour and never pops. */
+.settings-choice > .settings-choice-art svg {color:inherit;animation:none}
+.settings-art-sparkle {align-self:flex-start}
+.settings-swatch,.settings-fit {position:relative;display:block;width:44px;height:28px;flex-shrink:0}
+.settings-swatch i,.settings-swatch b,.settings-fit i {position:absolute;display:block}
+/* Fixed colours on purpose: each swatch depicts its look, whichever is on. */
+.settings-swatch.is-classic {background:#151515;border:1px solid #3a3a3a;border-radius:6px}
+.settings-swatch.is-classic i {left:5px;top:5px;width:18px;height:3px;border-radius:2px;background:#f4f1e7}
+.settings-swatch.is-classic b {left:5px;bottom:5px;width:16px;height:6px;border-radius:999px;background:#ff5500}
+.settings-swatch.is-mono {background:#fff;border:1px solid #000}
+.settings-swatch.is-mono i {left:5px;top:5px;width:16px;height:6px;background:#000}
+.settings-swatch.is-mono b {left:5px;bottom:5px;width:6px;height:6px;background:#ff5500}
+/* A photo in a frame: filling it, or letterboxed with bars at the sides. */
+.settings-fit {border:1.5px solid currentColor;border-radius:4px;overflow:hidden}
+.settings-fit i {inset:0;overflow:hidden;background:linear-gradient(135deg,#ff550066,#5aa9ff66)}
+.settings-fit i::after {content:"";position:absolute;left:0;right:0;bottom:0;height:55%;background:currentColor;opacity:.45;clip-path:polygon(0 100%,0 70%,30% 20%,52% 60%,70% 35%,100% 80%,100% 100%)}
+.settings-fit.is-contain i {inset:3px 9px}
+.settings-choice small {font-size:12px}
+.settings-footer small {font-size:11px}
+/* The track fills up to the thumb; --fill is set on the input. This also
+   beats the plain grey line touch screens get (Touch targets, below). */
+.settings-volume input[type=range] {background:linear-gradient(to right,var(--color-accent) var(--fill,50%),#555 var(--fill,50%)) center/100% 6px no-repeat;border-radius:999px}
+/* Narrow phones: the music row stacks, text above a full-width button. */
+@media (max-width:420px) {.settings-toggle.settings-music {flex-direction:column;align-items:stretch;gap:12px}.settings-music > button {width:100%}}
+/* Short screens (320x568, a phone on its side): the header and footer slim
+   so the choices get the height (256px of content at 320x568 before). */
+@media (max-height:600px) {
+  .settings-shell.settings-shell {height:calc(100dvh - 1rem)}
+  .settings-header {padding:8px 10px 4px 16px}
+  .settings-header .eyebrow {display:none}
+  .settings-header h2 {font-size:17px;margin:0;white-space:nowrap}
+  .settings-tabs {margin:0 14px 6px;padding:3px;gap:3px}
+  .settings-tabs::before {left:3px;top:3px;bottom:3px;width:calc((100% - 15px) / 4);transform:translateX(calc(var(--tab-i,0) * (100% + 3px)))}
+  .settings-tabs button {min-height:36px}
+  /* 36px tabs with a 44px reach: the hit area runs into the space around. */
+  .settings-tabs button::after {content:"";position:absolute;inset:-4px 0}
+  .settings-footer {padding:6px 14px}
+  .settings-footer > span small {display:none}
+  .settings-footer button {min-height:40px}
+}
+@media (max-width:370px) {.settings-header h2 {font-size:22px;white-space:nowrap}.settings-footer>span {font-size:11px}}
+
+/* ── Map picker: a globe on every map, a chevron on the cities ── */
+.atlas-presets {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:420px) {.atlas-presets {grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* The card measures itself, so a narrow one stacks its globe on top. */
+.atlas-preset {position:relative;container-type:inline-size;min-height:64px;padding:8px 10px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:color-mix(in oklab,var(--color-bg) 40%,transparent);text-align:left;color:var(--color-muted);transition:border-color .15s,background .15s}
+.atlas-preset:hover {border-color:#7a7a7a}
+.atlas-preset.is-on {border-color:var(--color-accent);background:color-mix(in oklab,var(--color-accent) 15%,transparent);color:var(--color-fg)}
+.atlas-preset-body {display:flex;align-items:center;gap:10px;min-height:46px}
+.atlas-preset-art {position:relative;flex:none;width:48px;height:48px}
+.atlas-preset-globe {width:100%;height:100%;border-radius:50%}
+.atlas-preset-plus {position:absolute;right:-2px;bottom:-2px;display:grid;place-items:center;width:16px;height:16px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);box-shadow:0 0 0 2px var(--color-bg-elevated)}
+.atlas-preset-text {min-width:0}
+.atlas-preset-text strong {display:block;font-size:14px;font-weight:600;line-height:1.2;color:var(--color-fg)}
+.atlas-preset-text small {display:block;margin-top:2px;font-size:12px;line-height:1.35;color:var(--color-muted)}
+.atlas-preset-check {position:absolute;top:6px;right:6px;display:grid;place-items:center;width:16px;height:16px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);animation:tick-pop .5s cubic-bezier(.34,1.56,.64,1)}
+@container (max-width:150px) {.atlas-preset-body {flex-direction:column;align-items:flex-start;gap:6px}.atlas-preset-art {width:40px;height:40px}}
+@media (min-width:640px) {.atlas-preset-art {width:56px;height:56px}}
+.reduce-motion .atlas-preset-check {animation:none}
+.atlas-cities {border:1px solid var(--color-border);border-radius:12px;padding:0 12px}
+.atlas-cities[open] {padding-bottom:12px}
+.atlas-cities summary {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;cursor:pointer;list-style:none;font-size:14px;color:var(--color-muted)}
+.atlas-cities summary::-webkit-details-marker {display:none}
+.atlas-cities summary:hover {color:var(--color-fg)}
+.atlas-cities summary svg {flex:none;transition:transform .2s var(--ease-out)}
+.atlas-cities[open] summary svg {transform:rotate(180deg)}
+.reduce-motion .atlas-cities summary svg {transition:none}
+.atlas-cities .atlas-search {margin-top:2px}
+
+/* ── Lobbies: the setup as a card you can tap ── */
+.setup-card .setup-card-art {background:none;overflow:visible}
+.setup-card-globe {width:44px;height:44px;border-radius:50%}
+/* The map is the news here: it wraps to a second line before it is cut. */
+.setup-card-map {display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:14px;font-weight:600;line-height:1.3}
+.setup-card-detail {display:block;margin-top:2px;font-size:12px;line-height:1.4;color:var(--color-muted)}
+.setup-card-change {display:flex;align-items:center;gap:6px;flex:none;font-size:13px;color:var(--color-muted);transition:color .2s}
+button.setup-card:hover .setup-card-change {color:var(--color-accent)}
+@media (max-width:359px) {.setup-card-change > span {display:none}}
+.setup-card-note {margin-top:6px;text-align:center;font-size:12px;color:var(--color-subtle)}
+
+/* ── Rooms (duel and party): one invite card ── */
+/* Opaque, so the turning globe never shows through the code or the words. */
+.invite-card {margin-top:10px;padding:14px;border:1px solid var(--color-border);border-radius:18px;background:var(--color-bg-elevated)}
+.invite-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.invite-label {font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--color-subtle)}
+.invite-copy-code {position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--color-border);font-size:12px;color:var(--color-muted);transition:color .15s,border-color .15s}
+/* An invisible 44px hit area around the 32px pill. */
+.invite-copy-code::after {content:"";position:absolute;inset:-6px}
+.invite-copy-code:hover {color:var(--color-fg);border-color:#676767}
+.invite-copy-code.is-copied {color:var(--color-accent);border-color:color-mix(in oklab,var(--color-accent) 60%,transparent)}
+/* The code on six board tiles. Plex Mono's lining digits keep 9, 5 and 4 on
+   the line, where the display face's old-style ones dropped below it. */
+.room-code {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-width:372px;margin:8px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.room-code span {position:relative;display:grid;place-items:center;aspect-ratio:5/6;border:1px solid var(--color-border);border-radius:10px;background:#0f0f0f;font-family:var(--font-mono);font-weight:500;font-size:clamp(24px,8.4vw,36px);line-height:1;font-variant-numeric:lining-nums tabular-nums;color:var(--color-fg);transition:border-color .2s;animation:code-flip .5s cubic-bezier(.3,1.4,.5,1) backwards;animation-delay:calc(var(--i) * 70ms + 150ms);transform-origin:50% 60%}
+/* The split-flap seam across each tile. */
+.room-code span::after {content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#00000080}
+.room-code b {display:block;font-weight:inherit}
+.room-code:hover span {border-color:#676767}
+/* Copied: the tiles light up and tick in turn. The tick is on the letter,
+   not the tile, so the tile's flip-in never replays when it ends. */
+.room-code.is-copied span {border-color:var(--color-accent)}
+.room-code.is-copied b {animation:code-tick .3s var(--ease-out) backwards;animation-delay:calc(var(--i) * 30ms)}
 @keyframes code-flip {0%{opacity:0;transform:perspective(300px) rotateX(-90deg)}100%{opacity:1;transform:none}}
-.lobby-player {animation:lobby-seat-in .55s cubic-bezier(.34,1.4,.64,1) backwards;background:color-mix(in oklab,var(--color-bg) 70%,transparent)}
+@keyframes code-tick {40%{transform:translateY(-4px)}}
+/* Reduce motion: the tiles are simply there (a delayed flip would still
+   hide them for half a second), and copying lights them without a tick. */
+.reduce-motion .room-code span,.reduce-motion .room-code b {animation:none!important}
+@media (prefers-reduced-motion: reduce) {.room-code span,.room-code b {animation:none}}
+.invite-helper {margin-top:10px;font-size:13px;line-height:1.5;color:var(--color-muted)}
+/* Two actions side by side where they fit, stacked on the narrowest phones. */
+.invite-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
+.invite-actions button {padding-inline:12px}
+.invite-actions.is-single {grid-template-columns:1fr}
+.invite-url {margin-top:10px;font:500 12px/1.4 var(--font-mono);color:var(--color-subtle);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:all;-webkit-user-select:all}
+/* The QR code: behind a button on phones, beside the code on wide screens.
+   Always black on a white tile, in both looks. */
+.invite-qr-fold {margin-top:4px;text-align:center}
+.invite-qr-toggle {color:var(--color-muted)}
+.invite-qr-toggle[aria-expanded=true] {color:var(--color-fg)}
+.invite-qr-big,.invite-qr-side {display:grid;justify-items:center;gap:8px;margin:0}
+.invite-qr-big {padding:6px 0 4px}
+.qr-code {display:block;box-sizing:content-box;padding:8px;border-radius:10px;background:#fff}
+.invite-qr-big .qr-code {width:200px;height:200px}
+.invite-qr-big figcaption {font-size:12px;color:var(--color-muted)}
+.invite-qr-side {display:none}
+.invite-qr-side figcaption {font-size:11px;letter-spacing:.04em;color:var(--color-muted)}
+@media (max-height:500px) {.invite-qr-big .qr-code {width:160px;height:160px}}
+/* Wide screens: the room widens and the code sits beside the tiles, for a
+   party on a laptop or a TV with friends holding phones. */
+@media (min-width:900px) and (min-height:561px) {
+  .room-column {max-width:640px}
+  /* The globe starts past the wider column's edge, so no word sits on it. */
+  .room-page .lobby-globe {left:calc(50% + 340px);right:auto}
+  .invite-card.has-qr {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;align-items:center}
+  .invite-qr-side {display:grid}
+  .invite-qr-fold {display:none}
+}
+.room-eyebrow {margin-top:14px}
+.room-players-head {margin-top:28px}
+/* A phone on its side: the invite beside the seats, so Start and who has
+   arrived are on the first screen too. The globe moves behind the card. */
+@media (min-width:700px) and (max-height:560px) {
+  .room-column {max-width:820px}
+  .room-body {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+  .room-players-head {margin-top:12px}
+  .room-code {max-width:300px}
+  .lobby-globe {top:auto;right:auto;bottom:-230px;left:-190px;transform:none;opacity:.35}
+  .party-room-foot {margin-top:12px}
+  .room-body .party-roster {grid-template-columns:minmax(0,1fr)}
+}
+/* The setup line under the seats, the same in both rooms. */
+.room-setup {margin-top:14px;text-align:center;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--color-subtle)}
+/* Somebody typed a code nobody hosts: it may be the wrong one. */
+.room-notice {margin-top:12px;padding:10px 12px 6px;border:1px solid color-mix(in oklab,var(--color-accent) 40%,transparent);border-radius:12px;background:color-mix(in oklab,var(--color-accent) 8%,transparent);font-size:13px;line-height:1.5;color:var(--color-fg);animation:room-notice-in .4s var(--ease-out) backwards}
+.room-notice-retry {margin:4px 0 0 -8px;color:var(--color-accent)}
+@keyframes room-notice-in {from{opacity:0;transform:translateY(-6px)}}
+/* Start while the room waits: a readable dashed label and three dots that
+   fade in turn, not a dim orange block that looks broken. */
+.is-waiting:disabled,.is-waiting {background:var(--color-bg-subtle);color:var(--color-muted);border:1px dashed var(--color-border);opacity:1}
+.wait-dots {display:inline-flex;align-items:center;gap:4px;margin-left:2px}
+.wait-dots i {width:4px;height:4px;border-radius:999px;background:currentColor;animation:wait-dot 1.2s ease-in-out infinite}
+.wait-dots i:nth-child(2) {animation-delay:.15s}
+.wait-dots i:nth-child(3) {animation-delay:.3s}
+@keyframes wait-dot {0%,60%,100%{opacity:.25}30%{opacity:1}}
+.reduce-motion .wait-dots i {animation:none!important;opacity:.6}
+@media (prefers-reduced-motion: reduce) {.wait-dots i {animation:none;opacity:.6}}
+/* Duel seats: the party's seats, one column; the rival's row slides in with
+   a burst when they sit down, and a VS stamp lands between the two. */
+.duel-seats {display:grid;gap:12px}
+.party-seat-avatar {position:relative;display:inline-flex;flex:none}
+.duel-seats .party-seat + .party-seat:not(.is-empty) {animation:lobby-seat-in .55s cubic-bezier(.34,1.4,.64,1) backwards}
+.duel-seats .party-seat + .party-seat:not(.is-empty) .party-seat-avatar::after {content:"";position:absolute;inset:-4px;border-radius:999px;border:2px solid var(--color-accent);opacity:0;pointer-events:none;animation:splash-ring 1s var(--ease-out) .25s 2 both}
 @keyframes lobby-seat-in {from{opacity:0;transform:translateX(36px) scale(.94)}}
-.lobby-player-avatar {position:relative;display:inline-flex}
-.lobby-player + .lobby-player .lobby-player-avatar::after {content:"";position:absolute;inset:-4px;border-radius:999px;border:2px solid var(--color-accent);opacity:0;pointer-events:none;animation:splash-ring 1s var(--ease-out) .25s 2 both}
-.lobby-vs {position:absolute;right:18px;top:50%;z-index:1;display:grid;place-items:center;width:42px;height:42px;margin-top:-21px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);font-family:var(--font-display);font-size:15px;font-weight:800;letter-spacing:.02em;box-shadow:0 0 0 4px var(--color-bg),0 0 22px color-mix(in oklab,var(--color-accent) 55%,transparent);animation:vs-slam .6s .2s cubic-bezier(.2,1.6,.4,1) backwards}
+.lobby-vs {position:absolute;right:50%;top:50%;margin-right:-21px;z-index:1;display:grid;place-items:center;width:42px;height:42px;margin-top:-21px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);font-family:var(--font-display);font-size:15px;font-weight:800;letter-spacing:.02em;box-shadow:0 0 0 4px var(--color-bg),0 0 22px color-mix(in oklab,var(--color-accent) 55%,transparent);animation:vs-slam .6s .2s cubic-bezier(.2,1.6,.4,1) backwards}
 @keyframes vs-slam {0%{opacity:0;transform:scale(2.6) rotate(-20deg)}60%{opacity:1;transform:scale(.9) rotate(4deg)}100%{transform:none}}
 .start-ready {animation:atlas-pulse-ready 1.8s var(--ease-out) .6s 3}
 .is-copied svg {animation:tick-pop .5s cubic-bezier(.34,1.56,.64,1);color:var(--color-accent)}
@@ -1806,12 +2342,6 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .reduce-motion .reveal-rule {animation:none}
 @media (prefers-reduced-motion: reduce) {.reveal-rule {animation:none}}
 /* Home: the Country Streak row under the maps. */
-.streak-strip {display:flex;align-items:center;gap:14px;margin-top:18px;padding:14px 16px;border:1px solid var(--color-border);border-radius:11px;background:linear-gradient(120deg,#2f2f2f99,#26262680)}
-.streak-strip-icon {display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;border:1px solid #6e6e6e;border-radius:50%;color:var(--color-accent)}
-.streak-strip strong {display:block;font-family:var(--font-display);font-size:17px;font-weight:600;letter-spacing:-.3px}
-.streak-strip small {display:block;margin-top:2px;font-size:12px;line-height:1.5;color:var(--color-muted)}
-.streak-strip button {flex-shrink:0;gap:10px;border-radius:9px;font-size:13px}
-@media (max-width:600px) {.streak-strip {flex-wrap:wrap;gap:12px;padding:13px}.streak-strip button {width:100%}}
 /* ── Career: the level badge, medals and the results card ── */
 .level-badge {display:inline-grid;place-items:center;flex:none;min-width:30px;height:30px;padding:0 6px;font-family:var(--font-display);font-size:13px;font-weight:700;line-height:1;color:#2a1a00;background:linear-gradient(160deg,#ffd166,#ff9f1a);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font-variant-numeric:tabular-nums}
 .level-badge.is-up {animation:level-pop .6s cubic-bezier(.34,1.56,.64,1)}
@@ -1853,14 +2383,13 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .career-hero-avatar {position:relative;flex:none}
 .career-hero-badge {position:absolute;right:-6px;bottom:-4px;min-width:30px;height:30px}
 .career-hero-title {margin-top:6px;font-size:14px;color:var(--color-accent);font-weight:600}
-.career-xp-fill {transition:transform 1s cubic-bezier(.2,.8,.2,1) .3s}
 .career-heading {display:flex;align-items:baseline;gap:8px;font-size:11px;text-transform:uppercase;letter-spacing:.2em;color:var(--color-subtle)}
 .career-count {font-size:12px;letter-spacing:.05em;color:var(--color-muted)}
-.career-records {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
-.career-records > div {padding:12px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#1f1f1fcc}
+/* Records wrap as a row of equal cards, so the last row is always full. */
+.career-records {display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.career-records > div {flex:1 1 130px;padding:12px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#1f1f1fcc}
 .career-records dt {font-size:12px;color:var(--color-subtle)}
 .career-records dd {margin-top:4px;font-family:var(--font-display);font-size:20px;line-height:1.1}
-@media (min-width:640px) {.career-records {grid-template-columns:repeat(3,minmax(0,1fr))}}
 .career-medals {display:grid;gap:8px;margin-top:10px}
 @media (min-width:640px) {.career-medals {grid-template-columns:1fr 1fr}}
 .career-medals li {display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--color-border);border-radius:14px;background:#1f1f1fcc}
@@ -1869,11 +2398,60 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .career-medals strong {display:block;font-size:14px;font-weight:600}
 .career-medals small {display:block;margin-top:1px;font-size:12px;line-height:1.4;color:var(--color-muted)}
 .career-medals .career-medal-when {color:var(--color-accent)}
-.career-nations {display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.career-nations li {display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border:1px solid var(--color-border);border-radius:999px;font-size:12px;color:var(--color-fg)}
-.career-nations b {padding:1px 5px;border-radius:6px;font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--color-accent-fg);background:var(--color-accent)}
-.reduce-motion .career-xp-fill {transition:none}
-@media (prefers-reduced-motion: reduce) {.career-xp-fill {transition:none}}
+/* The level as a ring round the bot: track, then the arc sweeping in. */
+.career-ring {position:relative;display:grid;place-items:center;width:104px;height:104px}
+.career-ring-svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.career-ring circle {fill:none;stroke-width:5}
+.career-ring-track {stroke:color-mix(in oklab,var(--color-fg) 12%,transparent)}
+.career-ring-arc {stroke:var(--color-accent);stroke-linecap:round;transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1) .3s}
+.career-ring .avatar {width:72px;height:72px}
+.career-hero-avatar .career-hero-badge {right:-2px;bottom:2px}
+@media (min-width:640px) {.career-ring {width:128px;height:128px}.career-ring .avatar {width:88px;height:88px}}
+/* The eight titles as a route: a line of dots filled up to where you are.
+   A phone scrolls it sideways; from 640px all eight fit. */
+.career-ranks {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(84px,1fr);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:14px -20px 0;padding:12px 20px 4px}
+.career-ranks::-webkit-scrollbar {display:none}
+.career-ranks li {position:relative;display:grid;justify-items:center;align-content:start;gap:4px;text-align:center;scroll-snap-align:center}
+.career-ranks li::before {content:"";position:absolute;top:7px;left:-50%;right:50%;height:2px;background:var(--color-border)}
+.career-ranks li:first-child::before {display:none}
+.career-ranks li.is-reached::before {background:var(--color-accent)}
+.career-rank-dot {position:relative;z-index:1;display:grid;place-items:center;width:16px;height:16px}
+.career-rank-dot::before {content:"";width:11px;height:11px;border-radius:50%;border:1.5px solid var(--color-border);background:var(--color-bg)}
+.is-reached .career-rank-dot::before {width:12px;height:12px;border:0;background:var(--color-accent)}
+.is-current .career-rank-dot::before {width:16px;height:16px}
+.is-current .career-rank-dot::after {content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--color-accent);animation:dot-ping 2.4s var(--ease-out) infinite}
+.career-rank-name {font-size:12px;font-weight:600;line-height:1.2;color:var(--color-subtle);white-space:nowrap}
+.is-reached .career-rank-name {color:var(--color-muted)}
+.is-current .career-rank-name {color:var(--color-fg)}
+.career-rank-level {font-family:var(--font-mono);font-size:10px;color:var(--color-subtle)}
+@media (min-width:640px) {.career-ranks {grid-auto-columns:minmax(0,1fr);overflow:visible;margin:14px 0 0;padding:12px 0 4px}.career-rank-name {font-size:11.5px}}
+.career-route-line {margin-top:8px;font-size:13px;color:var(--color-muted)}
+.reduce-motion .is-current .career-rank-dot::after {animation:none;opacity:.6}
+/* Medals: a shelf of every disc, then the groups. Locked medals that count
+   toward a number show how far they have got. */
+.career-shelf {display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.career-shelf li {display:grid;place-items:center;width:24px;height:24px}
+.career-shelf .medal-disc {box-shadow:inset 0 0 0 1px #ffffff55,0 2px 6px #0006}
+.career-shelf-empty {width:24px;height:24px;border-radius:50%;border:1.5px solid var(--color-border)}
+.career-subheading {margin-top:20px}
+.medal-count {flex:none;align-self:center;font-family:var(--font-mono);font-size:12px;color:var(--color-muted)}
+.medal-progress {display:block;height:3px;margin-top:8px;border-radius:999px;background:color-mix(in oklab,var(--color-fg) 12%,transparent);overflow:hidden}
+.medal-progress i {display:block;height:100%;border-radius:inherit;background:var(--color-accent);transform-origin:left;transition:transform .6s cubic-bezier(.2,.8,.2,1) .5s}
+.career-more {display:none}
+@media (max-width:639px) {
+  .career-more {display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:16px;border:1px solid var(--color-border);border-radius:12px;font-size:14px;color:var(--color-fg)}
+  .career-more svg {transition:transform .2s var(--ease-out)}
+  .career-more[aria-expanded=true] svg {transform:rotate(180deg)}
+  .career-rest:not(.is-open) {display:none}
+}
+/* Countries as passport stamps, smaller than the results' and landing in turn. */
+.career-stamps {margin-top:12px}
+.career-stamps .passport-stamp {min-width:76px;padding:7px 10px;animation:stamp-in .5s cubic-bezier(.2,1.4,.4,1) backwards;animation-delay:calc(.5s + min(var(--i,0),16) * 60ms)}
+.career-stamps .passport-code {font-size:18px}
+.career-stamps.is-empty .passport-stamp {--ink:var(--color-subtle);border-style:dashed;box-shadow:none;opacity:1;animation:none}
+.reduce-motion .career-ring-arc,.reduce-motion .medal-progress i,.reduce-motion .career-more svg {transition:none}
+.reduce-motion .career-stamps .passport-stamp {animation:none}
+@media (prefers-reduced-motion: reduce) {.career-ring-arc,.medal-progress i {transition:none}.career-stamps .passport-stamp,.is-current .career-rank-dot::after {animation:none}}
 /* Home: Career in the header, with the level badge. */
 .nav-career .level-badge {min-width:24px;height:24px;font-size:11px}
 @media (max-width:480px) {.nav-career-label {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
@@ -1882,6 +2460,41 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @keyframes pause-in {from{opacity:0}}
 .reduce-motion .pause-cover {animation:none}
 @media (prefers-reduced-motion: reduce) {.pause-cover {animation:none}}
+/* The pause looks like the game, stopped: the clock where it froze and the
+   player's bot asleep beside it. It never moves; only the bot breathes. */
+.pause-hero {display:flex;align-items:center;justify-content:center;gap:16px;height:104px;margin-bottom:8px}
+.pause-clock {position:relative;display:grid;place-items:center;width:88px;height:88px;flex-shrink:0}
+.pause-clock svg {position:absolute;inset:0}
+.pause-clock circle {fill:none;stroke-width:6}
+.pause-clock-track {stroke:var(--color-border)}
+.pause-clock-arc {stroke:var(--color-accent);stroke-linecap:round}
+.pause-clock-num {position:relative;display:flex;flex-direction:column;align-items:center;font-family:var(--font-display);font-size:30px;line-height:1;font-variant-numeric:lining-nums tabular-nums}
+.pause-clock-num small {margin-top:3px;font-family:var(--font-sans);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--color-muted)}
+.pause-facts {display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pause-facts li {padding:4px 10px;border:1px solid var(--color-border);border-radius:999px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--color-fg)}
+.pause-note {margin-top:8px;font-size:13px;color:var(--color-muted)}
+/* Esc is news only to a keyboard; touch screens never show it. */
+.pause-esc {display:none}
+@media (hover:hover) and (pointer:fine) {.pause-esc {display:block}}
+/* A short screen (a phone on its side) keeps the words and the buttons,
+   and the two answers to Leave sit side by side so the panel still fits. */
+@media (max-height:479px) {.pause-hero,.pause-esc {display:none}.pause-facts {margin-top:8px}.leave-confirm:not(.is-bar) .leave-confirm-actions {grid-template-columns:1fr 1fr}}
+/* Leave, asked first: stay is the primary, leaving an outline in danger. */
+.leave-confirm-text {font-size:14px;line-height:1.5;color:var(--color-muted)}
+.leave-confirm-text strong {display:block;font-size:16px;font-weight:600;color:var(--color-fg)}
+.leave-confirm-actions {display:grid;gap:8px;margin-top:12px}
+.leave-confirm .leave-confirm-go {border:1px solid var(--color-danger);color:var(--color-danger);background:transparent}
+/* Hover only where there is one: a tap would leave the tint stuck. */
+@media (hover:hover) {.leave-confirm .leave-confirm-go:hover {background:color-mix(in oklab,var(--color-danger) 12%,transparent);color:#ff6a6a}}
+.leave-confirm {animation:pane-in .24s var(--ease-out)}
+.reduce-motion .leave-confirm {animation:none}
+/* In the Settings footer: the question beside Stay and Leave, wrapping
+   onto its own line where the footer is narrow. */
+.settings-footer.is-asking {display:block}
+.leave-confirm.is-bar {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.leave-confirm.is-bar .leave-confirm-text {flex:1 1 220px;min-width:0;font-size:12px}
+.leave-confirm.is-bar .leave-confirm-text strong {display:inline;font-size:14px}
+.leave-confirm.is-bar .leave-confirm-actions {display:flex;margin-top:0;margin-left:auto}
 /* Home header on phones: icons only (labels stay for screen readers). */
 .nav-help-icon {display:none}
 @media (max-width:480px) {
@@ -1889,7 +2502,15 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
   .nav-help-label {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .expedition-nav nav {gap:6px}
   .expedition-nav .nav-link {padding:10px 6px}
+  /* The question mark is the only way into How to play on a phone: a 36px
+     button with an invisible 44px reach (see .hit-44). */
+  .expedition-nav .nav-help {position:relative;justify-content:center;min-width:36px;min-height:44px;padding:0}
+  .nav-help::after {content:"";position:absolute;inset:0 -4px}
 }
+/* 320px: tighter spacing keeps the wordmark clear of the help button's reach. */
+@media (max-width:359px) {.expedition-nav nav {gap:3px}}
+/* Links beside a section title reach 44px too. */
+.section-heading .nav-link {min-height:44px}
 /* ── How to play: steps with small looping animations ── */
 .tut-progress {display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .tut-progress i {height:3px;border-radius:2px;background:var(--color-border);overflow:hidden;position:relative}
@@ -1937,10 +2558,12 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .tut-ways {display:grid;align-content:center;gap:8px;padding:0 18px}
 .tut-ways span {display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--color-border);border-radius:12px;font-size:14px;font-weight:600;background:#262626;animation:medal-in .5s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(.15s + var(--i) * .18s)}
 .tut-ways svg {color:var(--color-accent)}
-/* Four rows in the step's 150 px: a little tighter than three needed. */
-.tut-ways {gap:6px}
-.tut-ways span {padding:5px 12px;font-size:13px}
-.tut-ways svg {width:18px;height:18px}
+/* Four rows in the step's 150 px, with room above and below so the list
+   never looks cut off by the frame. */
+.tut-ways {gap:5px;padding:12px 18px}
+.tut-ways span {height:26px;padding:0 10px;font-size:12.5px}
+.tut-ways svg {flex:none;width:16px;height:16px}
+.tut-lede {margin-top:4px;font-size:13px;color:var(--color-muted)}
 .tut-rules summary {cursor:pointer;font-size:13px;color:var(--color-muted)}
 .tut-rules summary:hover {color:var(--color-fg)}
 .tut-rules dl {display:grid;gap:10px;margin-top:10px}
@@ -1950,14 +2573,13 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @media (prefers-reduced-motion: reduce) {.tut-art *,.tut-step,.tut-progress i::after {animation:none!important}}
 .reduce-motion .tut-line line {stroke-dashoffset:0}
 @media (prefers-reduced-motion: reduce) {.tut-line line {stroke-dashoffset:0}}
-/* Home: the streak's flame flickers; the level badge catches the light now and then. */
-.streak-strip-icon svg {transform-origin:50% 85%;animation:flame-flicker 1.8s ease-in-out infinite}
+/* Flames flicker (the Country Streak tile); the level badge catches the light now and then. */
 @keyframes flame-flicker {0%,100%{transform:none}25%{transform:scale(1.08,.94) rotate(-4deg)}50%{transform:scale(.95,1.07) rotate(3deg)}75%{transform:scale(1.04) rotate(-1deg)}}
 .nav-career .level-badge {position:relative;overflow:hidden}
 .nav-career .level-badge::after {content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffffaa 50%,transparent 70%);transform:translateX(-130%);animation:badge-glint 5s 1.2s ease-in-out infinite}
 @keyframes badge-glint {0%,72%{transform:translateX(-130%)}92%,100%{transform:translateX(130%)}}
-.reduce-motion .streak-strip-icon svg,.reduce-motion .nav-career .level-badge::after {animation:none}
-@media (prefers-reduced-motion: reduce) {.streak-strip-icon svg,.nav-career .level-badge::after {animation:none}}
+.reduce-motion .nav-career .level-badge::after {animation:none}
+@media (prefers-reduced-motion: reduce) {.nav-career .level-badge::after {animation:none}}
 .tut-step {min-height:calc(150px + 10rem)}
 /* The points a step took fall away from the pot. */
 .pot {position:relative}
@@ -2164,8 +2786,6 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .party-seat.is-empty {border-style:dashed;color:var(--color-muted);background:transparent;animation:none}
 .party-seat-tag {color:var(--color-muted)}
 .party-seat-host {display:inline-flex;align-items:center;gap:4px;flex:none;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;color:#2a1a00;background:linear-gradient(100deg,#ffd166,#ffb21a)}
-.party-setup {display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:100%;font-size:12px;color:var(--color-muted)}
-.party-setup:hover {color:var(--color-fg)}
 /* The table: rank, who, this round, total, and who moved. */
 .party-board {display:grid;gap:4px;text-align:left}
 .party-row {display:grid;grid-template-columns:1.6em auto minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--color-border);border-radius:12px;font-size:13px;background:#1b1b1bcc;animation:party-row .45s cubic-bezier(.2,.9,.3,1) backwards;animation-delay:calc(var(--i,0) * 70ms)}
@@ -2273,12 +2893,6 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @media (max-width:400px) {.party-hud-total {display:none}}
 /* The smallest phones: the clock needs the room more than your face does. */
 @media (max-width:360px) {.party-hud > :first-child {display:none}.party-hud {padding-left:10px;gap:6px}.party-hud-rank span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
-/* Home: the Party row sits under Country Streak; its icon gives a little shake. */
-.party-strip {margin-top:10px}
-.party-strip .streak-strip-icon svg {animation:party-pop 2.6s ease-in-out infinite;transform-origin:30% 80%}
-@keyframes party-pop {0%,70%,100%{transform:none}78%{transform:rotate(-14deg) scale(1.1)}86%{transform:rotate(10deg) scale(1.12)}94%{transform:rotate(-4deg)}}
-.reduce-motion .party-strip .streak-strip-icon svg {animation:none}
-@media (prefers-reduced-motion: reduce) {.party-strip .streak-strip-icon svg {animation:none}}
 
 /* ───────────────────────── Live round: the dock ─────────────────────────
    The guess map carries what a player needs while their eyes are on it: the

@@ -74,7 +74,7 @@ await page.addInitScript(() => {
   if (sessionStorage.getItem("smoke-seeded")) return;
   localStorage.setItem(
     "atlas-duel-settings-v3",
-    JSON.stringify({ displayName: "Smoke", namePrompted: true, avatarId: "atlas", matchLength: "escape" }),
+    JSON.stringify({ displayName: "Smoke", namePrompted: true, tutorialSeen: true, avatarId: "atlas", matchLength: "escape" }),
   );
   sessionStorage.setItem("smoke-seeded", "1");
 });

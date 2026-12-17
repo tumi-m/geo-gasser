@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 import {
   applyRegion,
   ATLAS_PRESETS,
@@ -17,15 +18,23 @@ import {
 } from "@/lib/game";
 import { cn, plural } from "@/lib/utils";
 import { useMono } from "@/lib/theme";
+import { DotGlobe } from "@/components/motion/dot-globe";
+import { globeThumbForAtlas } from "@/components/motion/globe-presets";
+
+// Each map's globe, worked out once: they never change.
+const THUMBS = Object.fromEntries(ATLAS_PRESETS.map((p) => [p.id, globeThumbForAtlas(p.id)]));
 
 export function AtlasPicker({
   value,
   onChange,
   compact,
+  reducedMotion,
 }: {
   value: AtlasSpec;
   onChange: (next: AtlasSpec) => void;
   compact?: boolean;
+  /** Every globe stays still; otherwise only the chosen map's turns. */
+  reducedMotion?: boolean;
 }) {
   const mono = useMono();
   const [cityQuery, setCityQuery] = useState("");
@@ -42,49 +51,51 @@ export function AtlasPicker({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3">
-        {ATLAS_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() =>
-              onChange(
-                p.id === "custom"
-                  ? { preset: "custom", nations: spec.nations }
-                  : sanitizeAtlas({ preset: p.id }),
-              )
-            }
-            className={
-              mono
-                ? cn(
-                    "min-h-11 border px-3 py-2 text-left transition-colors duration-[120ms]",
-                    spec.preset === p.id
-                      ? "border-rule bg-accent text-accent-fg"
-                      : "border-rule bg-bg text-fg hover:bg-bg-subtle",
-                  )
-                : cn(
-                    "min-h-11 rounded-[var(--radius-md)] border px-3 py-2 text-left transition-colors",
-                    spec.preset === p.id ? "border-accent bg-accent/15 text-fg" : "border-border bg-bg/40 text-muted",
-                  )
-            }
-          >
-            <span className={cn("block text-sm leading-tight", mono ? "font-bold" : "font-medium text-fg")}>
-              {p.label}
-            </span>
-            <span
-              className={
-                mono
-                  ? cn(
-                      "mt-0.5 block font-mono text-[10px] leading-snug",
-                      spec.preset === p.id ? "text-accent-fg" : "text-muted",
-                    )
-                  : "mt-0.5 block text-[11px] leading-snug text-muted"
+      {/* Each map shows where it is: a still globe turned to its region.
+          Only the chosen map's globe moves, so six canvases cost one. */}
+      <div className="atlas-presets" role="group" aria-label="Map">
+        {ATLAS_PRESETS.map((p) => {
+          const on = spec.preset === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={on}
+              className={cn("atlas-preset", on && "is-on")}
+              onClick={() =>
+                onChange(
+                  p.id === "custom"
+                    ? { preset: "custom", nations: spec.nations }
+                    : sanitizeAtlas({ preset: p.id }),
+                )
               }
             >
-              {p.hint}
-            </span>
-          </button>
-        ))}
+              <span className="atlas-preset-body">
+                <span className="atlas-preset-art" aria-hidden="true">
+                  <DotGlobe
+                    className="atlas-preset-globe"
+                    reducedMotion={reducedMotion || !on}
+                    {...THUMBS[p.id]}
+                  />
+                  {p.id === "custom" && (
+                    <span className="atlas-preset-plus">
+                      <Plus size={11} strokeWidth={3} />
+                    </span>
+                  )}
+                </span>
+                <span className="atlas-preset-text">
+                  <strong>{p.label}</strong>
+                  <small>{p.hint}</small>
+                </span>
+              </span>
+              {on && (
+                <span className="atlas-preset-check" aria-hidden="true">
+                  <Check size={11} strokeWidth={3} />
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
       {custom ? (
         <div className={mono ? "border border-rule bg-bg p-3" : "rounded-[var(--radius-md)] border border-border bg-bg/50 p-3"}>
@@ -114,7 +125,11 @@ export function AtlasPicker({
               );
             })}
           </div>
-          <p className="mt-3 text-[11px] uppercase tracking-wider text-subtle">Countries</p>
+          {/* The numbers have a heading of their own: places a match can deal. */}
+          <p className="mt-3 flex justify-between text-[11px] uppercase tracking-wider text-subtle">
+            <span>Countries</span>
+            <span aria-hidden="true">Places</span>
+          </p>
           <div className="mt-2 grid max-h-48 grid-cols-2 gap-1 overflow-y-auto sm:grid-cols-3">
             {Object.keys(NATION_LABEL)
               .filter((code) => counts[code])
@@ -139,15 +154,22 @@ export function AtlasPicker({
                     )}
                   >
                     <span className="truncate">{nationLabel(code)}</span>
-                    <span className={cn("tabular text-[10px]", mono ? "font-mono" : "text-subtle")}>{counts[code]}</span>
+                    <span className={cn("tabular text-[11px]", mono ? "font-mono" : "text-subtle")}>
+                      <span aria-hidden="true">{counts[code]}</span>
+                      <span className="sr-only">, {plural(counts[code], "place")}</span>
+                    </span>
                   </button>
                 );
               })}
           </div>
         </div>
       ) : null}
-      <details className={cn("mt-3 border p-3", mono ? "border-rule" : "rounded-xl border-border")}>
-        <summary className="cursor-pointer text-sm text-muted">Choose cities {spec.cities?.length ? `(${spec.cities.length})` : "· optional"}</summary>
+      <details className="atlas-cities mt-3">
+        {/* A chevron that turns, in place of the browser's triangle. */}
+        <summary>
+          <span>Choose cities {spec.cities?.length ? `(${spec.cities.length})` : "· optional"}</span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </summary>
         <input className="atlas-search" aria-label="Find a city" placeholder="Find a city…" value={cityQuery} onChange={e=>setCityQuery(e.target.value)}/>
         <div className="mt-3 flex max-h-44 flex-wrap gap-2 overflow-y-auto">
           <button type="button" className={cn("city-chip", !spec.cities?.length && "selected")} onClick={()=>onChange({...spec,cities:undefined})}>All cities</button>

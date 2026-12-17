@@ -54,6 +54,9 @@ export function DotGlobe({
   spin = 7,
   tilt = 18,
   reducedMotion,
+  paused,
+  zoom = 1,
+  markerScale = 1,
 }: {
   className?: string;
   /** Turn to face this point; without it the globe keeps spinning. */
@@ -65,13 +68,22 @@ export function DotGlobe({
   spin?: number;
   tilt?: number;
   reducedMotion?: boolean;
+  /** Holds the last frame, e.g. while a dialog's blurred backdrop covers it. */
+  paused?: boolean;
+  /**
+   * Above 1, a close-up: the globe is drawn this much larger, seen through a
+   * round window the size of the canvas (a country in a map thumbnail).
+   */
+  zoom?: number;
+  /** Shrinks the place markers, which crowd a thumbnail at full size. */
+  markerScale?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Classic paints a lit planet with glowing places; Mono a technical
   // drawing in the page's own ink with square markers.
   const mono = useMono();
-  const propsRef = useRef({ focus, places, arcs, spin, tilt, reducedMotion, mono });
-  propsRef.current = { focus, places, arcs, spin, tilt, reducedMotion, mono };
+  const propsRef = useRef({ focus, places, arcs, spin, tilt, reducedMotion, mono, paused, zoom, markerScale });
+  propsRef.current = { focus, places, arcs, spin, tilt, reducedMotion, mono, paused, zoom, markerScale };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -103,10 +115,13 @@ export function DotGlobe({
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       const still = Boolean(p.reducedMotion);
+      const close = p.zoom > 1;
       if (p.focus) {
         const k = still ? 1 : 1 - Math.exp(-dt * 2.4);
         view.lon += angleDiff(view.lon, p.focus.lon) * k;
-        view.lat += (p.focus.lat * 0.6 - view.lat) * k;
+        // A whole globe leans less than its focus, to show the pole; a
+        // close-up looks straight down, or the country leaves the window.
+        view.lat += (p.focus.lat * (close ? 1 : 0.6) - view.lat) * k;
       } else if (!still) {
         view.lon += p.spin * dt;
         view.lat += (p.tilt - view.lat) * (1 - Math.exp(-dt * 2));
@@ -114,9 +129,17 @@ export function DotGlobe({
       const { w, h, dpr } = size;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      const R = Math.min(w, h) * 0.44;
+      const R = Math.min(w, h) * 0.44 * Math.max(1, p.zoom);
       const cx = w / 2;
       const cy = h / 2;
+      // The close-up's window: everything after this is drawn inside it.
+      const windowR = Math.min(w, h) / 2 - 1;
+      if (close) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, windowR, 0, Math.PI * 2);
+        ctx.clip();
+      }
       const l0 = view.lon * DEG;
       const p0 = view.lat * DEG;
       const sinP0 = Math.sin(p0);
@@ -216,7 +239,7 @@ export function DotGlobe({
         for (const [i, pl] of p.places.entries()) {
           const [x, y, z] = project(pl.lat * DEG, pl.lon * DEG);
           if (z <= 0.05) continue;
-          const q = Math.max(4, R / 30);
+          const q = Math.max(4, R / 30) * p.markerScale;
           const pulse = still ? 0.4 : (t * 0.7 + i * 0.37) % 1;
           const ring = q + pulse * R * 0.2;
           ctx.globalAlpha = z * (1 - pulse);
@@ -328,18 +351,28 @@ export function DotGlobe({
           ctx.strokeStyle = pl.color;
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.arc(x, y, 3 + pulse * R * 0.12, 0, Math.PI * 2);
+          ctx.arc(x, y, (3 + pulse * R * 0.12) * p.markerScale, 0, Math.PI * 2);
           ctx.stroke();
           ctx.globalAlpha = z;
           ctx.fillStyle = pl.color;
           ctx.beginPath();
-          ctx.arc(x, y, Math.max(2.4, R / 60), 0, Math.PI * 2);
+          ctx.arc(x, y, Math.max(2.4, R / 60) * p.markerScale, 0, Math.PI * 2);
           ctx.fill();
         }
       }
       ctx.globalAlpha = 1;
+      if (close) {
+        ctx.restore();
+        // The window's own edge: a hairline in Mono's ink, a faint rim in Classic.
+        const css = p.mono ? getComputedStyle(canvas) : null;
+        ctx.strokeStyle = css ? css.getPropertyValue("--color-fg").trim() || "#000" : "rgba(255,255,255,0.16)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, windowR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
-      if (!still && visible) frame = requestAnimationFrame(draw);
+      if (!still && visible && !p.paused) frame = requestAnimationFrame(draw);
     };
 
     const kick = () => {
@@ -381,11 +414,23 @@ export function DotGlobe({
     };
   }, []);
 
+  // Picks the loop up again where a pause left it.
+  useEffect(() => {
+    if (paused) return;
+    canvasRef.current?.dispatchEvent(new Event("globe-redraw"));
+  }, [paused]);
+
   // Redraw once when a still globe's inputs change.
   useEffect(() => {
     if (!reducedMotion) return;
     canvasRef.current?.dispatchEvent(new Event("globe-redraw"));
-  }, [reducedMotion, focus?.lat, focus?.lon, mono]);
+  }, [reducedMotion, focus?.lat, focus?.lon, mono, zoom]);
+
+  // A still globe set moving (a map card just chosen) starts its loop again.
+  useEffect(() => {
+    if (reducedMotion) return;
+    canvasRef.current?.dispatchEvent(new Event("globe-redraw"));
+  }, [reducedMotion]);
 
   return <canvas ref={canvasRef} className={cn("dot-globe", className)} aria-hidden />;
 }

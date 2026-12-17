@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -56,32 +56,52 @@ const ROUTES = {
     viewBox: "0 0 1000 600",
     d: "M 420 560 C 560 470, 610 250, 760 210 S 930 170, 960 96",
     land: [960, 96],
+    fit: "xMidYMid slice",
   },
-  // Portrait hero (phones): through the open band above the destination name,
-  // landing just over the thumbnails, clear of the headline and buttons.
+  // Portrait hero (phones): through the open band between the setup chips
+  // and the warm-up question. Pinned to the hero's foot, like the question,
+  // so it keeps its place above it whatever the hero's height.
   tall: {
     viewBox: "0 0 400 800",
-    d: "M -10 610 C 70 560, 150 600, 220 590 S 320 560, 350 520",
-    land: [350, 520],
+    d: "M -10 548 C 70 515, 150 540, 220 532 S 320 515, 350 495",
+    land: [350, 495],
+    fit: "xMidYMax slice",
   },
 } as const;
 
-export function FlightPath({ still }: { still?: boolean }) {
+interface FlightProps {
+  still?: boolean;
+  /** Bump it to send one ring out from the landing spot (a right answer). */
+  burst?: number;
+  /** Stops the travelling pin, e.g. while a dialog covers the hero. */
+  paused?: boolean;
+}
+
+export function FlightPath(props: FlightProps) {
   return (
     <>
-      <FlightRoute kind="wide" still={still} />
-      <FlightRoute kind="tall" still={still} />
+      <FlightRoute kind="wide" {...props} />
+      <FlightRoute kind="tall" {...props} />
     </>
   );
 }
 
-function FlightRoute({ kind, still }: { kind: keyof typeof ROUTES; still?: boolean }) {
-  const { viewBox, d, land } = ROUTES[kind];
+function FlightRoute({ kind, still, burst = 0, paused }: FlightProps & { kind: keyof typeof ROUTES }) {
+  const { viewBox, d, land, fit } = ROUTES[kind];
+  const svgRef = useRef<SVGSVGElement>(null);
+  // CSS cannot pause SVG's own animation clock; the element can.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg?.pauseAnimations) return;
+    if (paused) svg.pauseAnimations();
+    else svg.unpauseAnimations();
+  }, [paused]);
   return (
     <svg
+      ref={svgRef}
       className={cn("flight-path", `is-${kind}`)}
       viewBox={viewBox}
-      preserveAspectRatio="xMidYMid slice"
+      preserveAspectRatio={fit}
       aria-hidden
     >
       <path className="flight-path-glow" d={d} />
@@ -90,6 +110,8 @@ function FlightRoute({ kind, still }: { kind: keyof typeof ROUTES; still?: boole
         <circle className="flight-path-ring" r="16" />
         <circle className="flight-path-ring is-late" r="16" />
         <circle className="flight-path-dot" r="5" />
+        {/* Keyed, so each bump mounts a fresh ring and its animation plays again. */}
+        {burst > 0 && !still && <circle key={burst} className="flight-path-burst" r="16" />}
       </g>
       {/* SVG's own motion along a path: it works everywhere SVG does, where
           CSS offset-path on SVG elements does not. CSS reduced-motion rules

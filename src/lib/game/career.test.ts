@@ -3,9 +3,15 @@ import { describe, it } from "node:test";
 import {
   levelOf,
   matchXp,
+  medalDue,
+  medalProgress,
+  medalShelf,
   MEDALS,
+  nextTitle,
   recordCareer,
+  TITLE_STEPS,
   titleFor,
+  titleRouteLine,
   totalXp,
   xpForLevel,
   xpToNext,
@@ -173,5 +179,132 @@ describe("career in a party", () => {
     const small = recordCareer(EMPTY_STATS, party(1, 3)).award.medals.map((m) => m.id);
     assert.ok(!small.includes("life-of-the-party") && !small.includes("full-house"));
     assert.equal(recordCareer({ ...EMPTY_STATS, duelRun: 2 }, party(1, 5)).stats.duelRun, 2);
+  });
+});
+
+describe("career title route", () => {
+  it("lists the eight titles in order, and titleFor agrees with it", () => {
+    assert.deepEqual(
+      TITLE_STEPS.map((t) => t.title),
+      ["Tourist", "Backpacker", "Explorer", "Navigator", "Pathfinder", "Cartographer", "Globetrotter", "Atlas"],
+    );
+    for (const step of TITLE_STEPS) assert.equal(titleFor(step.level), step.title);
+  });
+
+  it("names the next title and the levels left to it", () => {
+    assert.deepEqual(nextTitle(8), { level: 10, title: "Navigator" });
+    assert.equal(titleRouteLine(8), "Navigator at level 10 · 2 levels to go");
+    assert.equal(titleRouteLine(9), "Navigator at level 10 · 1 level to go");
+    assert.equal(titleRouteLine(10), "Pathfinder at level 15 · 5 levels to go");
+  });
+
+  it("says when the top title is held", () => {
+    assert.equal(nextTitle(40), null);
+    assert.equal(titleRouteLine(52), "Top title reached");
+  });
+});
+
+describe("career medal progress", () => {
+  const stats = (over: Partial<PlayerStats> = {}): PlayerStats => ({ ...EMPTY_STATS, ...over });
+
+  it("counts toward the countable medals, never past the mark", () => {
+    const s = stats({ nations: ["ZA", "NL", "FR", "JP", "BR", "US", "KE", "IT", "AU", "NO", "PE", "IN"] });
+    const well = MEDALS.find((m) => m.id === "well-travelled")!;
+    assert.deepEqual(medalProgress(well, s), { have: 12, need: 25 });
+    const stamped = MEDALS.find((m) => m.id === "stamped")!;
+    assert.deepEqual(medalProgress(stamped, s), { have: 10, need: 10 });
+    const sharp = MEDALS.find((m) => m.id === "sharpshooter")!;
+    assert.equal(medalProgress(sharp, s), null);
+  });
+
+  it("never claims a stat-only medal is done when its own rule says it is not", () => {
+    // Medals earned from the stats alone (no match condition): a full bar
+    // must mean the rule holds, for stats either side of each mark.
+    const statOnly = ["hat-trick", "home-ground", "lowlands", "stamped", "well-travelled", "regular"];
+    const nations = (n: number) => Array.from({ length: n }, (_, i) => `N${i}`);
+    for (const n of [0, 2, 3, 9, 10, 11, 24, 25, 26]) {
+      const s = stats({
+        duelRun: n,
+        zaCountryHits: n,
+        nlCountryHits: n,
+        nations: nations(n),
+        matchesPlayed: Math.max(0, n - 1),
+        streakRuns: n ? 1 : 0,
+      });
+      for (const id of statOnly) {
+        const medal = MEDALS.find((m) => m.id === id)!;
+        const p = medalProgress(medal, s)!;
+        assert.ok(p.have <= p.need, `${id} at ${n}`);
+        const full = p.have >= p.need;
+        assert.equal(full, medal.earned(solo(), s), `${id} at ${n}`);
+      }
+    }
+  });
+
+  it("only counts toward match medals from records that would have earned them", () => {
+    // A best of 20,000 or a run of 15 could only come from a match that met
+    // the medal's own rule, so a full bar never promises more than it.
+    const s = stats({ personalBest: 20000, bests: { escape: 20000 }, bestCountryStreak: 15 });
+    for (const id of ["twenty-thousand", "on-a-roll", "unstoppable"]) {
+      const p = medalProgress(MEDALS.find((m) => m.id === id)!, s)!;
+      assert.equal(p.have, p.need, id);
+    }
+    assert.ok(MEDALS.find((m) => m.id === "twenty-thousand")!.earned(solo({ score: 20000 }), s));
+    assert.ok(MEDALS.find((m) => m.id === "unstoppable")!.earned(solo({ kind: "streak", run: 15 }), s));
+  });
+});
+
+describe("career medal shelf", () => {
+  it("gives a new player the first three medals to aim for", () => {
+    const shelf = medalShelf(EMPTY_STATS);
+    assert.deepEqual(shelf.earned, []);
+    assert.deepEqual(
+      shelf.next.map((m) => m.id),
+      MEDALS.slice(0, 3).map((m) => m.id),
+    );
+    assert.equal(shelf.rest.length, MEDALS.length - 3);
+  });
+
+  it("puts earned medals first, newest first, and the closest locked ones next", () => {
+    const shelf = medalShelf({
+      ...EMPTY_STATS,
+      medals: { "first-steps": 1, purist: 5 },
+      nations: Array.from({ length: 12 }, (_, i) => `N${i}`),
+      matchesPlayed: 20,
+      zaCountryHits: 3,
+    });
+    assert.deepEqual(
+      shelf.earned.map((m) => m.id),
+      ["purist", "first-steps"],
+    );
+    // 10/10 stamped (not yet awarded), 20/25 regular, 12/25 well travelled.
+    assert.deepEqual(
+      shelf.next.map((m) => m.id),
+      ["stamped", "regular", "well-travelled"],
+    );
+    const all = [...shelf.earned, ...shelf.next, ...shelf.rest].map((m) => m.id).sort();
+    assert.deepEqual(all, MEDALS.map((m) => m.id).sort());
+  });
+});
+
+describe("career medals due", () => {
+  it("knows a stat-only medal whose mark is met will come with the next match", () => {
+    const s = { ...EMPTY_STATS, zaCountryHits: 12, nations: Array.from({ length: 10 }, (_, i) => `N${i}`) };
+    const due = MEDALS.filter((m) => m.progress && medalDue(m, s)).map((m) => m.id);
+    assert.deepEqual(due, ["home-ground", "stamped"]);
+    // Once it is earned it is no longer due.
+    assert.equal(medalDue(MEDALS.find((m) => m.id === "stamped")!, { ...s, medals: { stamped: 1 } }), false);
+  });
+
+  it("never promises a medal that needs the match itself to do something", () => {
+    const s = { ...EMPTY_STATS, bests: { escape: 21000 }, personalBest: 21000, bestCountryStreak: 20 };
+    for (const id of ["twenty-thousand", "on-a-roll", "unstoppable"])
+      assert.equal(medalDue(MEDALS.find((m) => m.id === id)!, s), false, id);
+  });
+
+  it("counts twenty thousand from the bests, which leave out pass and play", () => {
+    const tt = MEDALS.find((m) => m.id === "twenty-thousand")!;
+    assert.deepEqual(medalProgress(tt, { ...EMPTY_STATS, personalBest: 25000 }), { have: 0, need: 20000 });
+    assert.deepEqual(medalProgress(tt, { ...EMPTY_STATS, bests: { escape: 12000, quick: 18000 } }), { have: 18000, need: 20000 });
   });
 });

@@ -32,8 +32,11 @@
   --shadow-panel: none;
 }
 
-/* The playing screen stays black around the photo. */
-.match-stage {
+/* The playing screen stays black around the photo, and so does the home
+   page's photo hero: on it the primary button is the white block, as on the
+   playing screen, not a black one lost on the dark photo. */
+.match-stage,
+.journey-hero {
   color: var(--color-fg);
   background-color: var(--color-bg);
   --color-bg: #000000;
@@ -60,7 +63,8 @@ html.hc {
   --color-accent: #ff5500;
   --color-accent-fg: #000000;
 }
-html.hc .match-stage {
+html.hc .match-stage,
+html.hc .journey-hero {
   --color-bg: #000000;
   --color-fg: #ffffff;
   --color-muted: #ffffff;
@@ -176,7 +180,12 @@ input[type="range"],
 .scene-controls button,
 .result-stop img,
 .hero-actions button,
-.hero-setup i,
+.setup-chip,
+.hero-quiz-chip,
+.hero-quiz-verdict,
+.hero-quiz-tick,
+.dest-badge,
+.play-dock-go,
 .duel-panel,
 .journey-hero,
 .destination-switcher button,
@@ -510,7 +519,7 @@ div.leaflet-container {
 .settings-header {padding:22px 24px 18px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-shrink:0;border-bottom:1px solid var(--color-border)}
 .settings-header h2 {font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:-.03em;margin-top:8px;line-height:1}
 .settings-header .eyebrow {font-size:10px;letter-spacing:.14em;color:var(--color-muted)}
-.settings-tabs {display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:0;margin:16px 24px;border:1px solid var(--color-rule);flex-shrink:0}
+.settings-tabs {display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:0;margin:16px 24px;border:1px solid var(--color-rule);flex-shrink:0;background:var(--color-bg)}
 .settings-tabs button {display:flex;justify-content:center;align-items:center;gap:7px;min-height:44px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--color-fg)}
 .settings-tabs button[aria-selected=true] {color:var(--color-accent-fg)}
 .settings-tabs button:hover:not([aria-selected=true]) {background:var(--color-bg-subtle)}
@@ -655,11 +664,74 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .settings-tabs::before {content:"";position:absolute;left:0;top:0;bottom:0;width:25%;background:var(--color-accent);transform:translateX(calc(var(--tab-i,0) * 100%))}
 .settings-tabs button {position:relative;z-index:1}
 .settings-tabs button[aria-selected=true] {background:transparent;box-shadow:none}
+/* Caps labels with letter spacing need the room their icons took. */
+@media (max-width:420px) {.settings-tabs button svg {display:none}}
 
-/* ── Duel room ── */
+/* ── Settings: pictures in ink, a slider that fills, short screens ── */
+.settings-choice > .settings-choice-art,.settings-choice.selected > .settings-choice-art {color:currentColor}
+.settings-fit {border-radius:0}
+.settings-choice small {font-size:11px}
+.settings-footer small {font-size:11px}
+/* An ink line up to the thumb over a grey hairline. */
+.settings-volume input[type=range] {border-radius:0;background:linear-gradient(var(--color-fg),var(--color-fg)) left center/var(--fill,50%) 4px no-repeat,linear-gradient(#9a9a9a,#9a9a9a) center/100% 2px no-repeat}
+/* The touch-size thumb stays a block, not Classic's disc. */
+.settings-volume input[type=range]::-webkit-slider-thumb {border-radius:0}
+/* 320px: the caps lose some spacing so the labels keep a clear gap. */
+@media (max-width:370px) {.settings-tabs button {font-size:11px;letter-spacing:.03em}}
+@media (max-height:600px) {
+  .settings-header {padding:8px 10px 6px 16px}
+  .settings-header h2 {font-size:18px;margin:0;white-space:nowrap}
+  .settings-tabs {margin:8px 14px 6px}
+  .settings-tabs button {min-height:36px}
+  .settings-footer {padding:6px 14px}
+  .settings-footer button {min-height:40px}
+}
+@media (max-width:370px) {.settings-header h2 {font-size:22px}.settings-footer>span {font-size:11px}}
 
-.lobby-player {background:color-mix(in oklab,var(--color-bg) 70%,transparent)}
-.lobby-player-avatar {position:relative;display:inline-flex}
+/* Map picker in Mono: square cards, the chosen one in accent with its globe
+   on a white lens (orange land markers vanish on an orange card). */
+.atlas-preset {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);color:var(--color-fg);transition:background-color .12s}
+.atlas-preset:hover {background:var(--color-bg-subtle);border-color:var(--color-rule)}
+.atlas-preset.is-on {background:var(--color-accent);color:var(--color-accent-fg)}
+.atlas-preset.is-on .atlas-preset-globe {background:var(--color-bg)}
+.atlas-preset-text strong {font-weight:700;color:inherit}
+.atlas-preset-text small {font-family:var(--font-mono);font-size:11px;color:var(--color-muted)}
+.atlas-preset.is-on .atlas-preset-text small {color:var(--color-accent-fg)}
+.atlas-preset-check,.atlas-preset-plus {border-radius:0;background:var(--color-fg);color:var(--color-bg);box-shadow:none}
+.atlas-cities {border-radius:0;border-color:var(--color-rule)}
+/* Orange words on white fail contrast: a chosen city is an accent block. */
+.city-chip.selected {border-color:var(--color-rule);background:var(--color-accent);color:var(--color-accent-fg)}
+.atlas-cities summary {color:var(--color-fg)}
+.setup-card-art {border:0}
+.setup-card-map {font-weight:700}
+.setup-card-detail {font-family:var(--font-mono);font-size:11px}
+.setup-card-change {font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--color-fg)}
+/* Orange words on white fail contrast: hover underlines instead. */
+button.setup-card:hover .setup-card-change {color:var(--color-fg);text-decoration:underline}
+
+/* ── Rooms: the invite card, the code tiles and cells, the waiting Start ── */
+
+.invite-card {border-radius:0;border-color:var(--color-rule);background:var(--color-bg)}
+.invite-label {font-family:var(--font-mono);letter-spacing:.14em;color:var(--color-muted)}
+.invite-copy-code {border-radius:0;border-color:var(--color-rule);color:var(--color-fg);font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.invite-copy-code:hover {background:var(--color-bg-subtle);border-color:var(--color-rule)}
+.invite-copy-code.is-copied {color:var(--color-fg);border-color:var(--color-accent);box-shadow:inset 0 -3px 0 var(--color-accent)}
+.room-code span {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);color:var(--color-fg)}
+.room-code span::after {background:var(--color-rule);opacity:.15}
+.room-code:hover span {border-color:var(--color-rule)}
+.room-code.is-copied span {border-color:var(--color-accent);box-shadow:inset 0 -3px 0 var(--color-accent)}
+.invite-helper {color:var(--color-muted)}
+.qr-code {border-radius:0;outline:1px solid var(--color-rule)}
+.room-notice {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);box-shadow:inset 3px 0 0 var(--color-accent)}
+.room-notice-retry {color:var(--color-fg)}
+.is-waiting:disabled,.is-waiting {background:var(--color-bg);color:var(--color-fg);border:1px dashed var(--color-rule);opacity:1}
+.code-field {border-radius:0}
+.code-cell {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);color:var(--color-fg)}
+.code-cell.is-filled {border-color:var(--color-rule)}
+.code-cell.is-next,.code-field.is-full .code-cell {border-color:var(--color-accent)}
+.code-cell.is-next::after {background:var(--color-fg)}
+.lobby-divider {font-family:var(--font-mono);letter-spacing:.12em;color:var(--color-muted)}
+.lobby-divider::before,.lobby-divider::after {background:var(--color-rule);opacity:.25}
 
 /* ── Points on offer and the reveal ledger ── */
 
@@ -871,7 +943,37 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .share-preview {border-radius:0;outline:1px solid var(--color-rule)}
 
 /* ── Classic's page washes, off on white paper ── */
-.expedition-home {background:none}
+#root:has(.expedition-home) {background-image:none}
+/* The home hero's chips: black plates with a hairline. The setup reads as
+   instrument values (mono type, units kept lowercase); the answers as caps. */
+.setup-chip {background:#000;border:1px solid #ffffff66;color:#fff;font-family:var(--font-mono);font-size:11px;font-weight:500}
+.hero-quiz-chip {background:#000;border:1px solid #fff;color:#fff;text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700}
+/* Phones: caps take more room, so the hero's pairs track a little tighter
+   to keep both buttons, and all three answers, on one row at 390px. */
+@media (max-width:640px) {
+  .journey-copy .hero-actions button {font-size:11.5px;letter-spacing:.04em;padding:0 12px}
+  .setup-chip {font-size:10px;gap:5px}
+}
+@media (max-width:640px), (orientation: landscape) and (max-height:520px) {
+  .hero-quiz-chip {font-size:10.5px;letter-spacing:.04em;padding:0 8px}
+}
+/* Under 380px the capitals no longer fit three to a row: two plates and a
+   wide one, the same for every photo, with the answer given the same height
+   so the caption never jumps. */
+@media (max-width:380px) {
+  .hero-quiz {display:grid;grid-template-columns:1fr 1fr}
+  .hero-quiz-chip:last-child {grid-column:1 / -1}
+  .hero-ask,.hero-answer {min-height:120px}
+}
+.hero-quiz-chip.is-right {background:var(--color-accent);border-color:var(--color-accent);color:#000}
+.hero-quiz-chip.is-answer {box-shadow:0 0 0 1px var(--color-accent)}
+.hero-quiz-tick {background:#000;box-shadow:0 0 0 1px var(--color-accent)}
+.hero-quiz-verdict,.hero-next,.hero-quiz-done {text-transform:uppercase;letter-spacing:.06em}
+/* The Play dock: white paper with an ink rule; a square box on wide screens. */
+.play-dock {background:#fff;border-top:1px solid #000;border-radius:0;box-shadow:none}
+.play-dock-text strong {text-transform:uppercase;letter-spacing:.04em}
+.play-dock-text small {font-family:var(--font-mono)}
+@media (min-width:701px) {.play-dock {border:1px solid #000}}
 .duel-mode.is-primary {background:var(--color-bg)}
 /* On the paper map the rival's comet is ink, not white. */
 .atlas-comet.is-opp i {background:radial-gradient(circle,#fff 0 30%,#000 55%,transparent 72%);box-shadow:none}
@@ -885,10 +987,27 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .reveal-rule {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 .reveal-rule.is-hit,.reveal-rule.is-miss {border-color:var(--color-fg);background:var(--color-fg);color:var(--color-bg)}
 .reveal-rule.is-hit svg,.reveal-rule.is-miss svg,.reveal-rule.is-keep svg {color:inherit}
-.streak-strip,.streak-strip button,.streak-strip-icon {border-radius:0}
-.streak-strip {background:var(--color-bg);border-color:var(--color-rule)}
-.streak-strip-icon {border-color:var(--color-rule);color:var(--color-fg)}
-.streak-strip strong {text-transform:uppercase;letter-spacing:.04em}
+/* Under the hero: square numbers, the career as a hairline box with an ink bar. */
+.brief-num {border-radius:0;font-weight:600}
+.brief-career {background:#fff;border:1px solid #000;border-radius:0}
+.brief-who strong {text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+.brief-career .xp-bar i {background:#000;box-shadow:none}
+.brief-chip {border-radius:0;border-color:#000;font-family:var(--font-mono);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.brief-chip svg {color:#000}
+@media (hover:hover) and (pointer:fine) {.brief-career:hover {border-color:var(--color-accent)}}
+/* More ways to play: hairline paper tiles, the pictures on grey card. */
+.mode-tile {background:#fff;border:1px solid #000;border-radius:0}
+.mode-art {background:#f4f4f4;border-radius:0}
+/* Capitals run wider: one size down keeps "Country Streak" on one line. */
+.mode-copy strong {text-transform:uppercase;letter-spacing:.04em;font-weight:700;font-size:18px}
+.mode-go {color:#000}
+.mode-vs {border-radius:0;font-style:normal;font-family:var(--font-sans)}
+.mode-chain li,.mode-chain li + li::before {background:#cfcfcf}
+.mode-chain li::after {background:#000}
+@media (hover:hover) and (pointer:fine) {.mode-tile:hover {border-color:var(--color-accent)}}
+/* Map cards: the text is over a photo in either look, so it stays white. */
+.pack-copy h3,.pack-copy .pack-meta {color:#fff}
+.pack-top .pack-label {background:#000;border-radius:0;font-family:var(--font-mono)}
 /* The wordmark's orange on white is small text on phones: a deeper orange
    keeps it readable (5.2:1). */
 .brand-lockup .text-accent {color:#c24000}
@@ -906,12 +1025,36 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .career-page {background:var(--color-bg)}
 .career-hero-title {font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.08em;font-size:12px}
 .career-heading,.career-count {font-family:var(--font-mono)}
-.career-records > div,.career-medals li,.career-nations li {border-radius:0;border-color:var(--color-rule);background:var(--color-bg)}
+.career-records > div,.career-medals li {border-radius:0;border-color:var(--color-rule);background:var(--color-bg)}
 .career-records dd {font-family:var(--font-mono);font-weight:700}
-.career-nations b {border-radius:0;background:var(--color-fg);color:var(--color-bg)}
+/* Career cabinet in Mono: a hairline ring with a flat accent arc, square
+   stops on an ink line, a 2px ink progress line, dashed blank stamps. */
+.career-ring circle.career-ring-track {stroke:var(--color-rule);stroke-width:1}
+.career-ring-arc {stroke-linecap:butt}
+.career-ranks li::before {top:7.5px;height:1px;background:var(--color-rule)}
+.career-ranks li.is-reached::before {top:7px;height:2px;background:var(--color-accent)}
+.career-rank-dot::before,.is-current .career-rank-dot::after {border-radius:0}
+.career-rank-dot::before {border-color:var(--color-rule)}
+.career-rank-name {font-weight:700}
+.career-route-line {font-family:var(--font-mono);font-size:12px}
+.career-shelf-empty {border-radius:0;border:1px solid var(--color-rule)}
+.career-shelf .medal-disc {box-shadow:none}
+.medal-progress {height:2px;border-radius:0;background:var(--color-rule)}
+.medal-progress i {border-radius:0}
+.medal-count {color:var(--color-fg)}
+.career-more {border-radius:0;border-color:var(--color-rule);font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
 .career-medals .career-medal-when {color:var(--color-fg)}
 .career-hero-title {color:var(--color-fg)}
 .pause-cover {background:#000}
+/* Pause in Mono: a hairline dial with a flat accent arc, square chips. */
+.pause-clock circle.pause-clock-track {stroke:var(--color-rule);stroke-width:1}
+.pause-clock-arc {stroke-linecap:butt}
+.pause-clock-num {font-family:var(--font-mono);font-weight:700}
+.pause-clock-num small {font-family:var(--font-mono)}
+.pause-facts li {border-radius:0;border-color:var(--color-rule);font-family:var(--font-mono);font-size:11px}
+/* The orange is too light for words on white: leaving is ink, orange on hover. */
+.leave-confirm .leave-confirm-go {border-color:var(--color-rule);color:var(--color-fg)}
+@media (hover:hover) {.leave-confirm .leave-confirm-go:hover {border-color:var(--color-accent);background:var(--color-accent);color:var(--color-accent-fg)}}
 .tut-progress i {border-radius:0}
 .tut-art {border-radius:0;border-color:var(--color-rule);background:var(--color-bg)}
 .tut-map {background:#f4f4f4}

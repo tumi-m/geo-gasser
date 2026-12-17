@@ -101,6 +101,16 @@ export function isHealthDuel(state: Partial<Pick<MatchState, "mode" | "duelRule"
 }
 
 /**
+ * How a duel is decided, as the duel lobby and the duel room both write it
+ * under the setup, so a guest reads the host's rule before the start.
+ */
+export function duelRuleLine(rule: DuelRule | undefined, totalRounds: number, totalQuestions: number): string {
+  if (rule === "health") return "health duel · first to zero";
+  if (totalRounds === 1 && totalQuestions > 1) return `quick · ${totalQuestions} places`;
+  return `${totalRounds} ${totalRounds === 1 ? "round" : "rounds"}`;
+}
+
+/**
  * True when every place is its own round, with its own intro: Escape, health
  * duels, Country Streak and parties (a leaderboard follows every place).
  * Other longer matches group ten places to a round.

@@ -45,6 +45,8 @@ export interface GameSettings {
   atlas: AtlasSpec;
   /** The first-play "what should we call you?" prompt has been answered or skipped. */
   namePrompted: boolean;
+  /** How to play has been shown (or skipped) once; the first solo game no longer opens with it. */
+  tutorialSeen: boolean;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -66,6 +68,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   matchLength: "escape",
   atlas: DEFAULT_ATLAS,
   namePrompted: false,
+  tutorialSeen: false,
 };
 
 export function loadSettings(): GameSettings {
@@ -98,6 +101,7 @@ export function loadSettings(): GameSettings {
       namePrompted:
         parsed.namePrompted === true ||
         (typeof parsed.displayName === "string" && parsed.displayName !== DEFAULT_SETTINGS.displayName),
+      tutorialSeen: parsed.tutorialSeen === true,
     };
   } catch {
     return DEFAULT_SETTINGS;

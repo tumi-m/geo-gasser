@@ -3,8 +3,9 @@ import { describe, it } from "node:test";
 import { nationOf } from "./atlas.ts";
 import { getLocation, playableLocations } from "./locations.ts";
 import { createLobbyState, matchOver, reduce, streakCount, toPublicSnapshot } from "./machine.ts";
-import { damageMultiplier, duelDamage, placeByPlace, START_HEALTH } from "./rules.ts";
+import { damageMultiplier, duelDamage, duelRuleLine, placeByPlace, START_HEALTH } from "./rules.ts";
 import { planHealthDuel, planStreak } from "./selection.ts";
+import { MATCH_LENGTH } from "./timer.ts";
 import { pinInNation } from "../map/country-at.ts";
 import type { LatLng, MatchState } from "./types.ts";
 
@@ -221,5 +222,15 @@ describe("movement rules", () => {
   it("moving is the default and is not stored", () => {
     const s = reduce(createLobbyState(), { type: "CREATE_SOLO", playerId: "p1", name: "Ada", seed: 2, now, movement: "moving" });
     assert.equal(s.movement, undefined);
+  });
+});
+
+describe("the duel setup line", () => {
+  it("names the rule a guest will play before the start", () => {
+    assert.equal(duelRuleLine("health", 5, 5), "health duel · first to zero");
+    assert.equal(duelRuleLine("points", MATCH_LENGTH.quick.totalRounds, MATCH_LENGTH.quick.totalQuestions), "quick · 10 places");
+    assert.equal(duelRuleLine(undefined, MATCH_LENGTH.escape.totalRounds, MATCH_LENGTH.escape.totalQuestions), "5 rounds");
+    assert.equal(duelRuleLine("points", MATCH_LENGTH.standard.totalRounds, MATCH_LENGTH.standard.totalQuestions), "4 rounds");
+    assert.equal(duelRuleLine("points", 1, 1), "1 round");
   });
 });

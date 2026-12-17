@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { nationCounts } from "./atlas.ts";
+import { filterByAtlas, nationCounts, nationOf, sanitizeAtlas } from "./atlas.ts";
 import { getLocation, placeCity, playableLocations, ROUND4_LOCATIONS } from "./locations.ts";
 import { photoFit, UNFIT_PHOTOS } from "./photo-review.ts";
 import { STREET_LOCATIONS } from "./street-locations.ts";
 import {
+  atlasFacts,
+  atlasFactsLine,
   atlasPoolSize,
   MATCH_QUOTA,
   PHOTO_QUESTIONS,
@@ -238,5 +240,31 @@ describe("planCounts", () => {
     const small = { preset: "custom" as const, nations: ["JP", "US"] };
     const c = planCounts(planMatch(2, "standard", small));
     assert.equal(c.earth, c.pool);
+  });
+});
+
+describe("map card facts", () => {
+  it("counts the same pool a match deals from", () => {
+    for (const streetView of [false, true]) {
+      for (const preset of ["sa-nl", "world", "za"] as const) {
+        const spec = sanitizeAtlas({ preset });
+        const facts = atlasFacts(spec, streetView);
+        assert.equal(facts.places, atlasPoolSize(spec, streetView));
+        const nations = new Set(filterByAtlas(playableLocations(streetView), spec).map(nationOf));
+        nations.delete("SPACE");
+        assert.equal(facts.countries, nations.size);
+      }
+    }
+  });
+
+  it("puts South Africa × Netherlands at two countries and the world at many", () => {
+    assert.equal(atlasFacts(sanitizeAtlas({ preset: "sa-nl" })).countries, 2);
+    assert.ok(atlasFacts(sanitizeAtlas({ preset: "world" })).countries > 10);
+  });
+
+  it("words the line with plurals and thousands", () => {
+    assert.equal(atlasFactsLine({ places: 114, countries: 2 }), "114 places · 2 countries");
+    assert.equal(atlasFactsLine({ places: 1, countries: 1 }), "1 place · 1 country");
+    assert.equal(atlasFactsLine({ places: 1240, countries: 31 }), "1,240 places · 31 countries");
   });
 });

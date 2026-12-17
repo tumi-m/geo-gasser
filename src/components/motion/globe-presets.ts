@@ -71,3 +71,22 @@ export function globeForAtlas(spec: AtlasSpec | undefined): {
     ],
   };
 }
+
+/**
+ * A map card's thumbnail. A single country is seen up close (South Africa
+ * at 2.2x, the Netherlands at 3x) with only its own glow, since city markers
+ * would cover it at 48px; the Netherlands glows a little wider so its few
+ * dots read. Mix turns to the Atlantic, so it shows more than SA x NL does.
+ * Countries (custom) is the world; the card adds its own plus badge.
+ */
+export function globeThumbForAtlas(preset: AtlasSpec["preset"]): ReturnType<typeof globeForAtlas> & {
+  zoom: number;
+  markerScale: number;
+} {
+  if (preset === "za") return { focus: { lat: ZA.lat, lon: ZA.lon }, places: [ZA], arcs: [], zoom: 2.2, markerScale: 0.6 };
+  if (preset === "nl")
+    return { focus: { lat: NL.lat, lon: NL.lon }, places: [{ ...NL, halo: 5 }], arcs: [], zoom: 3, markerScale: 0.6 };
+  const globe = globeForAtlas({ preset, nations: [] });
+  if (preset === "mix") return { ...globe, focus: { lat: 18, lon: -22 }, zoom: 1, markerScale: 0.5 };
+  return { ...globe, zoom: 1, markerScale: 0.5 };
+}
