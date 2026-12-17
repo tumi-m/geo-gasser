@@ -373,3 +373,21 @@ Rules this repo has already paid for:
   The points duel's new face-off printed the margin and dropped the forfeit
   note that the shared branch still had, so a quitter's rival read a points
   win. Lines with a rule live in a function both branches call.
+- **Check layout in the production build, not only on the dev server.** The
+  minifier folds an individual `translate` into a `transform` in the same
+  rule, and the later `transform` wins. The Play pill ran off screen only in
+  the build. To centre a fixed box, use `left:0;right:0;margin-inline:auto`,
+  or put the shift inside the `transform`.
+- **A state class is global unless its rule names the screen.** A bare
+  `.is-waiting` written for the rooms' Start button also restyled the map
+  bar and the Street View button, which use the same class name. Scope a
+  look rule to its screen (`.room-page .is-waiting`).
+- **Leaflet never fires a marker's dragend when dragging is disabled
+  mid-drag:** it unhooks the handler first. Undo whatever dragstart set on
+  the pin in the same place that disables the drag.
+- **A hidden map has no frame to keep.** Re-measuring a 0x0 Leaflet map
+  moves its centre, so the view came back panned after Explore. Skip resize
+  work while the box is folded away.
+- **When rows can change order, colour them by player, not by index.** Pass
+  and play put the rival's row first, and the winner wore the other player's
+  colour.

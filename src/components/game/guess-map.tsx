@@ -309,6 +309,13 @@ export function GuessMap({
   // A fly the player asked for (a city, their pin, a region) runs to its end
   // even if the dock changes size under it.
   const flyingUntil = useRef(0);
+  // Back from Explore view, the dock grows from the peek bar to its size.
+  // Until it has (backFromPeek), the player's view stands as they left it;
+  // the pin is brought into sight once it settles, and only if it is out.
+  const backFromPeek = useRef(0);
+  const peekCentre = useRef<import("leaflet").LatLng | null>(null);
+  const peekSettle = useRef(0);
+  const wasPeek = useRef(peek);
   const [status, setStatus] = useState<MapStatus>("loading");
   const [epoch, setEpoch] = useState(0);
   const [query, setQuery] = useState("");
@@ -626,8 +633,12 @@ export function GuessMap({
       map.invalidateSize({ animate: false, pan: false });
       return;
     }
-    // Leaflet still holds the old size here, so this is the old centre.
-    const centre = map.getCenter();
+    // Leaflet still holds the old size here, so this is the old centre. On
+    // the way back from Explore view it is the centre the player left, held
+    // for every frame of the growing dock: re-reading it each frame let
+    // pixel rounding walk the view sideways.
+    const left = backFromPeek.current - performance.now();
+    const centre = (left > 0 && peekCentre.current) || map.getCenter();
     const zoom = map.getZoom();
     settleView(map, quietDepth, () => {
       map.stop();
@@ -640,11 +651,38 @@ export function GuessMap({
         map.setView(centre, Math.max(zoom, map.getMinZoom()), { animate: false });
       }
       const g = guessRef.current;
-      if (g && !map.getBounds().pad(-0.1).contains([g.latitude, g.longitude])) {
+      if (!g) return;
+      if (left > 0) {
+        // Nudging on a frame of the growing dock moved the view the player
+        // made, and the full-size dock kept the moved centre.
+        window.clearTimeout(peekSettle.current);
+        peekSettle.current = window.setTimeout(() => {
+          const m = mapRef.current;
+          const pin = guessRef.current;
+          if (!m || !pin || revealRef.current) return;
+          if (m.getBounds().contains([pin.latitude, pin.longitude])) return;
+          settleView(m, quietDepth, () =>
+            m.panInside([pin.latitude, pin.longitude], { padding: [56, 56], animate: false }),
+          );
+        }, left + 60);
+        return;
+      }
+      if (!map.getBounds().pad(-0.1).contains([g.latitude, g.longitude])) {
         map.panInside([g.latitude, g.longitude], { padding: [56, 56], animate: false });
       }
     });
   }
+
+  useEffect(() => {
+    // The dock's size transition is 300 ms; a little more covers its last frame.
+    if (wasPeek.current && !peek) {
+      backFromPeek.current = performance.now() + 450;
+      // Untouched while hidden, so still the view the player left.
+      peekCentre.current = mapRef.current?.getCenter() ?? null;
+    }
+    wasPeek.current = peek;
+  }, [peek]);
+  useEffect(() => () => window.clearTimeout(peekSettle.current), []);
 
   function focusCountry(which: Region) {
     pickRegion(which);
