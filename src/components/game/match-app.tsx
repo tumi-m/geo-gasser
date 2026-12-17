@@ -89,9 +89,20 @@ import {
   KICKOFF_MS,
 } from "@/lib/game";
 import { mergeHostSnapshot, matchesQuestion, missesHistory, slimSnapshot } from "@/lib/multiplayer/sync";
+import { forgetFollowedHost, loadFollowedHost, saveFollowedHost, tabStorage } from "@/lib/multiplayer/follow";
+import {
+  goodbyeEvent,
+  HOST_GONE_AFTER_MS,
+  hostLeftNotice,
+  hostMissing,
+  hostNotice,
+  isHostGoodbye,
+  yieldsRoomTo,
+} from "@/lib/multiplayer/room-life";
+import { anyPlacePlayed, firstRecordOf, matchRecordKey, statsSeatOf } from "@/lib/game/match-record";
+import { handOffNote } from "@/lib/game/handoff";
 import {
   isWireMessage,
-  leaveRoomForGood,
   sanitizeName,
   useMatchRoom,
   useP2PRoom,
@@ -108,6 +119,7 @@ import { PointsFly } from "./points-fly";
 import { PointsPot } from "./points-pot";
 import { PauseMenu } from "./pause-menu";
 import { leavePrompt, pauseFacts } from "@/lib/game/leave";
+import { HandOffOverlay } from "./hand-off-overlay";
 import { VsFaceoff } from "./vs-faceoff";
 import { PartyRoom, RoomRefused } from "./party-room";
 import { DuelRoom } from "./duel-room";
@@ -260,15 +272,23 @@ export function MatchApp({
 
   // Party rooms are their own namespace: a duel link with the same code is
   // a different room, on both transports.
+  const p2pRoom = roomCode ? `atlas-${party ? "party-" : ""}${roomCode}` : "atlas-idle";
+  const p2pOn = mode === "duel" && duelKind === "online" && Boolean(roomCode) && !serverMode;
+  // The host this tab followed before a reload (follow.ts). Until that host's
+  // next snapshot names it again, the page is its guest: it never asks the
+  // relay for the room, so a sleeping host cannot lose it to a reload.
+  const [followed, setFollowed] = useState<string | null>(() =>
+    p2pOn ? loadFollowedHost(tabStorage(), p2pRoom, Date.now()) : null,
+  );
   const p2p = useP2PRoom({
-    room: roomCode ? `atlas-${party ? "party-" : ""}${roomCode}` : "atlas-idle",
+    room: p2pRoom,
     name,
-    enabled: mode === "duel" && duelKind === "online" && Boolean(roomCode) && !serverMode,
+    enabled: p2pOn,
     // A party's guests connect to the host only: 19 links, not 190.
     star: party,
     // Once the room exists, its host is whoever the game says, not whoever
     // holds the relay's lease: the lease only decides who opens a room.
-    hub: state.hostId || null,
+    hub: state.hostId || followed || null,
   });
   const socket = useMatchRoom({
     url: matchServerUrl || undefined,
@@ -292,6 +312,7 @@ export function MatchApp({
     joined: p2pJoined,
     error: p2pError,
     send: p2pSend,
+    leaveForGood: p2pLeaveForGood,
     onMessage: p2pOnMessage,
   } = p2p;
   const {
@@ -308,13 +329,16 @@ export function MatchApp({
           socketSelfId || "p-unseated"
         : p2pSelfId
       : selfIdRef.current;
+  // Whom this page follows before its state names a host (after a reload).
+  const following = !serverMode && followed && followed !== selfId ? followed : null;
   const hostRef = useRef(false);
   // The relay assigns one owner even when both players open an invite directly.
   // Router history is only a navigation hint, never room ownership.
   hostRef.current =
     mode === "solo" ||
     duelKind !== "online" ||
-    (!serverMode && (state.hostId === selfId || (state.phase === "lobby" && p2pHostId === selfId)));
+    (!serverMode &&
+      (state.hostId === selfId || (state.phase === "lobby" && p2pHostId === selfId && !following)));
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -433,7 +457,8 @@ export function MatchApp({
 
   useEffect(() => {
     if (mode !== "duel" || duelKind !== "online" || serverMode) return;
-    if (p2pHostId === selfId && state.phase === "lobby") {
+    // A page that follows another host never opens (or resumes) a room here.
+    if (p2pHostId === selfId && state.phase === "lobby" && !following) {
       hostRef.current = true;
       try {
         const raw = sessionStorage.getItem(`atlas-host:${party ? "party:" : ""}${roomCode}`);
@@ -480,6 +505,7 @@ export function MatchApp({
     duelKind,
     serverMode,
     p2pHostId,
+    following,
     selfId,
     name,
     avatarId,
@@ -532,13 +558,37 @@ export function MatchApp({
   // round on screen that will never resolve.
   const lastHostWord = useRef(0);
   const [hostSilent, setHostSilent] = useState(false);
-  // A party's host said goodbye: on this transport the party goes with them.
+  // The host said goodbye (or vanished mid-duel): on this transport the room
+  // goes with them. Read as a ref too: a late snapshot from that host is
+  // dropped even before the next render.
   const [hostGone, setHostGone] = useState(false);
+  const hostGoneRef = useRef(false);
+  // A duel host off the relay for as long as it keeps a room: shown as gone,
+  // but nothing is settled (the hostAway timer below says why).
+  const [hostOverdue, setHostOverdue] = useState(false);
+  const hostLeft = useCallback(() => {
+    hostGoneRef.current = true;
+    setHostGone(true);
+    setFollowed(null);
+    forgetFollowedHost(tabStorage(), p2pRoom);
+  }, [p2pRoom]);
   // This player pressed Leave and the page is about to go. Until it does,
   // nothing may announce the player again: the room's answer to the goodbye
   // (the seat removed) would otherwise read as "not seated yet" and the
   // hello that follows would sit them straight back down.
   const leaving = useRef(false);
+  // Remember whose game this is, so a reload keeps following that host
+  // (and when it was last heard from: every snapshot moves `seq` on).
+  const followHostId = p2pOn && state.hostId && state.hostId !== selfId ? state.hostId : "";
+  useEffect(() => {
+    if (!followHostId || hostGone || leaving.current) return;
+    saveFollowedHost(tabStorage(), p2pRoom, followHostId, Date.now());
+  }, [followHostId, hostGone, p2pRoom, state.seq]);
+  // A reloaded guest waiting for its host is told if that host stays quiet,
+  // as it would have been before the reload.
+  useEffect(() => {
+    if (following && lastHostWord.current === 0) lastHostWord.current = Date.now();
+  }, [following]);
   // A rematch request is said again until the host acts on it or the results
   // are left. Said once, it was lost for good when the host's page happened
   // to be reloading (a page reads no mail until its room is back), and the
@@ -567,7 +617,7 @@ export function MatchApp({
   const askForSnapshot = useCallback(() => {
     if (leaving.current || Date.now() - askedAt.current < 1000) return;
     askedAt.current = Date.now();
-    p2pSend({ t: "hello", peerId: selfId, name, avatarId });
+    p2pSend({ t: "hello", peerId: selfId, name, avatarId }, stateRef.current.hostId || undefined);
   }, [p2pSend, selfId, name, avatarId]);
 
   useEffect(() => {
@@ -576,13 +626,13 @@ export function MatchApp({
       if (leaving.current || !isWireMessage(data)) return;
       const msg = data as WireMessage;
       if (msg.t === "snapshot") {
-        if (hostRef.current || msg.state.hostId !== _from) return;
+        if (hostRef.current || hostGoneRef.current || msg.state.hostId !== _from) return;
         // A room this page already follows is its host's, whatever the relay
         // says now: the relay's lease lapses when a host's phone sleeps for
         // two minutes, and guests who then stopped listening to that host
         // never heard it again. Before any room is known, the relay's host
         // is the one to listen to.
-        const follows = stateRef.current.hostId;
+        const follows = stateRef.current.hostId || following;
         if (follows ? follows !== _from : p2pHostId && p2pHostId !== _from) return;
         clockOffset.current = msg.sentAt - Date.now();
         lastHostWord.current = Date.now();
@@ -596,7 +646,7 @@ export function MatchApp({
         return;
       }
       if (msg.t === "beat") {
-        if (hostRef.current) return;
+        if (hostRef.current || hostGoneRef.current) return;
         if (stateRef.current.hostId !== _from) return;
         clockOffset.current = msg.sentAt - Date.now();
         lastHostWord.current = Date.now();
@@ -605,12 +655,14 @@ export function MatchApp({
         return;
       }
       if (msg.t === "bye") {
-        // The host of a party closing it: nothing more will come.
-        if (!hostRef.current && stateRef.current.hostId === _from && isParty(stateRef.current)) setHostGone(true);
-        // A guest leaving a party gives up the seat at once, so nobody
-        // waits out the clock for an empty chair.
-        if (hostRef.current && isParty(stateRef.current))
-          dispatch({ type: "PLAYER_LEAVE", playerId: _from, now: Date.now() });
+        // The host leaving, party or duel: nothing more will come. A guest
+        // leaving gives up the seat at once, so nobody starts a match against
+        // an empty chair or waits out the clock for one (room-life.ts).
+        const current = stateRef.current;
+        const host = hostRef.current;
+        if (isHostGoodbye({ hostId: current.hostId || following || "" }, _from, host)) hostLeft();
+        const event = goodbyeEvent(current, _from, host, Date.now());
+        if (event) dispatch(event);
         return;
       }
       // Mail read before this page has its room is not kept for later: the
@@ -651,7 +703,7 @@ export function MatchApp({
       if (msg.t === "rematch" && ["final_reveal", "match_complete"].includes(current.phase))
         setRematchAsk(_from);
     });
-  }, [mode, serverMode, p2pOnMessage, p2pSend, dispatch, selfId, p2pHostId, askForSnapshot]);
+  }, [mode, serverMode, p2pOnMessage, p2pSend, dispatch, selfId, p2pHostId, following, hostLeft, askForSnapshot]);
 
   useEffect(() => {
     if (!serverMode) return;
@@ -731,13 +783,13 @@ export function MatchApp({
   const away = isParty(state) && state.players.some((p) => p.id === selfId && !p.connected);
 
   // What a guest is told when the host has gone: on every screen of the
-  // party, the waiting room and the results included, not only mid-round.
+  // room, the waiting room and the results included, not only mid-round.
   const hostName = state.players.find((p) => p.id === state.hostId)?.name;
-  const hostNotice = hostGone
-    ? `${hostName ?? "The host"} ended the party.`
-    : hostSilent
-      ? `Lost touch with ${hostName ?? "the host"}. Waiting for them to come back…`
-      : null;
+  const hostWord = hostNotice(
+    hostGone ? "gone" : hostOverdue ? "away" : hostSilent ? "silent" : "heard",
+    hostName,
+    party || isParty(state),
+  );
 
   useEffect(() => {
     if (mode !== "duel" || duelKind !== "online" || serverMode) return;
@@ -755,13 +807,16 @@ export function MatchApp({
     // The host ended the party: a hello now would wait at the relay and seat
     // this player in whatever room that host opens next.
     if (hostGone) return;
+    // A page that knows its host says hello to that host only: a stranger
+    // holding the relay's lease must not seat it in a room of its own.
+    const to = state.hostId || following || undefined;
     const ping = () => {
-      if (!leaving.current) p2pSend({ t: "hello", peerId: selfId, name, avatarId });
+      if (!leaving.current) p2pSend({ t: "hello", peerId: selfId, name, avatarId }, to);
     };
     ping();
     const id = window.setInterval(ping, 1500);
     return () => window.clearInterval(id);
-  }, [mode, duelKind, serverMode, p2pSend, selfId, name, avatarId, seated, away, p2pHostId, refusal, hostGone]);
+  }, [mode, duelKind, serverMode, p2pSend, selfId, name, avatarId, seated, away, p2pHostId, refusal, hostGone, state.hostId, following]);
 
   // On the match server a seat is given when the socket connects. A visitor
   // the room turned away (full, or already playing) who is still watching
@@ -804,6 +859,21 @@ export function MatchApp({
     }
   }, [state, mode, duelKind, serverMode, roomCode, party]);
 
+  // Two rooms under one code: this host's tab was frozen past the relay's
+  // lease and a visitor opened a room of its own. A room nobody has played
+  // in, with nobody else in it, closes and joins the lease holder's, whose
+  // hello-answering host seats this player there (room-life.ts).
+  useEffect(() => {
+    if (mode !== "duel" || duelKind !== "online" || serverMode || !roomCode) return;
+    if (!yieldsRoomTo(state, selfId, p2pHostId)) return;
+    try {
+      sessionStorage.removeItem(`atlas-host:${party ? "party:" : ""}${roomCode}`);
+    } catch {
+      /* Nothing saved, nothing to resume. */
+    }
+    setState(createLobbyState());
+  }, [state, mode, duelKind, serverMode, roomCode, party, selfId, p2pHostId]);
+
   // The P2P transport drops a peer from the roster once its signaling lease
   // expires (~30s). Treat a missing opponent as a forfeit so the host does
   // not play out every remaining round against a ghost. The countdown keys
@@ -828,6 +898,30 @@ export function MatchApp({
     }, 8000);
     return () => window.clearTimeout(id);
   }, [ghostKey, dispatch]);
+
+  // The guest's side of the same rule: a duel host gone from the roster
+  // and silent mid-match (a closed tab says no goodbye) is waited for as long
+  // as the relay keeps its room, then shown as gone, with the way out. Until
+  // then "Lost touch…" shows. Only a goodbye settles the duel: a host whose
+  // phone slept longer than that comes back and plays on, and a forfeit
+  // recorded here gave one duel two winners. Its next snapshot is taken as
+  // usual and the match carries on.
+  const hostAway =
+    mode === "duel" &&
+    duelKind === "online" &&
+    !serverMode &&
+    !hostRef.current &&
+    !hostGone &&
+    hostSilent &&
+    hostMissing(state, selfId, p2pPeers.map((peer) => peer.id));
+  useEffect(() => {
+    if (!hostAway) return;
+    const id = window.setTimeout(() => setHostOverdue(true), HOST_GONE_AFTER_MS);
+    return () => {
+      window.clearTimeout(id);
+      setHostOverdue(false);
+    };
+  }, [hostAway]);
 
   const grokTimer = useRef(0);
   /** How long Grok meant to think this question (it is scored on this). */
@@ -930,9 +1024,13 @@ export function MatchApp({
   const streetAvailable = Boolean(streetTarget) && !streetFailed;
   const showStreet = streetAvailable && (streetOnly || viewSource === "street");
   const streetStill = streetOnly && viewSource === "photo";
+  // Pass and play shows one photo, panorama, Street View and cosmos ruler to
+  // two seats. Keyed per seat, player two's opens fresh, on the photo side,
+  // not where player one zoomed or walked to.
+  const seatKey = duelKind === "hotseat" ? `:${state.activeSeatId ?? ""}` : "";
   useEffect(() => {
     setViewSource("photo");
-  }, [scene?.src]);
+  }, [scene?.src, seatKey]);
   // Why the Street View side can't be pressed yet, if it can't.
   const streetWhy = streetViewWhy({
     ready: streetReady,
@@ -1044,6 +1142,14 @@ export function MatchApp({
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [mode]);
+  // A round that goes live while the player is away waits for them. The
+  // title card ends on a timer, which keeps running in a hidden tab and
+  // behind Settings (the header's button until the round starts).
+  useEffect(() => {
+    if (!canPause) return;
+    if (document.visibilityState === "hidden") pause("away");
+    else if (showSettings) pause("menu");
+  }, [canPause, showSettings, pause]);
   const live3d = ROUND4_3D_LIVE && reconstructionRound && Boolean(env);
 
   // The clock waits for the scene: the intro holds until the photo, panorama
@@ -1392,9 +1498,22 @@ export function MatchApp({
     // seat: the result on screen is not theirs to record.
     if (mode === "duel" && duelKind === "online" && !state.players.some((p) => p.id === selfId)) return;
     statsRecorded.current = true;
-    // Hotseat switches the active seat; record the seat that just finished so
-    // its score, distances and win flag all describe the same player.
-    const statsId = you?.id ?? selfId;
+    // A rival gone before the first place was played leaves no result: a
+    // forfeit of a match nobody played is not a win (match-record.ts).
+    if (!anyPlacePlayed({ roundHistory: state.roundHistory })) return;
+    // A reload brings a finished online match back (the host's saved room, a
+    // guest's snapshot): it was counted the first time.
+    const recordKey = matchRecordKey({
+      roomCode: state.roomCode,
+      hostId: state.hostId,
+      roundHistory: state.roundHistory,
+    });
+    if (mode === "duel" && duelKind === "online" && !firstRecordOf(tabStorage(), recordKey)) return;
+    // Pass and play keeps nothing: the seat on screen at the end is player
+    // two's, and neither player's result is the owner's record.
+    const statsId = statsSeatOf({ duelKind: state.duelKind, players: state.players }, selfId);
+    if (statsId == null) return;
+    const player = state.players.find((p) => p.id === statsId);
     // Cosmos questions are measured in AU, not km: map stats skip them.
     const earthRounds = state.roundHistory.filter((r) => !r.cosmos);
     const distances = earthRounds
@@ -1416,9 +1535,6 @@ export function MatchApp({
       .filter((s) => s && s.distanceKm <= 5)
       .map((s) => s!.responseMs);
     const before = loadStats();
-    // Pass-and-play shares one device's stats between two people: its scores
-    // neither set nor beat a record, which would credit whoever finished last.
-    const hotseat = mode === "duel" && duelKind === "hotseat";
     const healthDuelMatch = isHealthDuel({ mode: state.mode, duelRule: state.duelRule });
     const run = state.streak ? streakCount({ roundHistory: state.roundHistory }) : 0;
     // The career's view of the match: XP and medals are worked out from this.
@@ -1426,7 +1542,7 @@ export function MatchApp({
       kind: state.streak ? "streak" : state.mode,
       opponent: duelKind === "bot" ? "bot" : duelKind === "online" ? "online" : undefined,
       health: healthDuelMatch,
-      score: you?.totalScore ?? 0,
+      score: player?.totalScore ?? 0,
       won: state.mode === "duel" && state.winnerIds.includes(statsId) && state.winnerIds.length === 1,
       places: earthRounds.filter((r) => r.guesses[statsId]).length,
       rightCountries: state.streak
@@ -1438,7 +1554,7 @@ export function MatchApp({
         : null,
       fastestAccurateMs: fastest.length ? Math.min(...fastest) : null,
       run: state.streak ? run : undefined,
-      healthLeft: healthDuelMatch ? you?.health : undefined,
+      healthLeft: healthDuelMatch ? player?.health : undefined,
       party: isParty({ mode: state.mode, party: state.party })
         ? (() => {
             const table = partyStandings(state.players, true);
@@ -1453,7 +1569,6 @@ export function MatchApp({
       }),
     };
     const award = (recorded: ReturnType<typeof loadStats>) => {
-      if (hotseat) return;
       setCareerAward({ seed: state.seed, award: recordCareer(recorded, summary).award });
     };
     // A Country Streak's record is its run, not its points.
@@ -1463,9 +1578,9 @@ export function MatchApp({
       award(recordStreak(before, run));
       return;
     }
-    const score = you?.totalScore ?? 0;
+    const score = player?.totalScore ?? 0;
     // A health duel ends when someone is out, so its points total is no record.
-    const noRecord = hotseat || healthDuelMatch;
+    const noRecord = healthDuelMatch;
     if (!noRecord) setPriorBest({ seed: state.seed, best: previousBest(before, state.matchLength) });
     if (!noRecord && isNewBest(before, state.matchLength, score))
       setBeatBest({ seed: state.seed, previous: previousBest(before, state.matchLength)! });
@@ -1482,6 +1597,8 @@ export function MatchApp({
     state.phase,
     state.locationIds,
     state.roundHistory,
+    state.roomCode,
+    state.hostId,
     state.winnerIds,
     state.mode,
     state.matchLength,
@@ -1491,10 +1608,10 @@ export function MatchApp({
     state.movement,
     state.party,
     state.players,
+    state.duelKind,
     mode,
     duelKind,
     selfId,
-    you,
   ]);
 
   const onGuess = (p: LatLng) => {
@@ -1600,43 +1717,64 @@ export function MatchApp({
     socketSend,
   ]);
 
-  const leaveRoom = (to: string) => {
+  /** Leave the match for `to`: Home, Quit match, New opponent, Play vs Grok. */
+  const leaveTo = (to: string) => {
     audio.stopAmbience();
-    // Leaving a party says so. On the match server the seat goes at once
-    // (no reconnect grace); peer to peer, the host frees a guest's seat, or
-    // the guests learn the host ended the party. The message needs a moment
-    // on the wire before the page lets go of the connection.
+    // Leaving an online room says so, in a duel as in a party. On the match
+    // server the seat goes at once (no reconnect grace); peer to peer, the
+    // host frees a guest's seat, or the guests learn the host has gone. A
+    // duel without a goodbye left the guest on a round that never ended, and
+    // gave the host a free win for pressing Start before the empty seat was
+    // noticed. The message needs a moment on the wire before the page lets
+    // go of the connection.
     // Said whether or not this page has seen its own seat yet: the host may
     // have given it one a moment ago (a guest who leaves straight away would
     // otherwise sit on the table until the relay forgets them). A goodbye
     // from someone without a seat changes nothing.
-    const inParty = mode === "duel" && duelKind === "online" && (party || isParty(stateRef.current));
-    if (inParty && !hostGone) {
+    const online = mode === "duel" && duelKind === "online";
+    // Leaving is for good: a later visit to this room starts fresh.
+    if (online && !serverMode) forgetFollowedHost(tabStorage(), p2pRoom);
+    if (online && !hostGone) {
       leaving.current = true;
-      // A host who closes the party closes it: coming back by Back must open
-      // a fresh room, not quietly resume the one the guests were told ended.
+      // A host who leaves a room closes it: coming back by Back must open a
+      // fresh one, not quietly resume a match the guests were told is over
+      // (and win it by forfeit once the empty seat is noticed).
       if (!serverMode && hostRef.current && roomCode) {
         try {
-          sessionStorage.removeItem(`atlas-host:party:${roomCode}`);
+          sessionStorage.removeItem(`atlas-host:${party ? "party:" : ""}${roomCode}`);
         } catch {
           /* Nothing saved, nothing to resume. */
         }
       }
       if (serverMode) socketSend({ t: "leave" });
-      else p2pSend({ t: "bye" });
+      // A guest's goodbye is addressed to its host: the relay drops what a
+      // leaver said to the room at large (its hellos, a host's heartbeat).
+      else p2pSend({ t: "bye" }, hostRef.current ? undefined : state.hostId || following || p2pHostId || undefined);
       window.setTimeout(() => {
         // Anything that reached the relay for this page meanwhile (a guest's
-        // hello sent before it heard the goodbye) goes with it.
-        if (!serverMode && roomCode) leaveRoomForGood(`atlas-${party ? "party-" : ""}${roomCode}`, selfId);
+        // hello sent before it heard the goodbye) goes with it, and so does a
+        // host's room. The room stops polling first, so it cannot take back
+        // the room it just gave up.
+        if (!serverMode) p2pLeaveForGood();
         navigate(to);
       }, 150);
       return;
     }
     navigate(to);
   };
-  const quit = () => leaveRoom("/");
+  const quit = () => leaveTo("/");
 
   const keyboardStart = useRef(false);
+  // Pass and play: the phone changes hands. Taken from the keyboard, the map
+  // takes focus when the turn's clock starts, as after a title card.
+  const handingOff = duelKind === "hotseat" && state.phase === "waiting_for_opponent";
+  const handOff = useCallback(
+    (byKeyboard: boolean) => {
+      if (byKeyboard) keyboardStart.current = true;
+      dispatch({ type: "HANDOFF_DONE", now: Date.now() });
+    },
+    [dispatch],
+  );
   useEffect(() => {
     if (state.phase !== "round_active" || !keyboardStart.current) return;
     keyboardStart.current = false;
@@ -1680,6 +1818,14 @@ export function MatchApp({
         if (e.key === "Enter") finishIntro();
         return;
       }
+      // Enter hands the phone on wherever focus is, once: a held Enter from
+      // the lock that opened the hand-off must not pass it straight on. Its
+      // default goes too, or a focused button would take it a second time.
+      if (e.key === "Enter" && handingOff) {
+        e.preventDefault();
+        if (!e.repeat) handOff(true);
+        return;
+      }
       if (
         e.key === "Enter" &&
         (state.phase === "round_active" ||
@@ -1720,6 +1866,8 @@ export function MatchApp({
     showFaceoff,
     endFaceoff,
     leaveExplore,
+    handingOff,
+    handOff,
   ]);
 
   // Both transports report trouble the same way: the P2P room through its
@@ -1747,8 +1895,8 @@ export function MatchApp({
         party={isParty(state)}
         roomCode={roomCode}
         onHome={quit}
-        onOwn={() => navigate(isParty(state) ? "/party" : "/duel")}
-        notice={hostNotice ? { text: hostNotice, final: hostGone } : null}
+        onOwn={() => leaveTo(isParty(state) ? "/party" : "/duel")}
+        notice={hostWord}
       />
     );
   }
@@ -1776,7 +1924,7 @@ export function MatchApp({
         roomCode={roomCode}
         isHost={Boolean(state.hostId) && state.hostId === selfId}
         status={(serverMode ? null : p2pError) ?? (online ? (state.players.length ? null : "Joining the room…") : "Connecting…")}
-        notice={hostNotice ? { text: hostNotice, final: hostGone } : null}
+        notice={hostWord}
         reducedMotion={settings.reducedMotion}
         onStart={() => {
           audio.unlock();
@@ -1784,7 +1932,7 @@ export function MatchApp({
           else dispatch({ type: "START_MATCH", now: Date.now() });
         }}
         onHome={quit}
-        onRetry={() => leaveRoom("/party#join")}
+        onRetry={() => leaveTo("/party#join")}
       />
     );
   }
@@ -1821,12 +1969,12 @@ export function MatchApp({
         ready={lobbyReady}
         rival={lobbyRival}
         seatText={seatText}
-        hostNotice={hostNotice}
+        hostNotice={hostWord?.text ?? null}
         reducedMotion={settings.reducedMotion}
         onStart={() => dispatch({ type: "START_MATCH", now: Date.now() })}
         onBot={() => {
           forgetJoinedByCode();
-          navigate("/duel/bot");
+          leaveTo("/duel/bot");
         }}
         onLeave={() => {
           forgetJoinedByCode();
@@ -1834,7 +1982,7 @@ export function MatchApp({
         }}
         onRetry={() => {
           forgetJoinedByCode();
-          leaveRoom("/duel#join");
+          leaveTo("/duel#join");
         }}
       />
     );
@@ -1888,7 +2036,7 @@ export function MatchApp({
         }}
         rematchNote={
           hostGone
-            ? `${hostName ?? "The host"} ended the party.`
+            ? hostLeftNotice(hostName, partyOn)
             : hostSilent
             ? `Lost touch with ${hostName ?? "the host"}`
             : partyOn
@@ -1914,8 +2062,9 @@ export function MatchApp({
                 ? "Waiting…"
                 : undefined
         }
-        rematchPending={rematchSent || hostSilent || (partyOn && !partyHost)}
+        rematchPending={rematchSent || hostSilent || hostGone || (partyOn && !partyHost)}
         onHome={quit}
+        onNewOpponent={() => leaveTo("/duel")}
       />
     );
   }
@@ -2131,14 +2280,16 @@ export function MatchApp({
         />
       )}
 
-      <div className="scene-viewport">
+      {/* While the phone changes hands the match behind the cover is inert:
+          out of the tab order and hidden from screen readers. */}
+      <div className="scene-viewport" inert={handingOff}>
         <Suspense fallback={<div className="absolute inset-0 bg-bg-subtle" />}>
           {/* Street View is searched once per place and stays loaded while the
               photo is on screen, so switching back is instant and keeps where
               the player walked to. */}
           {!cosmic && streetAvailable && streetTarget && (
             <StreetViewScene
-              key={`${streetTarget.latitude},${streetTarget.longitude}`}
+              key={`${streetTarget.latitude},${streetTarget.longitude}${seatKey}`}
               target={streetTarget}
               wide={streetOnly}
               hidden={!showStreet}
@@ -2178,7 +2329,7 @@ export function MatchApp({
             />
           ) : scene?.isPano && !panoFailed ? (
             <PanoViewer
-              key={scene.src}
+              key={`${scene.src}${seatKey}`}
               src={scene.src}
               imageId={scene.imageId}
               provider={scene.provider}
@@ -2192,7 +2343,7 @@ export function MatchApp({
             />
           ) : flatScene ? (
             <SceneExplorer
-              key={flatScene.src}
+              key={`${flatScene.src}${seatKey}`}
               src={flatScene.src}
               fit={settings.photoFit}
               onToggleFit={() =>
@@ -2251,7 +2402,7 @@ export function MatchApp({
           It used to appear only after the search, and never on places with
           no photo of their own, so whole rounds went by without it. */}
       {!cosmic && scene && (
-        <div className={cn("view-source", showingReveal && "is-reveal")} role="group" aria-label="Scene">
+        <div className={cn("view-source", showingReveal && "is-reveal")} role="group" aria-label="Scene" inert={handingOff}>
           <button
             type="button"
             aria-pressed={viewSource === "photo"}
@@ -2334,6 +2485,7 @@ export function MatchApp({
 
       <header
         ref={measureHud}
+        inert={handingOff}
         className="match-hud relative z-20 flex items-start justify-between gap-3 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
       >
         <div className="flex min-w-0 flex-col gap-2">
@@ -2574,28 +2726,15 @@ export function MatchApp({
         </p>
       )}
 
-      {duelKind === "hotseat" && state.phase === "waiting_for_opponent" && (
-        <div className={cn("absolute inset-0 z-40 flex flex-col items-center justify-center px-6 text-center", mono ? "bg-bg" : "bg-bg/92")}>
-          <PlayerAvatar id={you?.avatarId} size={72} live track />
-          <p className="mt-5 text-xs uppercase tracking-[0.28em] text-muted">Pass the phone</p>
-          <h2 className="font-display mt-2 text-4xl">{you?.name}</h2>
-          <p className="mt-3 max-w-sm text-muted">
-            Same location. Fresh {state.durationSec || 45} seconds. Don’t peek at the last pin.
-          </p>
-          <Button
-            className="mt-8"
-            size="lg"
-            onClick={() => dispatch({ type: "HANDOFF_DONE", now: Date.now() })}
-          >
-            I’m {you?.name}
-          </Button>
-        </div>
+      {handingOff && (
+        <HandOffOverlay name={you?.name ?? ""} avatarId={you?.avatarId} note={handOffNote(state)} onDone={handOff} />
       )}
 
       {cosmic && (
-        <div hidden={exploring && !showingReveal}>
+        <div hidden={exploring && !showingReveal} inert={handingOff}>
           <Suspense fallback={null}>
             <CosmicRuler
+              key={seatKey}
               guess={you?.guess}
               onGuess={onGuess}
               disabled={!canGuess}
@@ -2618,56 +2757,59 @@ export function MatchApp({
       )}
 
       {(loc || scene) && !cosmic && (
-        <GuessMap
-          // The map paints its palette once; a new look draws a new map.
-          key={theme}
-          // Explore view keeps the dock's action bar in thumb reach.
-          peek={exploring && !showingReveal}
-          onShowMap={leaveExplore}
-          guess={you?.guess}
-          onGuess={onGuess}
-          disabled={!canGuess}
-          expanded={expanded}
-          onToggleExpand={() => setExpanded((v) => !v)}
-          truth={showingReveal ? state.truth : undefined}
-          opponent={
-            showingReveal && !partyOn && opponent?.guess
-              ? { guess: opponent.guess, name: opponent.name }
-              : null
-          }
-          others={partyOn && showingReveal ? partyPins : undefined}
-          reveal={showingReveal}
-          selfName={you?.name}
-          reducedMotion={settings.reducedMotion}
-          urgent={urgent}
-          onLock={canGuess ? lock : undefined}
-          canLock={Boolean(you?.guess)}
-          clock={{
-            remaining,
-            duration: state.durationSec || ROUND_DURATION_SEC,
-            running: clockRunning && state.phase !== "round_intro",
-            locked: Boolean(you?.locked),
-          }}
-          countdown={lastFive}
-          lockedNote={
-            waitingOn
-              ? {
-                  text: waitingOn,
-                  left: waitingLeft,
-                  avatarId: (you?.locked && !partyOn ? opponent : you)?.avatarId,
-                  sending: !you?.locked,
-                }
-              : undefined
-          }
-          atlas={
-            state.matchLength === "escape" &&
-            state.questionIndex === 4 &&
-            state.atlas.preset === "sa-nl" &&
-            !state.atlas.cities?.length
-              ? { preset: "mix", nations: [] }
-              : state.atlas
-          }
-        />
+        // Not while the phone is being passed: the next player has not taken it yet.
+        <div className="contents" inert={handingOff}>
+          <GuessMap
+            // The map paints its palette once; a new look draws a new map.
+            key={theme}
+            // Explore view keeps the dock's action bar in thumb reach.
+            peek={exploring && !showingReveal}
+            onShowMap={leaveExplore}
+            guess={you?.guess}
+            onGuess={onGuess}
+            disabled={!canGuess}
+            expanded={expanded}
+            onToggleExpand={() => setExpanded((v) => !v)}
+            truth={showingReveal ? state.truth : undefined}
+            opponent={
+              showingReveal && !partyOn && opponent?.guess
+                ? { guess: opponent.guess, name: opponent.name }
+                : null
+            }
+            others={partyOn && showingReveal ? partyPins : undefined}
+            reveal={showingReveal}
+            selfName={you?.name}
+            reducedMotion={settings.reducedMotion}
+            urgent={urgent}
+            onLock={canGuess ? lock : undefined}
+            canLock={Boolean(you?.guess)}
+            clock={{
+              remaining,
+              duration: state.durationSec || ROUND_DURATION_SEC,
+              running: clockRunning && state.phase !== "round_intro",
+              locked: Boolean(you?.locked),
+            }}
+            countdown={lastFive}
+            lockedNote={
+              waitingOn
+                ? {
+                    text: waitingOn,
+                    left: waitingLeft,
+                    avatarId: (you?.locked && !partyOn ? opponent : you)?.avatarId,
+                    sending: !you?.locked,
+                  }
+                : undefined
+            }
+            atlas={
+              state.matchLength === "escape" &&
+              state.questionIndex === 4 &&
+              state.atlas.preset === "sa-nl" &&
+              !state.atlas.cities?.length
+                ? { preset: "mix", nations: [] }
+                : state.atlas
+            }
+          />
+        </div>
       )}
 
       {summarySplash && you && (
@@ -2760,6 +2902,7 @@ export function MatchApp({
           timedOut={state.phase === "round_expired"}
           reducedMotion={settings.reducedMotion}
           markSelf={duelKind !== "hotseat"}
+          whose={duelKind === "hotseat" ? you.name : undefined}
           streak={you && !state.streak ? scoreStreak(state.roundHistory, you.id) : 0}
           ruleNote={ruleNote}
           // Solo's match so far; Country Streak counts its run in the rule line.
@@ -2809,9 +2952,9 @@ export function MatchApp({
           {connectionNotice}
         </p>
       )}
-      {hostNotice && (
-        <div role="status" className={cn("host-silent", hostGone && "is-final")}>
-          <p>{hostNotice}</p>
+      {hostWord && (
+        <div role="status" className={cn("host-silent", hostWord.final && "is-final")}>
+          <p>{hostWord.text}</p>
           <button type="button" onClick={quit}>
             {partyOn ? "Leave party" : "Leave match"}
           </button>

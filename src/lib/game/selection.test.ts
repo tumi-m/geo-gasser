@@ -155,7 +155,8 @@ describe("photos that cannot be played, and Street View places", () => {
   it("deals them in Street View when it is configured", () => {
     const dealt = new Set(all({ streetView: true }));
     assert.ok(STREET_LOCATIONS.filter((l) => dealt.has(l.id)).length >= 25);
-    assert.ok(STILL_UNFIT.filter((id) => dealt.has(id)).length >= 15);
+    // Every benched place still plays, in Street View, however short the list gets.
+    for (const id of STILL_UNFIT) assert.ok(dealt.has(id), id);
   });
   it("never deals reconstruction plates while the 3D round is parked", () => {
     const reserved = new Set(ROUND4_LOCATIONS.map((l) => l.id));

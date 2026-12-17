@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { P2PRoom } from "./p2p.ts";
+import { test, type TestContext } from "node:test";
+import { loadFollowedHost, saveFollowedHost } from "./follow.ts";
+import { P2PRoom, type P2PRoomOptions } from "./p2p.ts";
+import { newPeerKey, PEER_KEY_HEADER } from "./peer-key.ts";
 import { handleSignaling } from "./signaling.server.ts";
 
 /** Enough of RTCPeerConnection for the room to keep a slot per pair. */
@@ -91,4 +93,236 @@ test("a party host away for two minutes keeps its room: the star stays built aro
   assert.deepEqual(links(g1), ["p-host"], "a guest dials its own host, never a stranger's hub");
   assert.deepEqual(links(g2), ["p-host"]);
   assert.ok(links(host).includes("p-guest1") && links(host).includes("p-guest2"), "the host keeps its guests");
+});
+
+/** Real rooms against the real relay, with a clock the test moves. */
+function relayRooms(t: TestContext, start: number) {
+  const clock = { now: start };
+  t.mock.method(Date, "now", () => clock.now);
+  const g = globalThis as Record<string, unknown>;
+  const realPc = g.RTCPeerConnection;
+  g.RTCPeerConnection = FakePeerConnection;
+  const realFetch = globalThis.fetch;
+  /** Holds GETs back until released, to put a poll "on the wire". */
+  const held: Array<() => void> = [];
+  let holdGets = false;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const request = new Request(new URL(String(input), "http://localhost"), init);
+    if (holdGets && request.method === "GET") await new Promise<void>((resolve) => held.push(resolve));
+    return handleSignaling(request);
+  }) as typeof fetch;
+  const rooms: P2PRoom[] = [];
+  t.after(() => {
+    for (const r of rooms) (r as unknown as { closed: boolean }).closed = true;
+    globalThis.fetch = realFetch;
+    g.RTCPeerConnection = realPc;
+  });
+  const roomName = `atlas-party-${crypto.randomUUID().slice(0, 8)}`;
+  const seen: Record<string, string> = {};
+  return {
+    clock,
+    roomName,
+    seen,
+    make(selfId: string, onMessage?: P2PRoomOptions["onMessage"]) {
+      const r = new P2PRoom({
+        room: roomName,
+        selfId,
+        name: selfId,
+        star: true,
+        iceServers: [],
+        onRoomHost: (id) => (seen[selfId] = id),
+        onMessage,
+      });
+      rooms.push(r);
+      return r;
+    },
+    poll: (r: P2PRoom) => (r as unknown as { pollOnce(): Promise<void> }).pollOnce(),
+    hold(on: boolean) {
+      holdGets = on;
+      if (!on) for (const release of held.splice(0)) release();
+    },
+    /** Who holds the room, read without taking it. */
+    lease: async () =>
+      (await (await handleSignaling(new Request(`http://localhost/api/rtc?room=${roomName}&peer=p-observer&guest=1`))).json())
+        .hostId as string | undefined,
+  };
+}
+
+test("a guest reloading while its host sleeps keeps following that host and is never handed the room", async (t) => {
+  const { clock, roomName, seen, make, poll, lease } = relayRooms(t, 90_000_000);
+  const tab = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => tab.get(k) ?? null,
+    setItem: (k: string, v: string) => void tab.set(k, v),
+    removeItem: (k: string) => void tab.delete(k),
+  };
+  const host = make("p-host");
+  const g1 = make("p-guest1");
+  await poll(host);
+  await poll(g1);
+  host.setHub("p-host");
+  // The guest's game names its host (match-app saves it as it follows it).
+  g1.setHub("p-host");
+  saveFollowedHost(storage, roomName, "p-host", clock.now);
+
+  // The host's phone sleeps for over two minutes; then guest 1 reloads.
+  for (let i = 0; i < 26; i++) {
+    clock.now += 5_000;
+    await poll(g1);
+  }
+  (g1 as unknown as { closed: boolean }).closed = true;
+  delete seen["p-guest1"];
+  const reloaded = make("p-guest1");
+  // As use-p2p-room does: the hub is set before the first poll.
+  reloaded.setHub(loadFollowedHost(storage, roomName, clock.now));
+  await poll(reloaded);
+  assert.equal(seen["p-guest1"], undefined, "the reloaded page is not handed the room");
+  assert.equal(await lease(), undefined, "nobody holds the room while its host sleeps");
+  assert.deepEqual(reloaded.peerList().map((p) => p.id), [], "the sleeping host is off the roster");
+
+  // The host wakes up and has its room back; the reloaded guest dials it.
+  await poll(host);
+  await poll(reloaded);
+  assert.equal(await lease(), "p-host");
+  assert.deepEqual(reloaded.peerList().map((p) => p.id), ["p-host"]);
+});
+
+test("leaving for good stops the room's polling first, so the room given up stays given up", async (t) => {
+  const { make, poll, hold, lease } = relayRooms(t, 95_000_000);
+  const host = make("p-host");
+  await poll(host);
+  host.setHub("p-host");
+  assert.equal(await lease(), "p-host");
+
+  // The poll timer firing after Leave (the page lingers for a moment) is a no-op.
+  await host.leaveForGood();
+  await (host as unknown as { poll(): Promise<void> }).poll();
+  assert.equal(await lease(), undefined, "the leaver did not take its room back");
+
+  // A poll already on the wire when Leave is pressed lands before the goodbye.
+  const again = make("p-host2");
+  await poll(again);
+  again.setHub("p-host2");
+  hold(true);
+  const onTheWire = poll(again);
+  const goodbye = again.leaveForGood();
+  // The relay is slow to answer that poll: anything else sent now gets there first.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  hold(false);
+  await Promise.all([onTheWire, goodbye]);
+  assert.equal(await lease(), undefined, "the room is free for the next visitor");
+});
+
+test("a host's goodbye reaches a guest that was briefly off the relay, though the host left for good", async (t) => {
+  const { clock, make, poll } = relayRooms(t, 97_000_000);
+  const heard: Array<[string, unknown]> = [];
+  const host = make("p-host");
+  const guest = make("p-guest", (from, data) => heard.push([from, data]));
+  host.setHub("p-host");
+  guest.setHub("p-host");
+  await poll(host);
+  await poll(guest);
+  await poll(host);
+  assert.deepEqual(host.peerList().map((p) => p.id), ["p-guest"]);
+  // The guest's phone sleeps past the roster's 30 s: the host's pair to it goes.
+  clock.now += 35_000;
+  await poll(host);
+  assert.deepEqual(host.peerList().map((p) => p.id), []);
+  // The host leaves (match-app's leaveTo): its goodbye, then Leave a moment later.
+  host.send({ t: "bye" });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  clock.now += 150;
+  await host.leaveForGood();
+  // The guest wakes within the minute and is told.
+  clock.now += 10_000;
+  await poll(guest);
+  assert.deepEqual(heard, [["p-host", { t: "bye" }]]);
+});
+
+test("a room sends its key with every request, and nobody else can speak as its peer", async (t) => {
+  const g = globalThis as Record<string, unknown>;
+  const realPc = g.RTCPeerConnection;
+  g.RTCPeerConnection = FakePeerConnection;
+  const realFetch = globalThis.fetch;
+  /** What each request said it was, which key it carried, and the relay's answer. */
+  const sent: Array<{ what: string; key: string | null; status: number }> = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const request = new Request(new URL(String(input), "http://localhost"), init);
+    const what =
+      request.method === "GET"
+        ? `poll ${new URL(request.url).searchParams.get("peer")}`
+        : `${((await request.clone().json()) as { op: string }).op}`;
+    const response = await handleSignaling(request);
+    sent.push({ what, key: request.headers.get(PEER_KEY_HEADER), status: response.status });
+    return response;
+  }) as typeof fetch;
+  const rooms: P2PRoom[] = [];
+  t.after(() => {
+    for (const r of rooms) (r as unknown as { closed: boolean }).closed = true;
+    globalThis.fetch = realFetch;
+    g.RTCPeerConnection = realPc;
+  });
+  const room = `atlas-${crypto.randomUUID().slice(0, 8)}`;
+  const heard: Array<[string, unknown]> = [];
+  const make = (selfId: string, peerKey?: string) => {
+    const r = new P2PRoom({
+      room,
+      selfId,
+      peerKey,
+      name: selfId,
+      iceServers: [],
+      onMessage: (from, data) => selfId === "p-host" && heard.push([from, data]),
+    });
+    rooms.push(r);
+    return r;
+  };
+  const poll = (r: P2PRoom) => (r as unknown as { pollOnce(): Promise<void> }).pollOnce();
+  /** Wait for the relay to have answered `count` requests of a kind, not for a guessed time. */
+  const answered = async (what: string, count = 1) => {
+    for (let i = 0; i < 500 && sent.filter((s) => s.what === what).length < count; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+  };
+  const hostKey = newPeerKey();
+  const guestKey = newPeerKey();
+  const host = make("p-host", hostKey);
+  const guest = make("p-guest", guestKey);
+  await poll(host);
+  await poll(guest);
+  // No data channel yet: the guest's hello goes by relay mail, signed by its key.
+  guest.send({ t: "hello", peerId: "p-guest" });
+  await (guest as unknown as { sendSignal(to: string, kind: string, payload: unknown): Promise<void> }).sendSignal(
+    "p-host",
+    "ice",
+    { candidate: "" },
+  );
+  await answered("mail");
+  await poll(host);
+  assert.deepEqual(heard, [["p-guest", { t: "hello", peerId: "p-guest" }]]);
+  await guest.leaveForGood();
+  host.close();
+  await answered("leave", 2);
+  const keyOf = (what: string) => (what.endsWith("p-host") ? hostKey : what.endsWith("p-guest") ? guestKey : null);
+  const order = sent.map((s) => s.what);
+  assert.deepEqual(order.slice(0, 2), ["poll p-host", "poll p-guest"]);
+  // The hello and the signal go out together, so either may be answered first.
+  assert.deepEqual(order.slice(2, 4).sort(), ["mail", "signal"]);
+  assert.deepEqual(order.slice(4), ["poll p-host", "leave", "leave"]);
+  assert.ok(sent.every((s) => s.status === 200), "the relay took every request");
+  assert.ok(
+    sent.every((s) => s.key === hostKey || s.key === guestKey),
+    "every request carried its page's key",
+  );
+  assert.ok(sent.filter((s) => s.what.startsWith("poll")).every((s) => s.key === keyOf(s.what)));
+
+  // A page with the host's id but not its key (or none) is turned away.
+  sent.length = 0;
+  await assert.rejects(poll(make("p-host", newPeerKey())), /403/);
+  await assert.rejects(poll(make("p-host")), /403/);
+  // The real host, back from a refresh with its key, is let in.
+  await poll(make("p-host", hostKey));
+  assert.deepEqual(
+    sent.map((s) => s.status),
+    [403, 403, 200],
+  );
 });

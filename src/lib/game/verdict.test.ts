@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PlayerState, RoundScore } from "./types.ts";
-import { roundVerdict } from "./verdict.ts";
+import { createLobbyState, reduce } from "./machine.ts";
+import { revealHeadline, roundVerdict, verdictFirstId } from "./verdict.ts";
 
 const score = (roundScore: number) => ({ roundScore }) as RoundScore;
 const player = (id: string, name: string, total: number, round?: number): PlayerState => ({
@@ -64,5 +65,66 @@ describe("round verdict", () => {
   it("fills a solo bar by the round's share of the maximum", () => {
     assert.equal(roundVerdict([player("a", "A", 301, 301)], "a").rows[0].share, 301 / 5000);
     assert.equal(roundVerdict([player("a", "A", 5000, 5000)], "a").rows[0].share, 1);
+  });
+});
+
+describe("pass and play reveal", () => {
+  /** One place: Alice pins the answer, Bob pins the far north. Bob holds the phone at the reveal. */
+  function revealed() {
+    let t = 1_000;
+    let s = reduce(createLobbyState(), {
+      type: "CREATE_LOCAL_DUEL",
+      hotseat: true,
+      seed: 3,
+      now: t,
+      matchLength: "escape",
+      seats: [
+        { id: "alice", name: "Alice" },
+        { id: "seat-2", name: "Bob" },
+      ],
+    });
+    s = reduce(s, { type: "INTRO_DONE", now: (t += 100) });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "alice", guess: s.truth!, now: (t += 500) });
+    s = reduce(s, { type: "LOCK", playerId: "alice", now: (t += 10) });
+    s = reduce(s, { type: "HANDOFF_DONE", now: (t += 100) });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "seat-2", guess: { latitude: 85, longitude: 0 }, now: (t += 500) });
+    s = reduce(s, { type: "LOCK", playerId: "seat-2", now: (t += 10) });
+    assert.equal(s.phase, "round_reveal");
+    return s;
+  }
+
+  it("gives each player's row their own distance", () => {
+    const s = revealed();
+    // The card's big numbers belong to the seat holding the phone: Bob.
+    assert.equal(s.activeSeatId, "seat-2");
+    const v = roundVerdict(s.players, s.activeSeatId);
+    const alice = v.rows.find((r) => r.id === "alice")!;
+    const bob = v.rows.find((r) => r.id === "seat-2")!;
+    assert.equal(alice.miss, "0 m");
+    assert.match(bob.miss!, /^[\d,]+ km$/);
+    assert.notEqual(bob.miss, alice.miss);
+  });
+
+  it("lists player one's row first: the card's large figures are already player two's", () => {
+    const s = revealed();
+    const v = roundVerdict(s.players, verdictFirstId(s.activeSeatId!, "alice", true));
+    assert.deepEqual(
+      v.rows.map((r) => r.name),
+      ["Alice", "Bob"],
+    );
+    assert.equal(v.rows[0].miss, "0 m");
+    // Online each player reads their own row on top, and a solo card has one row.
+    assert.equal(verdictFirstId("a", "b", false), "a");
+    assert.equal(verdictFirstId("a", undefined, true), "a");
+  });
+
+  it("names whose result the card shows", () => {
+    const s = revealed();
+    const bob = s.players.find((p) => p.id === "seat-2")!.roundScore!;
+    assert.match(revealHeadline(bob, { name: "Bob" }), /^BOB · [A-Z’ ]+$/);
+    assert.equal(revealHeadline(bob, { name: "Bob", timedOut: true }).endsWith("· TIMED OUT"), true);
+    // Everyone else's card reads as before.
+    assert.doesNotMatch(revealHeadline(bob), /BOB/);
+    assert.equal(revealHeadline({ ...bob, distanceKm: Number.POSITIVE_INFINITY }), "TIME’S UP");
   });
 });

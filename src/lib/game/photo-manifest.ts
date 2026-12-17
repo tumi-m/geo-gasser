@@ -17,6 +17,26 @@ export const NEW_PHOTOS: Record<string, PhotoCredit> = {};
  * sharper replacement photo). The attribution here replaces the place's own.
  */
 export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
+  "loc_03": {
+    "attribution": "Photo: Mike Peel (www.mikepeel.net), Wikimedia Commons, CC BY-SA 4.0. Wikipedia: Sandton City.",
+    "source": "https://commons.wikimedia.org/wiki/File:At_Wiki_Indaba_2024_175.jpg"
+  },
+  "loc_11": {
+    "attribution": "Photo: Diego Delso, Wikimedia Commons, CC BY-SA 4.0. Wikipedia: Cape Point.",
+    "source": "https://commons.wikimedia.org/wiki/File:Cape_Point,_Sud%C3%A1frica,_2018-07-23,_DD_101.jpg"
+  },
+  "loc_15": {
+    "attribution": "Photo: Stefan Schäfer, Lich, Wikimedia Commons, CC BY-SA 3.0. Wikipedia: Gqeberha.",
+    "source": "https://commons.wikimedia.org/wiki/File:Donkin_Reserve,_Port_Elizabeth_2013.jpg"
+  },
+  "loc_17": {
+    "attribution": "Photo: Fred Romero from Paris, France, Wikimedia Commons, CC BY 2.0. Wikipedia: Erasmusbrug.",
+    "source": "https://commons.wikimedia.org/wiki/File:Erasmusbrug_%26_De_Rotterdam.jpg"
+  },
+  "loc_21": {
+    "attribution": "Photo: Wutsje, Wikimedia Commons, CC BY-SA 3.0. Wikipedia: Grote Markt (Groningen).",
+    "source": "https://commons.wikimedia.org/wiki/File:20100523_Grote_Markt_en_Martinitoren_Groningen_NL.jpg"
+  },
   "loc_42": {
     "attribution": "Photo: kallerna, Wikimedia Commons, CC BY-SA 4.0.",
     "source": "https://commons.wikimedia.org/wiki/File:Boulders_Beach_2019_5.jpg"
@@ -29,9 +49,33 @@ export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
     "attribution": "Photo: Domenico Convertini from Zurich, Schweiz, Wikimedia Commons, CC BY-SA 2.0. Wikipedia: Addo Elephant National Park.",
     "source": "https://commons.wikimedia.org/wiki/File:Addo-Elefanten-Nationalpark,_South_Africa_(53793209170).jpg"
   },
+  "loc_48": {
+    "attribution": "Photo: nklette, Wikimedia Commons, CC BY 3.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Moses_Mabidha_Stadium_-_panoramio.jpg"
+  },
+  "loc_49": {
+    "attribution": "Photo: Johan Pretorius, Wikimedia Commons, CC BY-SA 3.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Pietermaritzburg_City_Hall.JPG"
+  },
+  "loc_51": {
+    "attribution": "Photo: NJR ZA, Wikimedia Commons, CC BY-SA 3.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:South_Africa-Johannesburg-Hillbrow001.jpg"
+  },
+  "loc_52": {
+    "attribution": "Photo: Ymblanter, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Pretoria_Voortrekker_Monument_seen_from_the_bottom_of_the_stairs.jpg"
+  },
   "loc_57": {
     "attribution": "Photo: C messier, Wikimedia Commons, CC BY-SA 4.0.",
     "source": "https://commons.wikimedia.org/wiki/File:Magere_Brug_2044.jpg"
+  },
+  "loc_58": {
+    "attribution": "Photo: www.routexl.com, Wikimedia Commons, CC BY 2.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Alkmaar_(27479171362).jpg"
+  },
+  "loc_59": {
+    "attribution": "Photo: Dennis G. Jarvis, Wikimedia Commons, CC BY-SA 2.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Netherlands-4372_-_Harbour_View_(11994984823).jpg"
   },
   "loc_62": {
     "attribution": "Photo: Ralf Roletschek, Wikimedia Commons, CC BY 3.0.",
@@ -41,6 +85,22 @@ export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
     "attribution": "Photo: FrDr, Wikimedia Commons, CC BY-SA 4.0.",
     "source": "https://commons.wikimedia.org/wiki/File:Arnhem_2026_08.jpg"
   },
+  "loc_65": {
+    "attribution": "Photo: Michielverbeek, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Amersfoort,_de_Koppelpoort_RM79287_foto17_2017-07-09_19.21.jpg"
+  },
+  "loc_67": {
+    "attribution": "Photo: Agnes Monkelbaan, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Muiden,_Muiderslot._09-05-2022._(actm.)_07.jpg"
+  },
+  "loc_68": {
+    "attribution": "Photo: Gouwenaar, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:20200922_Oldehove_Leeuwarden.jpg"
+  },
+  "loc_76": {
+    "attribution": "Photo: Ymblanter, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Upington_Scott_Street_seen_from_Kort_Street_to_the_northeast.jpg"
+  },
   "loc_79": {
     "attribution": "Photo: JR Ferrer Paris from San Antonio de los Altos, Venezuela, Wikimedia Commons, CC BY-SA 2.0.",
     "source": "https://commons.wikimedia.org/wiki/File:Invierno_en_Hluhluwe_(4687414530).jpg"
@@ -49,16 +109,52 @@ export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
     "attribution": "Photo: Anthony Ruijtenbeek, Wikimedia Commons, CC BY 4.0.",
     "source": "https://commons.wikimedia.org/wiki/File:Cafe_Marktzicht_in_Assen_v1.jpg"
   },
+  "loc_104": {
+    "attribution": "Photo: Jakub Hałun, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Liberty_Island_and_Downtown_Jersey_City,_20231001_1038_0866.jpg"
+  },
+  "loc_106": {
+    "attribution": "Photo: Arne Müseler, Wikimedia Commons, CC BY-SA 3.0 de.",
+    "source": "https://commons.wikimedia.org/wiki/File:Christ_the_Redeemer_-_Cristo_Redentor_-_Rio.jpg"
+  },
   "loc_116": {
     "attribution": "Photo: Paul Korecky, Wikimedia Commons, CC BY-SA 2.0.",
     "source": "https://commons.wikimedia.org/wiki/File:2018-08-17_CZ_Praha_01,_Pra%C5%BEsk%C3%BD_hrad,_U_Svat%C3%A9ho_Ji%C5%99%C3%AD,_Bazilika_svat%C3%A9ho_Ji%C5%99%C3%AD_(50275000136).jpg"
+  },
+  "loc_119": {
+    "attribution": "Photo: Ferdinand Stöhr fellowferdi, Wikimedia Commons, CC0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Hallgrimskirkja,_Reykjav%C3%ADk,_Iceland_(Unsplash).jpg"
+  },
+  "loc_120": {
+    "attribution": "Photo: Diego Delso, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Catedral_del_%C3%A1rtico,_Troms%C3%B8,_Noruega,_2019-09-04,_DD_46.jpg"
+  },
+  "loc_123": {
+    "attribution": "Photo: Diego Delso, Wikimedia Commons, CC BY-SA 3.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Casco_viejo_de_Dubrovnik,_Croacia,_2014-04-14,_DD_07.JPG"
   },
   "loc_126": {
     "attribution": "Photo: EugenStoica, Wikimedia Commons, CC BY-SA 4.0.",
     "source": "https://commons.wikimedia.org/wiki/File:3W6A5025.jpg"
   },
+  "loc_130": {
+    "attribution": "Photo: Marinelson Almeida - Traveling through Brazil from Niteroi, Brasil, Wikimedia Commons, CC BY 2.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:2,8_km_com_275_quedas_em_Foz_de_Igua%C3%A7u_-_Brasil._(10028910313).jpg"
+  },
+  "loc_141": {
+    "attribution": "Photo: Sara-jade03, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Safari_en_Tanzanie.jpg"
+  },
   "loc_143": {
     "attribution": "Photo: Dietmar Rabich, Wikimedia Commons, CC BY-SA 4.0.",
     "source": "https://commons.wikimedia.org/wiki/File:Petermann_Ranges_(AU),_Uluru-Kata_Tjuta_National_Park,_Uluru,_Kuniya_Walk_--_2019_--_3615.jpg"
+  },
+  "loc_145": {
+    "attribution": "Photo: Diego Delso, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:G%C3%B6reme,_Capadocia,_Turqu%C3%ADa,_2024-10-01,_DD_30.jpg"
+  },
+  "loc_147": {
+    "attribution": "Photo: A.Savin, Wikimedia Commons, CC BY-SA 3.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Attica_06-13_Athens_50_View_from_Philopappos_-_Acropolis_Hill.jpg"
   }
 };

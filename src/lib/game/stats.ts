@@ -114,7 +114,9 @@ export function recordMatch(stats: PlayerStats, input: {
     ...stats,
     matchesPlayed: stats.matchesPlayed + 1,
     matchesWon: stats.matchesWon + (input.won ? 1 : 0),
-    personalBest: Math.max(stats.personalBest, input.score),
+    // No length means no record (a health duel's points): the home page's
+    // best is a record too.
+    personalBest: input.length ? Math.max(stats.personalBest, input.score) : stats.personalBest,
     bests: input.length
       ? { ...stats.bests, [input.length]: Math.max(stats.bests?.[input.length] ?? 0, input.score) }
       : stats.bests,

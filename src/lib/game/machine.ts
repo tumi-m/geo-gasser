@@ -330,11 +330,21 @@ function applyPlan(plan: ReturnType<typeof planMatch>, streetView?: boolean) {
   };
 }
 
+/** True when the place at `questionIndex` opens a round, so it gets a title card. */
+function opensRound(state: MatchState, questionIndex: number): boolean {
+  return placeByPlace(state) || questionIndex % QUESTIONS_PER_ROUND === 0;
+}
+
 function beginQuestion(state: MatchState, now: number, intro: boolean): MatchState {
   const loc = locationForQuestion(state, state.questionIndex);
   const envId =
     currentEnvId({ envIds: state.envIds, photoQuestions: state.photoQuestions || PHOTO_QUESTIONS }, state.questionIndex) ?? state.envId;
   const firstHuman = state.players.find((p) => p.kind !== "bot") ?? state.players[0];
+  // Pass and play: every place starts with player one, but player two
+  // played last and still holds the phone. It goes back first: the place's
+  // title card and clock wait for HANDOFF_DONE.
+  const handBack =
+    state.duelKind === "hotseat" && state.activeSeatId != null && state.activeSeatId !== firstHuman?.id;
   const next = {
     ...state,
     envId,
@@ -345,6 +355,9 @@ function beginQuestion(state: MatchState, now: number, intro: boolean): MatchSta
     activeSeatId: state.duelKind === "hotseat" ? firstHuman?.id : undefined,
     roundIndex: placeByPlace(state) ? state.questionIndex : roundOf(state.questionIndex),
   };
+  if (handBack) {
+    return { ...bump(next, "waiting_for_opponent", now), roundStartedAtMs: undefined, pausedAtMs: undefined };
+  }
   if (intro) {
     return { ...bump(next, "round_intro", now), roundStartedAtMs: undefined, pausedAtMs: undefined };
   }
@@ -532,11 +545,20 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
       }
       if (state.mode === "duel" && !["match_complete", "final_reveal", "rematch_pending"].includes(state.phase)) {
         const remaining = players.filter((p) => p.connected);
+        // A reveal that decided the match (its last place, or a knockout)
+        // keeps its result: leaving instead of pressing See results must
+        // not hand the win to the player who lost.
+        if (remaining.length === 1 && state.revealed && matchOver(state)) {
+          const decided = { ...state, players };
+          return { ...bump(decided, "final_reveal", event.now), hostId, ...settled(decided, finalWinners(decided)) };
+        }
         if (remaining.length === 1) {
           return {
             ...bump(state, "match_complete", event.now),
             hostId,
             ...settled({ ...state, players }, [remaining[0].id]),
+            // The results say who left: the points can show the winner behind.
+            forfeitBy: isParty(state) ? undefined : event.playerId,
           };
         }
         // A party plays on without the leaver: if everyone still here has
@@ -556,7 +578,7 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
       if (!["waiting_for_players", "match_starting", "rematch_pending"].includes(state.phase)) return state;
       // Only the players who are here take a seat: a rematch never deals in a ghost.
       const seated = isParty(state) ? state.players.filter((p) => p.connected) : state.players;
-      return beginRound({ ...state, roundIndex: 0, questionIndex: 0, roundHistory: [], winnerIds: [], players: withHealth(seated.map((p) => ({
+      return beginRound({ ...state, roundIndex: 0, questionIndex: 0, roundHistory: [], winnerIds: [], forfeitBy: undefined, players: withHealth(seated.map((p) => ({
         ...emptyPlayer(p.id, p.name, p.avatarId, p.kind),
       })), state) }, event.now);
     }
@@ -566,7 +588,10 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
       if (!canSwapPlace(state)) return state;
       const stand = standInFor(state, locationForQuestion(state, state.questionIndex)!)!;
       const locationIds = state.locationIds.map((id, i) => (i === state.questionIndex ? stand.id : id));
-      return beginQuestion({ ...state, locationIds }, event.now, state.phase === "round_intro");
+      const next = beginQuestion({ ...state, locationIds }, event.now, state.phase === "round_intro");
+      // A paused round stays paused (the search can fail while the player is
+      // away): the stand-in's clock starts on Resume.
+      return state.pausedAtMs != null ? { ...next, pausedAtMs: event.now } : next;
     }
     case "INTRO_DONE": {
       if (state.phase !== "round_intro") return state;
@@ -648,6 +673,11 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
     }
     case "HANDOFF_DONE": {
       if (state.phase !== "waiting_for_opponent" || state.duelKind !== "hotseat") return state;
+      // Handed back for a new place (no clock has run on it yet): the place
+      // opens as it would have, with its title card if it starts a round.
+      if (state.roundStartedAtMs == null && opensRound(state, state.questionIndex)) {
+        return bump(state, "round_intro", event.now);
+      }
       return {
         ...bump(state, "round_active", event.now),
         roundStartedAtMs: event.now,
@@ -711,8 +741,7 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
         roundIndex: placeByPlace(state) ? nextQ : roundOf(nextQ),
         phase: "next_round",
       };
-      const newRound = placeByPlace(state) || nextQ % QUESTIONS_PER_ROUND === 0;
-      return beginQuestion(advancing, event.now, newRound);
+      return beginQuestion(advancing, event.now, opensRound(state, nextQ));
     }
     case "REMATCH": {
       if (!["final_reveal","match_complete"].includes(state.phase)) return state;
@@ -752,6 +781,7 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
         revealed: false,
         roundHistory: [],
         winnerIds: [],
+        forfeitBy: undefined,
         truth: undefined,
         roundStartedAtMs: undefined,
         revealedAtMs: undefined,
@@ -842,6 +872,7 @@ export function toPublicSnapshot(state: MatchState): PublicSnapshot {
     revealed: state.revealed,
     roundHistory: state.roundHistory,
     winnerIds: state.winnerIds,
+    forfeitBy: state.forfeitBy,
     movement: state.movement,
     duelRule: state.duelRule,
     streak: state.streak,

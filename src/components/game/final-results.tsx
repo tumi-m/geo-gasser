@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { House, RotateCcw, Target, Trophy } from "lucide-react";
 import {
   bestLine,
+  forfeitNote,
   formatDistance,
   formatMiss,
   getLocation,
@@ -50,6 +51,7 @@ export function FinalResults({
   selfId,
   onRematch,
   onHome,
+  onNewOpponent,
   reducedMotion,
   rematchNote,
   rematchLabel,
@@ -62,6 +64,8 @@ export function FinalResults({
   selfId: string;
   onRematch: () => void;
   onHome: () => void;
+  /** Leaves for the duel menu; an online room says goodbye on the way out. */
+  onNewOpponent?: () => void;
   reducedMotion?: boolean;
   /** Online: "Guesty wants a rematch", or that this player has asked. */
   rematchNote?: string;
@@ -153,6 +157,8 @@ export function FinalResults({
             ? "Match complete"
             : "Champion";
   const winnerName = youWin ? you?.name : other?.name;
+  // A rival who left hands over the match whatever the points say.
+  const forfeit = forfeitNote(state);
   // A duel's winner wears the crown, whoever it is.
   const crowned = (duel || party) && !shared;
   // Confetti for a win or a new best, never over a lost duel or party.
@@ -342,7 +348,9 @@ export function FinalResults({
         ) : duel ? (
           <div className="atlas-rise atlas-rise-2 mt-6">
             <ScoreTally players={state.players} selfId={selfId} winnerIds={state.winnerIds} health={health} />
-            {health && !shared ? (
+            {forfeit ? (
+              <p className="mt-2 text-sm text-muted">{forfeit}</p>
+            ) : health && !shared ? (
               <p className="mt-2 text-sm text-muted">
                 {(() => {
                   const winner = state.players.find((p) => p.id === state.winnerIds[0]);
@@ -467,7 +475,7 @@ export function FinalResults({
             {rematchLabel ?? "Rematch"}
           </Button>
           {state.mode === "duel" && !party && (
-            <Button variant="secondary" className="sm:flex-1" onClick={() => navigate("/duel")}>
+            <Button variant="secondary" className="sm:flex-1" onClick={onNewOpponent ?? (() => navigate("/duel"))}>
               New opponent
             </Button>
           )}

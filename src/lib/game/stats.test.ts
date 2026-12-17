@@ -34,6 +34,14 @@ describe("personal bests", () => {
     assert.equal(isNewBest(stats, "quick", 30001), true);
   });
 
+  it("sets no best from a match with no length (a health duel's points)", () => {
+    const stats = recordMatch({ ...EMPTY_STATS, personalBest: 400 }, match(9000));
+    assert.equal(stats.personalBest, 400);
+    assert.equal(stats.bests, undefined);
+    assert.equal(stats.matchesPlayed, 1);
+    assert.equal(recordMatch(EMPTY_STATS, match(9000, "escape")).personalBest, 9000);
+  });
+
   it("still keeps the overall best, and old saves without lengths", () => {
     const stats = recordMatch({ ...EMPTY_STATS, personalBest: 90000, bests: undefined }, match(30000));
     assert.equal(stats.personalBest, 90000);
