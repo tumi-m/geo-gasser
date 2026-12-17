@@ -1,12 +1,16 @@
 import {
   audio,
   calloutLabel,
+  duelTone,
   getLocation,
   roundStars,
   roundSummary,
+  starTone,
+  toneCelebrates,
   type PlayerState,
   type RoundMoment,
   type RoundRecord,
+  type RoundTone,
   ROUND_MAX,
 } from "@/lib/game";
 import { PlayerAvatar } from "./player-avatar";
@@ -78,7 +82,13 @@ export function RoundSummarySplash({
   const winColour = winnerIndex === 1 ? "var(--color-rival)" : "var(--color-accent)";
   const youWin = duel && markSelf && s.winnerId === selfId;
   const stars = duel ? undefined : roundStars((s.rows[0]?.total ?? 0) / Math.max(1, count));
-  const confetti = duel ? Boolean(s.winnerId) : (stars ?? 0) >= 2;
+  // Graded as the place-by-place splash is (round-tone.ts): a round the
+  // rival took from you gets their colour and no party, and a solo round
+  // only gets the confetti and the rays for three stars.
+  const tone: RoundTone = duel ? duelTone({ winnerId: s.winnerId, selfId, markSelf }) : starTone(stars ?? 0);
+  const confetti = toneCelebrates(tone);
+  const rays = confetti || tone === "even";
+  const soloColour = SOLO_TONE_COLOUR[tone] ?? winColour;
   const title = duel
     ? winner
       ? `${winner.name} wins ${which}`
@@ -97,6 +107,7 @@ export function RoundSummarySplash({
       className={cn(
         "round-splash is-summary",
         `is-${stage}`,
+        `is-tone-${tone}`,
         reduced && "is-reduced",
         crowned && confetti && "has-win",
         moment && "has-moment",
@@ -106,8 +117,8 @@ export function RoundSummarySplash({
       aria-label={[kicker, title, sub, ...(moment?.callouts.map(calloutLabel) ?? [])].filter(Boolean).join(". ") + "."}
       onClick={onDone}
     >
-      {crowned && !reduced && (
-        <WinFx color={duel && !s.winnerId ? "var(--color-muted)" : winColour} confetti={confetti} />
+      {crowned && !reduced && rays && (
+        <WinFx color={duel && !s.winnerId ? "var(--color-muted)" : winColour} confetti={confetti} flash={tone !== "even"} />
       )}
       <div className="splash-inner">
         <p className="splash-kicker">{kicker}</p>
@@ -133,7 +144,7 @@ export function RoundSummarySplash({
                       mood={isWinner ? "happy" : crowned && s.winnerId ? "sad" : "focus"}
                     />
                     {isWinner && <CrownDrop />}
-                    {isWinner && !reduced && <Sparks count={20} spread={130} />}
+                    {isWinner && !reduced && tone !== "loss" && <Sparks count={20} spread={130} />}
                   </div>
                   <p className="splash-name">
                     {row.name}
@@ -150,7 +161,7 @@ export function RoundSummarySplash({
         ) : (
           <div className="splash-solo">
             <Total value={s.rows[0]?.total ?? 0} ms={countMs} className="splash-big" />
-            {crowned && !reduced && <Sparks count={24} spread={160} />}
+            {crowned && !reduced && (tone === "great" || tone === "good") && <Sparks count={24} spread={160} />}
           </div>
         )}
 
@@ -190,12 +201,19 @@ export function RoundSummarySplash({
             <WinBanner
               big={youWin ? "You" : winner.name}
               label={`${youWin ? "win" : "wins"} ${which}`}
-              color={winColour}
+              color={tone === "loss" ? "var(--tone-loss)" : winColour}
             />
           ) : duel ? (
-            <WinBanner big="Dead heat" label={which} color="var(--color-fg)" draw />
+            <WinBanner big="Dead heat" label={which} color="var(--color-fg)" draw phrase />
           ) : (
-            <WinBanner big={STAR_WORD[stars ?? 0]} label={which} color={winColour} stars={stars} />
+            <WinBanner
+              big={STAR_WORD[stars ?? 0]}
+              label={which}
+              color={soloColour}
+              // No stars earned: no row of empty ones either.
+              stars={stars ? stars : undefined}
+              phrase
+            />
           )}
           {crowned && duel && moment && totalRounds > 1 && (
             <RoundTally
@@ -230,6 +248,12 @@ function soloRating(total: number, questions: number): string {
   if (avg >= ROUND_MAX * 0.4) return "Solid round";
   return "Round in the books";
 }
+
+/** The solo banner's colour for each tone; the tokens differ per look (classic.css). */
+const SOLO_TONE_COLOUR: Partial<Record<RoundTone, string>> = {
+  fair: "var(--tone-fair)",
+  miss: "var(--tone-miss)",
+};
 
 /** One word for a solo round's banner, by stars earned (the kicker says "complete"). */
 const STAR_WORD = ["Done", "Solid", "Great", "Outstanding"];

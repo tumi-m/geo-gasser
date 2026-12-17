@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CLOCK_TIERS, clockFactor, clockTier, remainingSeconds, secondsToNextTier } from "./timer.ts";
+import { CLOCK_TIERS, clockFactor, clockShare, clockTier, finalCount, remainingSeconds, secondsToNextTier } from "./timer.ts";
 
 describe("clock tiers", () => {
   it("pays in five equal slices of the round: 100, 90, 80, 70, 60%", () => {
@@ -40,5 +40,34 @@ describe("remainingSeconds", () => {
     assert.equal(remainingSeconds(1000, 1000 + 44_000), 1);
     assert.equal(remainingSeconds(1000, 1000 + 45_000), 0);
     assert.equal(remainingSeconds(1000, 1000 + 50_000), 0);
+  });
+});
+
+describe("clock drawing", () => {
+  it("aims a running clock one second ahead, so a 1 s transition lands on time", () => {
+    assert.equal(clockShare(30, 30, true), 29 / 30);
+    assert.equal(clockShare(1, 30, true), 0);
+  });
+  it("shows a locked or paused clock where it stands", () => {
+    assert.equal(clockShare(15, 30, false), 0.5);
+  });
+  it("stays between empty and full", () => {
+    assert.equal(clockShare(0, 30, true), 0);
+    assert.equal(clockShare(40, 30, false), 1);
+    assert.equal(clockShare(5, 0, false), 1);
+  });
+});
+
+describe("final count", () => {
+  it("counts the last five whole seconds", () => {
+    assert.equal(finalCount(5, true, false), 5);
+    assert.equal(finalCount(4.2, true, false), 5);
+    assert.equal(finalCount(1, true, false), 1);
+  });
+  it("is silent before the last five, at the buzzer, after a lock and while paused", () => {
+    assert.equal(finalCount(6, true, false), undefined);
+    assert.equal(finalCount(0, true, false), undefined);
+    assert.equal(finalCount(3, true, true), undefined);
+    assert.equal(finalCount(3, false, false), undefined);
   });
 });

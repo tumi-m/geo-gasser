@@ -1,10 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@/lib/navigation";
 import {
   Check,
   Copy,
   Eye,
   Map,
+  ScanEye,
   Maximize,
   Minimize,
   Flame,
@@ -24,6 +25,7 @@ import {
   grokGuess,
   endsRound,
   feedbackHeadline,
+  finalCount,
   grokThinkMs,
   GROK_BOT_ID,
   GROK_BOT_NAME,
@@ -31,6 +33,9 @@ import {
   streetViewTarget,
   streetViewStatus,
   streetViewUsable,
+  streetViewWhy,
+  streetViewArrived,
+  STREET_VIEW_SEARCHING,
   canSwapPlace,
   locationAt,
   locationCountryLabel,
@@ -55,6 +60,7 @@ import {
   movementOf,
   placeByPlace,
   streakCount,
+  streakTone,
   roundMoment,
   loadStats,
   isNewBest,
@@ -80,6 +86,10 @@ import {
   type LatLng,
   type MatchEvent,
   type MatchState,
+  stageCues,
+  clockShare,
+  introExitMs,
+  KICKOFF_MS,
 } from "@/lib/game";
 import { mergeHostSnapshot, matchesQuestion, missesHistory, slimSnapshot } from "@/lib/multiplayer/sync";
 import {
@@ -221,6 +231,9 @@ export function MatchApp({
   // A record beaten by the match that just ended, keyed by its seed so a
   // rematch's results never show the last match's news.
   const [beatBest, setBeatBest] = useState<{ seed: number; previous: number } | null>(null);
+  // The record for this length from before the match was recorded (null when
+  // there was none): the results measure the new score against it.
+  const [priorBest, setPriorBest] = useState<{ seed: number; best: number | null } | null>(null);
   // What the match added to the career (XP, levels, medals), keyed the same way.
   const [careerAward, setCareerAward] = useState<{ seed: number; award: CareerAward } | null>(null);
   const lastUrgentRef = useRef<number | null>(null);
@@ -928,15 +941,40 @@ export function MatchApp({
     setViewSource("photo");
   }, [scene?.src]);
   // Why the Street View side can't be pressed yet, if it can't.
-  const streetWhy = streetReady
-    ? null
-    : !streetTarget
-      ? streetViewStatus().state === "on"
-        ? "No Street View for this place"
-        : "Street View is off (see Settings, Picture)"
-      : streetFailed
-        ? "No Street View near this place"
-        : "Looking for Street View…";
+  const streetWhy = streetViewWhy({
+    ready: streetReady,
+    hasTarget: Boolean(streetTarget),
+    on: streetViewStatus().state === "on",
+    failed: streetFailed,
+  });
+  // A tap on the greyed side says why, under the switch, for a beat. A new
+  // tap starts the beat again; a new place starts quiet.
+  const [whyShownAt, setWhyShownAt] = useState(0);
+  useEffect(() => {
+    if (!whyShownAt) return;
+    const id = window.setTimeout(() => setWhyShownAt(0), 2600);
+    return () => window.clearTimeout(id);
+  }, [whyShownAt]);
+  useEffect(() => {
+    setWhyShownAt(0);
+  }, [scene?.src]);
+  // Street View found mid-round: the side pings once and it is said aloud.
+  const [streetArrivedAt, setStreetArrivedAt] = useState(0);
+  const lastWhy = useRef<{ src?: string; why: string | null }>({ why: null });
+  const phaseRef = useRef(state.phase);
+  phaseRef.current = state.phase;
+  useEffect(() => {
+    const before = lastWhy.current;
+    const after = { src: scene?.src, why: streetWhy };
+    lastWhy.current = after;
+    const live = ["round_active", "waiting_for_opponent", "player_locked"].includes(phaseRef.current);
+    if (live && streetViewArrived(before, after)) setStreetArrivedAt(Date.now());
+  }, [streetWhy, scene?.src]);
+  useEffect(() => {
+    if (!streetArrivedAt) return;
+    const id = window.setTimeout(() => setStreetArrivedAt(0), 4000);
+    return () => window.clearTimeout(id);
+  }, [streetArrivedAt]);
 
   // A Street View-only place that cannot load would be a blind round. Where
   // this screen runs the match, a photo place from the same country takes its
@@ -1048,6 +1086,30 @@ export function MatchApp({
     state.phase === "round_intro" &&
     state.questionIndex === 0 &&
     faceoffDone !== state.seed;
+  // The opening plays as one movement (stage-cues.ts): the title card stays
+  // a moment to leave, and the live screen's chrome arrives under it. Worked
+  // out while rendering, not in an effect: a card unmounted for even one
+  // frame would come back and replay its whole entrance.
+  const introKey = `${state.questionIndex}:${state.roundIndex}`;
+  const [cuePhase, setCuePhase] = useState(state.phase);
+  const [introExit, setIntroExit] = useState<string | null>(null);
+  const [kickoff, setKickoff] = useState(0);
+  if (cuePhase !== state.phase) {
+    setCuePhase(state.phase);
+    const cue = stageCues(cuePhase, state.phase);
+    setIntroExit(cue.introExit ? introKey : null);
+    if (cue.kickoff && !settings.reducedMotion) setKickoff((n) => n + 1);
+  }
+  useEffect(() => {
+    if (!introExit) return;
+    const id = window.setTimeout(() => setIntroExit(null), introExitMs(settings.reducedMotion));
+    return () => window.clearTimeout(id);
+  }, [introExit, settings.reducedMotion]);
+  useEffect(() => {
+    if (!kickoff) return;
+    const id = window.setTimeout(() => setKickoff(0), KICKOFF_MS);
+    return () => window.clearTimeout(id);
+  }, [kickoff]);
   // A guest never learns the seed (every match it sees reads 0), so the
   // per-match flags are also cleared as a match ends and the next begins: a
   // rematch gets its face-off, and last match's record stamp stays with it.
@@ -1056,6 +1118,7 @@ export function MatchApp({
     if (inResults) setFaceoffDone(null);
     else {
       setBeatBest(null);
+      setPriorBest(null);
       setCareerAward(null);
     }
   }, [inResults]);
@@ -1254,10 +1317,13 @@ export function MatchApp({
     }
   }, [remaining, state.phase]);
 
+  // The title card's clock shows this round's length from its first paint:
+  // set after the paint, the default 45 flashed before a 30 s round.
+  useLayoutEffect(() => {
+    if (state.phase === "round_intro") setRemaining(state.durationSec || ROUND_DURATION_SEC);
+  }, [state.phase, state.durationSec]);
+
   useEffect(() => {
-    if (state.phase === "round_intro") {
-      setRemaining(state.durationSec || ROUND_DURATION_SEC);
-    }
     if (state.phase === "round_active") {
       setRemaining(state.durationSec || ROUND_DURATION_SEC);
       // Phones use the split layout; collapsing there would shrink the map.
@@ -1285,6 +1351,29 @@ export function MatchApp({
     setPendingLock(null);
     setExploring(false);
   }, [state.questionIndex, state.roundStartedAtMs]);
+  // Entering or leaving Explore view can remove the very button that was
+  // pressed (the photo's toggle, the bar's Map button). Focus that fell to
+  // the page goes to the counterpart instead: the bar's Map button, or the map.
+  const refocusAfterExplore = useCallback((entering: boolean) => {
+    requestAnimationFrame(() => {
+      // A hidden button can still hold focus until the browser tidies up.
+      const at = document.activeElement;
+      if (at && at !== document.body && at.getClientRects().length > 0) return;
+      document
+        .querySelector<HTMLElement>(entering ? ".dock-peek-map" : '[aria-label="Guessing map"]')
+        ?.focus({ preventScroll: true });
+    });
+  }, []);
+  // Explore view is the photo alone: an expanded map would sit over it.
+  const toggleExplore = useCallback(() => {
+    if (!exploring) setExpanded(false);
+    setExploring(!exploring);
+    refocusAfterExplore(!exploring);
+  }, [exploring, refocusAfterExplore]);
+  const leaveExplore = useCallback(() => {
+    setExploring(false);
+    refocusAfterExplore(false);
+  }, [refocusAfterExplore]);
 
   // An opponent sitting down in the room is an event: a whoosh as their row
   // slides in (the motion is in styles.css).
@@ -1384,6 +1473,7 @@ export function MatchApp({
     const score = you?.totalScore ?? 0;
     // A health duel ends when someone is out, so its points total is no record.
     const noRecord = hotseat || healthDuelMatch;
+    if (!noRecord) setPriorBest({ seed: state.seed, best: previousBest(before, state.matchLength) });
     if (!noRecord && isNewBest(before, state.matchLength, score))
       setBeatBest({ seed: state.seed, previous: previousBest(before, state.matchLength)! });
     const recorded = recordMatch(before, {
@@ -1576,7 +1666,7 @@ export function MatchApp({
       const el = e.target as HTMLElement | null;
       const typing = el?.tagName === "INPUT" || el?.tagName === "TEXTAREA" || el?.isContentEditable;
       if (e.key === "Escape") {
-        setExploring(false);
+        if (exploring) leaveExplore();
         if (showSettings) {
           setShowSettings(false);
           return;
@@ -1601,6 +1691,9 @@ export function MatchApp({
         (state.phase === "round_active" ||
           (state.phase === "waiting_for_opponent" && duelKind === "online"))
       ) {
+        // A focused button's Enter is that button's: Enter on the greyed
+        // Street View side showed why and locked the guess as well.
+        if (el?.closest("button, a[href], [role=button]")) return;
         lock();
         return;
       }
@@ -1611,7 +1704,9 @@ export function MatchApp({
         return;
       }
       if ((e.key === "m" || e.key === "M") && (state.phase === "round_active" || showingReveal)) {
-        setExpanded((v) => !v);
+        // In Explore view the map is folded away: M brings it back first.
+        if (exploring && !showingReveal) leaveExplore();
+        else setExpanded((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -1630,6 +1725,7 @@ export function MatchApp({
     pause,
     showFaceoff,
     endFaceoff,
+    leaveExplore,
   ]);
 
   // Both transports report trouble the same way: the P2P room through its
@@ -1661,6 +1757,13 @@ export function MatchApp({
         notice={hostNotice ? { text: hostNotice, final: hostGone } : null}
       />
     );
+  }
+
+  // Solo, bot and pass-and-play matches are dealt by this screen's first
+  // effect. Until then the state is the empty lobby, which painted a HUD of
+  // placeholder numbers (or a private room) for a moment: show the bare stage.
+  if (state.phase === "lobby" && (mode === "solo" || duelKind !== "online")) {
+    return <main className="match-stage relative min-h-dvh overflow-hidden bg-bg" aria-busy="true" />;
   }
 
   if (
@@ -1877,6 +1980,7 @@ export function MatchApp({
         selfId={selfId}
         reducedMotion={settings.reducedMotion}
         beatBest={beatBest?.seed === state.seed ? beatBest.previous : undefined}
+        best={priorBest?.seed === state.seed ? priorBest.best : undefined}
         career={careerAward?.seed === state.seed ? careerAward.award : undefined}
         onRematch={() => {
           // A party plays again when its host says so; everyone returns to the room.
@@ -1953,6 +2057,8 @@ export function MatchApp({
   const byPlace = placeByPlace(state);
   const healthDuel = isHealthDuel(state);
   const runSoFar = state.streak ? streakCount(state) : 0;
+  // A streak or a health duel runs until it ends: there are no rounds to count off.
+  const fixedLength = !state.streak && !healthDuel;
   const hitMultiplier = damageMultiplier(state.questionIndex + 1);
   const qNum = byPlace ? 1 : questionInRound(state.questionIndex) + 1;
   const rounds = state.totalRounds || 4;
@@ -2039,6 +2145,22 @@ export function MatchApp({
       ((state.phase === "waiting_for_opponent" || state.phase === "player_locked") &&
         duelKind !== "hotseat"));
   const urgent = remaining <= 10 && clockRunning && !you?.locked;
+  const lastFive = showingReveal ? undefined : finalCount(remaining, clockRunning, Boolean(you?.locked));
+  // Locked (or sending the lock) while the round waits on others: what for.
+  const waitingOn =
+    (you?.locked || (pendingLock && matchesQuestion(state, pendingLock))) && !showingReveal
+      ? (!you?.locked
+          ? "Sending your guess…"
+          : partyOn
+            ? `${partyLocks.locked} of ${partyLocks.of} locked`
+            : opponent?.kind === "bot"
+              ? `${opponent.name} is guessing…`
+              : "Guess locked")
+      : null;
+  // Online rounds also say how long is left. Kept apart from the note: the
+  // bar announces the note, and a number that changes every second must not.
+  const waitingLeft =
+    waitingOn && mode === "duel" && duelKind === "online" ? `${Math.ceil(remaining)}s left` : undefined;
 
   return (
     <main
@@ -2049,6 +2171,7 @@ export function MatchApp({
         cosmic && "is-cosmos",
         showingReveal && "is-revealing",
         shake && "atlas-shake",
+        kickoff > 0 && "is-kickoff",
       )}
     >
       <h1 className="sr-only">Atlas Duel · {roundLabel}</h1>
@@ -2092,9 +2215,11 @@ export function MatchApp({
           onDone={endFaceoff}
         />
       )}
-      {state.phase === "round_intro" && (
+      {(state.phase === "round_intro" || introExit === introKey) && (
         <RoundIntro
-          key={`${state.questionIndex}:${state.roundIndex}`}
+          key={introKey}
+          held={showFaceoff}
+          leaving={state.phase !== "round_intro"}
           round={state.roundIndex + 1}
           totalRounds={rounds}
           question={byPlace ? undefined : qNum}
@@ -2247,9 +2372,9 @@ export function MatchApp({
           <i className="scene-tension" />
         </div>
         {/* The last five seconds thump over the scene, one number a beat. */}
-        {clockRunning && !you?.locked && !showingReveal && remaining > 0 && remaining <= 5 && (
-          <span key={remaining} className="final-count" aria-hidden>
-            {remaining}
+        {lastFive != null && (
+          <span key={lastFive} className="final-count" aria-hidden>
+            {lastFive}
           </span>
         )}
       </div>
@@ -2273,19 +2398,71 @@ export function MatchApp({
             aria-disabled={streetWhy ? true : undefined}
             aria-describedby={streetWhy ? "street-why" : undefined}
             title={streetWhy ?? undefined}
-            className={cn(streetWhy && "is-waiting")}
-            onClick={() => {
-              if (!streetWhy) setViewSource("street");
+            className={cn(
+              streetWhy && "is-waiting",
+              streetWhy === STREET_VIEW_SEARCHING && "is-searching",
+              streetArrivedAt > 0 && !streetWhy && "is-arrived",
+            )}
+            onClick={(e) => {
+              if (!streetWhy) {
+                setViewSource("street");
+                return;
+              }
+              // Not a dead tap: the side shakes its head and says why.
+              setWhyShownAt(Date.now());
+              setRivalLockedAt(0);
+              if (!settings.reducedMotion && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                e.currentTarget.animate(
+                  [
+                    { transform: "translateX(0)" },
+                    { transform: "translateX(-4px)" },
+                    { transform: "translateX(4px)" },
+                    { transform: "translateX(0)" },
+                  ],
+                  { duration: 180, easing: "ease-out" },
+                );
+              }
             }}
           >
             Street View
+            {streetWhy === STREET_VIEW_SEARCHING && (
+              <span className="sv-dots" aria-hidden>
+                <i />
+                <i />
+                <i />
+              </span>
+            )}
           </button>
           {streetWhy && (
             <span id="street-why" className="sr-only">
               {streetWhy}
             </span>
           )}
+          {whyShownAt > 0 && streetWhy && !showingReveal && (
+            <p key={whyShownAt} className="view-source-why" role="status">
+              {streetWhy}
+            </p>
+          )}
+          <span className="sr-only" role="status">
+            {streetArrivedAt > 0 && !streetWhy ? "Street View is available" : ""}
+          </span>
         </div>
+      )}
+      {/* Portrait phones: the Explore toggle sits on the photo, in thumb
+          reach, instead of at the very top of the screen (classic.css). */}
+      {!showingReveal && (
+        <button
+          type="button"
+          className="scene-expand"
+          aria-pressed={exploring}
+          aria-label={exploring ? "Show map" : "Explore view"}
+          title={exploring ? "Show map" : "Explore view: the photo, full screen"}
+          onClick={toggleExplore}
+        >
+          {/* Shown while exploring only in a cosmos round, whose ruler has
+              no thumb bar: then it is the way back to the ruler. */}
+          {exploring ? <Map size={18} aria-hidden /> : <ScanEye size={18} aria-hidden />}
+        </button>
       )}
 
       <header
@@ -2293,72 +2470,97 @@ export function MatchApp({
         className="match-hud relative z-20 flex items-start justify-between gap-3 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
       >
         <div className="flex min-w-0 flex-col gap-2">
-          {!showingReveal && (
-            <TimerRing
-              remaining={remaining}
-              running={clockRunning && state.phase !== "round_intro"}
-              duration={state.durationSec || 45}
-              urgent={urgent}
-              locked={Boolean(you?.locked && !showingReveal)}
-            />
-          )}
-          {/* What a perfect guess still earns: steps down with the clock. */}
-          {!showingReveal && (
-            <PointsPot
-              remaining={remaining}
-              duration={state.durationSec || ROUND_DURATION_SEC}
-              running={clockRunning && state.phase !== "round_intro"}
-              lockedAt={
-                you?.locked && you.responseMs != null
-                  ? Math.max(0, (state.durationSec || ROUND_DURATION_SEC) - you.responseMs / 1000)
-                  : undefined
-              }
-            />
-          )}
-          {mono ? (
-            <MatchMeta
-              round={state.roundIndex + 1}
-              rounds={state.totalRounds || 4}
-              question={qNum}
-              escape={byPlace}
-              label={
-                state.streak
-                  ? `STREAK ${runSoFar}`
-                  : healthDuel
-                    ? `ROUND ${state.roundIndex + 1} · ×${hitMultiplier}`
-                    : undefined
-              }
-            />
-          ) : (
-            <>
-              {/* A streak or a health duel has no fixed length to count off. */}
-              {!state.streak && !healthDuel && (
-                <RoundPips index={state.roundIndex} total={state.totalRounds || 4} />
+          {/* Portrait phones lay this out as one row: the clock, and beside
+              it the pot over where the match stands. Elsewhere both wrappers
+              are display: contents and the column reads as it always has. */}
+          <div className="hud-clock">
+            {!showingReveal && (
+              <TimerRing
+                remaining={remaining}
+                running={clockRunning && state.phase !== "round_intro"}
+                duration={state.durationSec || 45}
+                urgent={urgent}
+                locked={Boolean(you?.locked && !showingReveal)}
+              />
+            )}
+            <div className="hud-pot-stack">
+              {/* What a perfect guess still earns: steps down with the clock. */}
+              {!showingReveal && (
+                <PointsPot
+                  remaining={remaining}
+                  duration={state.durationSec || ROUND_DURATION_SEC}
+                  running={clockRunning && state.phase !== "round_intro"}
+                  lockedAt={
+                    you?.locked && you.responseMs != null
+                      ? Math.max(0, (state.durationSec || ROUND_DURATION_SEC) - you.responseMs / 1000)
+                      : undefined
+                  }
+                />
               )}
-              {!byPlace && <QuestionMark current={qNum} />}
-            </>
-          )}
-          {reconstructionRound ? (
-            <div className={cn("w-fit border border-border px-2.5 py-1 text-[10px] uppercase tracking-wider text-muted", hudChip)}>
-              {ROUND4_3D_LIVE ? "3D reconstruction" : "Reconstruction plates"}
+              {/* The rounds, the current one draining with the clock. On
+                  portrait phones a bar along the top edge; a streak or a
+                  health duel (no fixed length) and Mono (which says it in
+                  words) draw it there only, as a pure time cue. */}
+              <RoundPips
+                index={fixedLength ? state.roundIndex : 0}
+                total={fixedLength ? state.totalRounds || 4 : 1}
+                phoneOnly={mono || !fixedLength}
+                left={
+                  showingReveal
+                    ? undefined
+                    : clockShare(
+                        remaining,
+                        state.durationSec || ROUND_DURATION_SEC,
+                        clockRunning && state.phase !== "round_intro" && !you?.locked,
+                      )
+                }
+                urgent={urgent && !you?.locked && !showingReveal}
+              />
+              <div className="hud-sub">
+                {mono ? (
+                  <MatchMeta
+                    round={state.roundIndex + 1}
+                    rounds={state.totalRounds || 4}
+                    question={qNum}
+                    escape={byPlace}
+                    // Shorthand like the count it replaces ("R 2/4"): the
+                    // phone HUD gives this line a narrow column.
+                    label={
+                      state.streak
+                        ? `STREAK ${runSoFar}`
+                        : healthDuel
+                          ? `R ${state.roundIndex + 1} · ×${hitMultiplier}`
+                          : undefined
+                    }
+                    spoken={healthDuel ? `Round ${state.roundIndex + 1}, damage times ${hitMultiplier}` : undefined}
+                  />
+                ) : (
+                  !byPlace && <QuestionMark current={qNum} />
+                )}
+                {reconstructionRound ? (
+                  <div className={cn("hud-chip w-fit border border-border px-2.5 py-1 text-[10px] uppercase tracking-wider text-muted", hudChip)}>
+                    {ROUND4_3D_LIVE ? "3D reconstruction" : "Reconstruction plates"}
+                  </div>
+                ) : cosmic ? (
+                  <div className={cn("hud-chip is-accent w-fit border border-accent/40 px-2.5 py-1 text-[10px] uppercase tracking-wider text-accent", hudChip)}>
+                    Cosmos round
+                  </div>
+                ) : finalRound ? (
+                  <div className={cn("hud-chip is-accent w-fit border border-accent/40 px-2.5 py-1 text-[10px] uppercase tracking-wider text-accent", hudChip)}>
+                    Final round
+                  </div>
+                ) : null}
+                {movement !== "moving" && !cosmic && !showingReveal && (
+                  <div
+                    className={cn("hud-chip hud-rule w-fit border border-border px-2.5 py-1 text-[10px] uppercase tracking-wider text-muted", hudChip)}
+                    title={movement === "no-move" ? "No move: look and zoom only" : "No move, no pan, no zoom"}
+                  >
+                    {MOVEMENT_NAME[movement]}
+                  </div>
+                )}
+              </div>
             </div>
-          ) : cosmic ? (
-            <div className={cn("w-fit border border-accent/40 px-2.5 py-1 text-[10px] uppercase tracking-wider text-accent", hudChip)}>
-              Cosmos round
-            </div>
-          ) : finalRound ? (
-            <div className={cn("w-fit border border-accent/40 px-2.5 py-1 text-[10px] uppercase tracking-wider text-accent", hudChip)}>
-              Final round
-            </div>
-          ) : null}
-          {movement !== "moving" && !cosmic && !showingReveal && (
-            <div
-              className={cn("hud-rule w-fit border border-border px-2.5 py-1 text-[10px] uppercase tracking-wider text-muted", hudChip)}
-              title={movement === "no-move" ? "No move: look and zoom only" : "No move, no pan, no zoom"}
-            >
-              {MOVEMENT_NAME[movement]}
-            </div>
-          )}
+          </div>
         </div>
         <div className="hud-actions flex shrink-0 items-start gap-2">
           {!showingReveal && (
@@ -2368,7 +2570,7 @@ export function MatchApp({
               aria-pressed={exploring}
               aria-label={exploring ? "Show map" : "Explore view"}
               title={exploring ? "Show map" : "Explore view: the photo, full screen"}
-              onClick={() => setExploring((v) => !v)}
+              onClick={toggleExplore}
             >
               {exploring ? <Map size={17} /> : <Eye size={17} />}
               <span className="view-mode-label">{exploring ? "Show map" : "Explore view"}</span>
@@ -2472,7 +2674,9 @@ export function MatchApp({
         </div>
       </header>
 
-      {rivalLockedAt > 0 && !partyOn && !you?.locked && !showingReveal && opponent && (
+      {/* The toast and the Street View reason share the strip under the
+          switch on phones: whichever came last is shown. */}
+      {rivalLockedAt > 0 && !whyShownAt && !partyOn && !you?.locked && !showingReveal && opponent && (
         <p key={rivalLockedAt} className="rival-locked" role="status">
           <span aria-hidden className="flex">
             <PlayerAvatar id={opponent.avatarId} size={26} mood="happy" gaze={false} />
@@ -2487,7 +2691,9 @@ export function MatchApp({
         <LockStamp key={`lock:${state.questionIndex}:${state.roundStartedAtMs ?? 0}`} />
       )}
 
-      {(you?.locked || (pendingLock && matchesQuestion(state, pendingLock))) && !showingReveal && (
+      {/* The map's action bar says this on every other round; the cosmos
+          ruler has no bar. */}
+      {cosmic && waitingOn && (
         <p className={cn("waiting-chip relative z-20 mx-4 mt-1 flex w-fit items-center gap-2 border border-border py-1 pl-1 pr-3 text-xs uppercase tracking-wider", mono ? "bg-bg" : "rounded-full bg-bg/80")}>
           {/* Whoever we wait on types three dots with their eyes. */}
           <PlayerAvatar
@@ -2496,12 +2702,8 @@ export function MatchApp({
             mood="waiting"
             gaze={false}
           />
-          {!you?.locked
-            ? "Sending your guess…"
-            : opponent?.kind === "bot"
-                ? "Grok is guessing…"
-                : "Guess locked"}
-          {mode === "duel" && duelKind === "online" ? ` · ${Math.ceil(remaining)}s left` : ""}
+          {waitingOn}
+          {waitingLeft ? ` · ${waitingLeft}` : ""}
         </p>
       )}
 
@@ -2549,38 +2751,56 @@ export function MatchApp({
       )}
 
       {(loc || scene) && !cosmic && (
-        <div hidden={exploring && !showingReveal}>
-          <GuessMap
-            // The map paints its palette once; a new look draws a new map.
-            key={theme}
-            guess={you?.guess}
-            onGuess={onGuess}
-            disabled={!canGuess}
-            expanded={expanded}
-            onToggleExpand={() => setExpanded((v) => !v)}
-            truth={showingReveal ? state.truth : undefined}
-            opponent={
-              showingReveal && !partyOn && opponent?.guess
-                ? { guess: opponent.guess, name: opponent.name }
-                : null
-            }
-            others={partyOn && showingReveal ? partyPins : undefined}
-            reveal={showingReveal}
-            selfName={you?.name}
-            reducedMotion={settings.reducedMotion}
-            urgent={urgent}
-            onLock={canGuess ? lock : undefined}
-            canLock={Boolean(you?.guess)}
-            atlas={
-              state.matchLength === "escape" &&
-              state.questionIndex === 4 &&
-              state.atlas.preset === "sa-nl" &&
-              !state.atlas.cities?.length
-                ? { preset: "mix", nations: [] }
-                : state.atlas
-            }
-          />
-        </div>
+        <GuessMap
+          // The map paints its palette once; a new look draws a new map.
+          key={theme}
+          // Explore view keeps the dock's action bar in thumb reach.
+          peek={exploring && !showingReveal}
+          onShowMap={leaveExplore}
+          guess={you?.guess}
+          onGuess={onGuess}
+          disabled={!canGuess}
+          expanded={expanded}
+          onToggleExpand={() => setExpanded((v) => !v)}
+          truth={showingReveal ? state.truth : undefined}
+          opponent={
+            showingReveal && !partyOn && opponent?.guess
+              ? { guess: opponent.guess, name: opponent.name }
+              : null
+          }
+          others={partyOn && showingReveal ? partyPins : undefined}
+          reveal={showingReveal}
+          selfName={you?.name}
+          reducedMotion={settings.reducedMotion}
+          urgent={urgent}
+          onLock={canGuess ? lock : undefined}
+          canLock={Boolean(you?.guess)}
+          clock={{
+            remaining,
+            duration: state.durationSec || ROUND_DURATION_SEC,
+            running: clockRunning && state.phase !== "round_intro",
+            locked: Boolean(you?.locked),
+          }}
+          countdown={lastFive}
+          lockedNote={
+            waitingOn
+              ? {
+                  text: waitingOn,
+                  left: waitingLeft,
+                  avatarId: (you?.locked && !partyOn ? opponent : you)?.avatarId,
+                  sending: !you?.locked,
+                }
+              : undefined
+          }
+          atlas={
+            state.matchLength === "escape" &&
+            state.questionIndex === 4 &&
+            state.atlas.preset === "sa-nl" &&
+            !state.atlas.cities?.length
+              ? { preset: "mix", nations: [] }
+              : state.atlas
+          }
+        />
       )}
 
       {summarySplash && you && (
@@ -2637,6 +2857,7 @@ export function MatchApp({
           bannerBig={streakMilestone ? `${streakCount(state)} in a row` : undefined}
           bannerLabel={streakMilestone ? "streak milestone" : undefined}
           fanfare={streakMilestone}
+          tone={state.streak && revealedRecord?.streak ? streakTone(revealedRecord.streak.correct, streakMilestone) : undefined}
           note={
             // The headline already says "Right country": the note keeps the count.
             streakMilestone
@@ -2674,6 +2895,15 @@ export function MatchApp({
           markSelf={duelKind !== "hotseat"}
           streak={you && !state.streak ? scoreStreak(state.roundHistory, you.id) : 0}
           ruleNote={ruleNote}
+          // Solo's match so far; Country Streak counts its run in the rule line.
+          trail={
+            !opponent && !partyOn && !state.streak
+              ? {
+                  scores: state.roundHistory.map((r) => r.guesses[you.id]?.score.roundScore),
+                  places: state.totalQuestions,
+                }
+              : undefined
+          }
           onContinue={continueRound}
           board={partyOn ? <PartyBoard standings={standings} selfId={you.id} limit={5} /> : undefined}
           countdown={partyOn ? partyCountdown : undefined}

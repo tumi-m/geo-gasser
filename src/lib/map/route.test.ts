@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { hopPath, landPath, routeAspect, routeFrame } from "./route.ts";
+import { hopPath, landPath, routeAspect, routeFrame, spreadMarkers } from "./route.ts";
 
 const cape = { latitude: -33.92, longitude: 18.42 };
 const amsterdam = { latitude: 52.37, longitude: 4.9 };
@@ -69,5 +69,35 @@ describe("expedition route geometry", () => {
 
   it("bows hops into a curve", () => {
     assert.match(hopPath([0, 100], [100, 100]), /^M0\.0 100\.0Q50\.0 82\.0 100\.0 100\.0$/);
+  });
+
+  it("moves stacked stop markers apart until none hides another", () => {
+    const pts: [number, number][] = [
+      [100, 100],
+      [100, 100],
+      [104, 102],
+      [300, 50],
+    ];
+    const out = spreadMarkers(pts, 24, 480, 240);
+    for (let i = 0; i < out.length; i++)
+      for (let j = i + 1; j < out.length; j++)
+        assert.ok(Math.hypot(out[i][0] - out[j][0], out[i][1] - out[j][1]) >= 23.9, `${i} and ${j} overlap`);
+    // A stop with room around it stays where it is.
+    assert.deepEqual(out[3], [300, 50]);
+    // Moved stops stay near where they were.
+    assert.ok(Math.hypot(out[0][0] - 100, out[0][1] - 100) < 30);
+  });
+
+  it("keeps spread markers inside the box", () => {
+    const out = spreadMarkers([[2, 2], [3, 3], [2, 4]], 20, 200, 100);
+    for (const [x, y] of out) {
+      assert.ok(x >= 10 - 1e-6 && x <= 190 + 1e-6);
+      assert.ok(y >= 10 - 1e-6 && y <= 90 + 1e-6);
+    }
+  });
+
+  it("spreads the same way every time", () => {
+    const pts: [number, number][] = [[50, 50], [50, 50], [50, 50]];
+    assert.deepEqual(spreadMarkers(pts, 20, 200, 100), spreadMarkers(pts, 20, 200, 100));
   });
 });

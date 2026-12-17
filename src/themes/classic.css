@@ -388,8 +388,9 @@ div.leaflet-container {
 .leaflet-bar a.leaflet-disabled,
 .leaflet-bar a.leaflet-disabled:hover {
   background: color-mix(in oklab, var(--color-bg) 80%, transparent);
-  color: var(--color-subtle);
-  opacity: 0.55;
+  /* Only the sign fades: a faded tile let the land show through half the
+     pair and read as a broken button. */
+  color: color-mix(in oklab, var(--color-subtle) 50%, transparent);
 }
 
 @keyframes atlas-drop {
@@ -573,8 +574,11 @@ div.leaflet-container {
 .scene-label {position:absolute; left:24px; top:138px; font-size:10px; letter-spacing:2px; text-transform:uppercase; color:#fff; text-shadow:0 2px 8px #000;}
 .scene-controls {position:absolute; left:24px; bottom:24px; z-index:20; display:flex; gap:8px; align-items:center;}
 .scene-controls button {width:44px; height:44px; border:1px solid #ffffff40; border-radius:50%; display:grid; place-items:center; background:#1a1a1add;}
-.result-shell {background:radial-gradient(ellipse at 50% 0,#48484866,transparent 60%),var(--color-bg);}
-.result-score {font-size:clamp(65px,12vw,110px); font-family:var(--font-display); font-weight:700; letter-spacing:-5px; line-height:1; color:var(--color-accent);}
+/* Clip, not hidden (hidden would turn off sticky children): the winner's
+   sparks flew past the right edge and a phone zoomed the page out to fit them. */
+.result-shell {background:radial-gradient(ellipse at 50% 0,#48484866,transparent 60%),var(--color-bg);overflow-x:clip;}
+/* -5px tracking fused the thousands comma into the digits beside it. */
+.result-score {font-size:clamp(65px,12vw,110px); font-family:var(--font-display); font-weight:700; letter-spacing:-2px; line-height:1; color:var(--color-accent);}
 .result-stop {display:grid; grid-template-columns:36px 60px 1fr auto; gap:14px; align-items:center; padding:12px; border-bottom:1px solid var(--color-border);}
 .result-stop img {width:60px; height:48px; object-fit:cover; border-radius:5px;}
 .reduce-motion *, .reduce-motion *::before,.reduce-motion *::after {animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; scroll-behavior:auto!important;}
@@ -763,6 +767,35 @@ button:focus-visible,a:focus-visible {outline:2px solid var(--color-accent)!impo
 .verdict-crown {display:inline-flex;color:var(--color-accent);animation:verdict-crown .45s var(--ease-smooth-out) backwards}
 @keyframes verdict-crown {from{opacity:0;transform:scale(.3) rotate(-25deg)}60%{transform:scale(1.25) rotate(6deg)}}
 .hc .verdict-row.is-winner {border-width:2px}
+/* The rival is blue on the map and in the splash: a round they take is too. */
+.verdict-row.is-winner.is-rival {border-color:var(--color-rival);background:color-mix(in oklab,var(--color-rival) 9%,transparent)}
+.verdict-row.is-winner.is-rival .verdict-bar > i {background:var(--color-rival)}
+.verdict-row.is-winner.is-rival .verdict-crown {color:var(--color-rival)}
+.verdict-row.is-winner.is-rival::after {background:linear-gradient(100deg,transparent 30%,color-mix(in oklab,var(--color-rival) 22%,transparent) 50%,transparent 70%)}
+/* Solo's row: the match so far, one segment a place, in the results map's
+   tier colours (.route-stop). The place just revealed fills from the left. */
+.match-trail {display:flex;gap:4px;margin-top:7px}
+.match-trail > span {position:relative;flex:1;height:6px;border-radius:3px;background:#ffffff14;overflow:hidden}
+.match-trail > span > i {position:absolute;inset:0;border-radius:inherit;background:var(--tier);transform-origin:left}
+.match-trail .is-great {--tier:#ffd166}
+.match-trail .is-good {--tier:var(--color-accent)}
+.match-trail .is-fair {--tier:#c9c5bb}
+.match-trail .is-miss {--tier:#767676}
+.match-trail .is-current > i {animation:trail-fill .5s var(--ease-smooth-out) .25s backwards}
+@keyframes trail-fill {from{transform:scaleX(0)}}
+@media (min-width:640px) {.match-trail > span {height:8px;border-radius:4px}}
+.match-trail.is-reduced .is-current > i,.reduce-motion .match-trail .is-current > i {animation:none}
+@media (prefers-reduced-motion: reduce) {.match-trail .is-current > i {animation:none}}
+/* The reveal card's verdict: a chip in the round's tone beside its label. */
+/* A timed-out verdict is long ("Right neighbourhood · timed out"): on the
+   narrowest card it ends in an ellipsis rather than widening the card. */
+.verdict-chip {display:inline-block;max-width:100%;height:20px;padding:0 8px;border-radius:999px;font-size:10px;font-weight:700;line-height:20px;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.verdict-chip.is-perfect {color:#ffd166;background:#ffd16622;box-shadow:inset 0 0 0 1px #ffd16666}
+.verdict-chip.is-great,.verdict-chip.is-good {color:var(--color-accent);background:color-mix(in oklab,var(--color-accent) 16%,transparent)}
+.verdict-chip.is-fair {color:var(--color-fg);background:#ffffff14}
+.verdict-chip.is-miss {color:var(--color-muted);background:#ffffff0d}
+.reduce-motion .verdict-chip {animation:none}
+@media (prefers-reduced-motion: reduce) {.verdict-chip {animation:none}}
 
 /* Round splash — the end-of-round moment. Sits over the photo and leaves
    the reveal map visible below. Transform and opacity only. */
@@ -876,15 +909,22 @@ button:focus-visible,a:focus-visible {outline:2px solid var(--color-accent)!impo
 .route-land {fill:#393939;stroke:#505050;stroke-width:.7;stroke-linejoin:round}
 .route-hop {fill:none;stroke:var(--color-accent);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0;opacity:.9}
 .route-stop {--tier:var(--color-accent);transform-box:fill-box;transform-origin:center}
-.route-stop.is-great {--tier:#ffd166}
-.route-stop.is-good {--tier:var(--color-accent)}
-.route-stop.is-fair {--tier:#c9c5bb}
-.route-stop.is-miss {--tier:#767676}
-.route-stop-dot {fill:var(--tier);stroke:#141414;stroke-width:1.5}
-.route-stop-ring {fill:none;stroke:var(--tier);stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center}
-.route-stop-n {font-size:10.5px;font-weight:700;fill:#141414;font-family:var(--font-sans,inherit)}
+.route-stop-at {--tier:var(--color-accent)}
+:is(.route-stop,.route-stop-at).is-great {--tier:#ffd166}
+:is(.route-stop,.route-stop-at).is-good {--tier:var(--color-accent)}
+:is(.route-stop,.route-stop-at).is-fair {--tier:#c9c5bb}
+/* A shade lighter than it was, so its dark number passes AA on it. */
+:is(.route-stop,.route-stop-at).is-miss {--tier:#868686}
+/* Stroke widths and the number size come from the component, in screen pixels. */
+.route-stop-dot {fill:var(--tier);stroke:#141414}
+.route-stop-ring {fill:none;stroke:var(--tier);opacity:0;transform-box:fill-box;transform-origin:center}
+.route-stop-n {font-weight:700;fill:#141414;stroke:none;font-family:var(--font-sans,inherit)}
+.route-stop-anchor line {stroke:var(--tier);stroke-dasharray:none;opacity:.8}
+.route-stop-anchor circle {fill:var(--tier);stroke:#141414;stroke-width:.8}
 .reveal-armed .route-card .route-hop {stroke-dashoffset:1}
-.reveal-armed .route-card .route-stop {opacity:0}
+.reveal-armed .route-card .route-stop,.reveal-armed .route-card .route-stop-anchor {opacity:0}
+.reveal-armed .route-card[data-shown] .route-stop-anchor {animation:route-anchor .3s var(--ease-out) forwards;animation-delay:calc(var(--i) * var(--hop) + 350ms)}
+@keyframes route-anchor {to{opacity:1}}
 .reveal-armed .route-card[data-shown] .route-hop {animation:route-hop var(--hop) cubic-bezier(.45,0,.25,1) forwards;animation-delay:calc(var(--i) * var(--hop) + var(--hop) + 350ms)}
 .reveal-armed .route-card[data-shown] .route-stop {animation:route-stop .45s cubic-bezier(.34,1.56,.64,1) forwards;animation-delay:calc(var(--i) * var(--hop) + 350ms)}
 .reveal-armed .route-card[data-shown] .route-stop-ring {animation:route-ring .9s var(--ease-out) forwards;animation-delay:calc(var(--i) * var(--hop) + 400ms)}
@@ -1026,6 +1066,52 @@ html.reduce-motion::view-transition-old(root),html.reduce-motion::view-transitio
 /* Phones on their side (360 px tall): the card shrinks so the compass, title
    and hint all fit. */
 @media (max-height: 460px) {.round-intro-inner {padding:10px}.round-intro-emblem {width:88px;height:88px}.round-intro-kicker {margin-top:12px}.round-intro-title {margin-top:4px;font-size:clamp(32px,10vh,44px)}.round-intro-chips {margin-top:10px}.round-intro-hint {margin-top:10px}}
+/* Under a duel's face-off the card waits unbuilt: its entrance and hold ring
+   start when the face-off has gone, so they are seen (and the ring matches
+   the hold that starts then). The face-off fades onto the bare backdrop. */
+.round-intro.is-held,.round-intro.is-held * {animation-play-state:paused!important}
+.round-intro.is-held .round-intro-inner {visibility:hidden}
+/* The round has started: the view flies on into the globe as the card fades,
+   and the live screen arrives under it (is-kickoff below). */
+.round-intro.is-leaving {pointer-events:none;animation:intro-out .32s var(--ease-out) forwards}
+@keyframes intro-out {to{opacity:0}}
+.round-intro.is-leaving .round-intro-inner {animation:intro-zoom .32s ease-in forwards}
+@keyframes intro-zoom {to{opacity:0;transform:scale(1.12)}}
+.round-intro.is-leaving .round-intro-globe {animation:globe-dive .32s ease-in forwards}
+@keyframes globe-dive {to{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}
+/* Reduced motion: a short fade, nothing moves. Outranks the blanket rules
+   that squeeze every animation to nothing. */
+.round-intro.is-leaving.is-reduced {animation:intro-out .15s linear forwards!important}
+.round-intro.is-leaving.is-reduced .round-intro-inner,.round-intro.is-leaving.is-reduced .round-intro-globe {animation:none!important}
+@media (prefers-reduced-motion: reduce) {
+  .round-intro.is-leaving {animation:intro-out .15s linear forwards!important}
+  .round-intro.is-leaving .round-intro-inner,.round-intro.is-leaving .round-intro-globe {animation:none!important}
+}
+/* The live screen arrives: the HUD slides in from its edges, the map rises
+   and the scene's buttons fade up, while the card leaves. Backwards fill
+   keeps each piece hidden until its turn. Movement only; with reduced
+   motion the class is never added and everything is simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  .is-kickoff .match-hud [role=timer] {animation:hud-in-left .42s var(--ease-smooth-out) backwards}
+  .is-kickoff .match-hud .pot {animation:hud-in-left .42s var(--ease-smooth-out) .06s backwards}
+  .is-kickoff .match-hud .hud-sub > * {animation:hud-in-left .42s var(--ease-smooth-out) .12s backwards}
+  .is-kickoff .match-hud .round-pips {animation:pips-in .5s var(--ease-smooth-out) .08s backwards}
+  .is-kickoff .hud-actions > * {animation:hud-in-right .42s var(--ease-smooth-out) backwards}
+  .is-kickoff .hud-actions > :nth-child(1) {animation-delay:.04s}
+  .is-kickoff .hud-actions > :nth-child(2) {animation-delay:.1s}
+  .is-kickoff .hud-actions > :nth-child(3) {animation-delay:.16s}
+  .is-kickoff .hud-actions > :nth-child(n+4) {animation-delay:.22s}
+  .is-kickoff .map-dock {animation:dock-rise .46s var(--ease-smooth-out) .06s backwards}
+  .is-kickoff .view-source,.is-kickoff .scene-controls,.is-kickoff .scene-expand {animation:chrome-fade .4s ease-out .2s backwards}
+  .is-kickoff .timer-progress {animation:ring-wind .5s var(--ease-out)}
+}
+@keyframes hud-in-left {from{opacity:0;transform:translateX(-14px)}}
+@keyframes hud-in-right {from{opacity:0;transform:translateX(14px)}}
+@keyframes pips-in {from{opacity:0;transform:scaleX(.4)}}
+@keyframes dock-rise {from{opacity:0;transform:translateY(22px)}}
+@keyframes chrome-fade {from{opacity:0}}
+/* The clock's ring winds up to full as the round opens (r 18: 113 around). */
+@keyframes ring-wind {from{stroke-dashoffset:113}}
 
 /* ───────────────────────── In-round motion ───────────────────────── */
 /* One sweep of light across a plate as it develops in. */
@@ -1080,8 +1166,15 @@ html.reduce-motion::view-transition-old(root),html.reduce-motion::view-transitio
 .lock-stamp-ring {fill:none;stroke:var(--color-accent);stroke-width:3;stroke-dasharray:1;stroke-dashoffset:1;transform:rotate(-90deg);transform-origin:32px 32px;animation:ring-draw .45s cubic-bezier(.65,0,.35,1) forwards}
 .lock-stamp-check {fill:none;stroke:var(--color-accent);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:ring-draw .35s cubic-bezier(.65,0,.35,1) .35s forwards}
 .lock-stamp p {padding:4px 12px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;animation:stamp-word .4s cubic-bezier(.34,1.56,.64,1) .45s backwards}
-@keyframes stamp-life {0%{opacity:0;transform:translateX(-50%) scale(.7)}14%{opacity:1;transform:translateX(-50%) scale(1.04)}22%{transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-10px)}}
-@keyframes stamp-word {from{opacity:0;transform:scale(1.6)}}
+/* The caption is only ever drawn whole: it slams down by scale, and the
+   stamp leaves by shrinking, not fading. A half-faded caption over a bright
+   photo read at under 3:1. */
+@keyframes stamp-life {0%{opacity:0;transform:translateX(-50%) scale(.7)}14%{opacity:1;transform:translateX(-50%) scale(1.04)}22%{transform:translateX(-50%) scale(1)}80%{transform:translateX(-50%) scale(1)}100%{transform:translateX(-50%) translateY(-10px) scale(0)}}
+@keyframes stamp-word {0%{transform:scale(0)}1%{transform:scale(1.6)}100%{transform:none}}
+/* Reduced motion: the stamp is simply there for its beat, check drawn. */
+.reduce-motion .lock-stamp,.reduce-motion .lock-stamp * {animation:none!important}
+.reduce-motion .lock-stamp-ring,.reduce-motion .lock-stamp-check {stroke-dashoffset:0}
+@media (prefers-reduced-motion: reduce) {.lock-stamp,.lock-stamp * {animation:none!important}.lock-stamp-ring,.lock-stamp-check {stroke-dashoffset:0}}
 /* Waiting on the other player: three dots that breathe. */
 .waiting-chip {animation:chip-in .4s var(--ease-smooth-out) backwards}
 /* The clock steps once a second; the ring glides between steps. */
@@ -1252,6 +1345,63 @@ button.duel-mode:hover .duel-mode-go {transform:translateX(4px);color:var(--colo
 @media (max-width: 374px) {
   .match-hud .hud-score-label {display:none}
   .match-hud {padding-inline:8px}
+}
+/* Wrappers only portrait phones lay out (match-app.tsx). Elsewhere the HUD's
+   left column reads clock, pot, pips, question and chips as it always has. */
+.hud-clock,.hud-pot-stack,.hud-sub {display:contents}
+/* The current round's pip drains with the clock, a second ahead like the
+   ring, so a 1 s linear glide lands on each whole second. */
+.round-pips {transform-origin:left}
+.round-pips.is-phone-only {display:none}
+.round-pips .is-now {position:relative;overflow:hidden;background:color-mix(in oklab,var(--color-fg) 28%,transparent)}
+.round-pips .is-now i {position:absolute;inset:0;border-radius:inherit;background:var(--color-fg);transform-origin:left;transition:transform 1s linear,background-color .3s}
+.round-pips.is-urgent .is-now i {background:var(--color-danger)}
+/* The Explore toggle on the photo itself, in thumb reach (portrait phones). */
+.scene-expand {display:none}
+
+/* ───────────────────────── Portrait phones: the photo first ─────────────────
+   The HUD is one row (the clock with the seconds inside, the pot beside it),
+   the rounds are a bar along the top edge, and the photo gets the room. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .match-hud {align-items:center;padding-top:calc(max(.75rem,env(safe-area-inset-top)) + 6px)!important;padding-bottom:8px!important}
+  .hud-clock {display:flex;align-items:center;gap:10px;min-width:0}
+  .hud-pot-stack {display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+  .hud-sub {display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;min-width:0;max-width:100%}
+  .hud-sub > * {max-width:100%}
+  .round-pips,.round-pips.is-phone-only {position:absolute;left:10px;right:10px;top:max(5px,env(safe-area-inset-top));display:flex;width:auto!important;gap:3px}
+  .round-pips > span {height:3px}
+  .match-hud [role=timer] {position:relative;gap:0}
+  .match-hud [role=timer] svg {width:48px;height:48px}
+  .match-hud [role=timer] .timer-digits {position:absolute;inset:0;display:grid;place-items:center;font-size:18px;letter-spacing:-.02em}
+  .match-hud [role=timer] .timer-digits.is-long {font-size:15px}
+  .hud-clock .pot {flex-direction:column;align-items:flex-start;gap:5px;height:auto;padding:0;border:0;background:none;backdrop-filter:none}
+  .hud-clock .pot-value {min-width:0;font-size:17px;text-align:left}
+  .hud-clock .pot-tiers i {width:11px;height:4px}
+  .hud-clock .pot-next {display:none}
+  /* A step's points fall below the pot, not sideways into the buttons. */
+  .hud-clock .pot-drop {left:0;top:100%}
+  /* Chips become words on the third line, beside the question count; a
+     line too long for a narrow phone wraps rather than being cut off. */
+  .hud-sub .hud-chip {padding:0;border:0;border-radius:0;background:none;line-height:1.2}
+  .match-hud .view-mode-button {display:none}
+  /* Two duel rows in 64px: smaller faces, tighter rows. */
+  .match-hud .score-tally [role=listitem] {padding:1px 0}
+  .match-hud .score-tally .avatar {width:22px;height:22px}
+  .scene-expand {position:absolute;right:12px;bottom:calc(var(--atlas-map-h) + max(.75rem,env(safe-area-inset-bottom)) + 10px);z-index:21;display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff40;border-radius:999px;background:#161616e6;color:#f1f5ee}
+  .match-stage.is-exploring .scene-expand,.match-stage.is-revealing .scene-expand {display:none}
+  /* A cosmos round's ruler has no thumb bar, and the HUD's toggle is hidden
+     here: the photo's own button stays, low down, as the way back. */
+  .match-stage.is-exploring.is-cosmos .scene-expand {display:grid;bottom:calc(max(.75rem,env(safe-area-inset-bottom)) + 10px);border-color:transparent;background:var(--color-accent);color:var(--color-accent-fg)}
+}
+@media (max-width: 340px) and (orientation: portrait) {.match-hud .hud-score .avatar {display:none}}
+/* Short phones: a little less map, a lot more photo. */
+@media (max-width: 640px) and (max-height: 759px) and (orientation: portrait) {
+  :root {--atlas-map-h: max(290px, 44dvh)}
+}
+/* Pinch and double-tap zoom the photo, so outside Explore view its zoom
+   buttons give their room back; Explore view brings them back. */
+@media (pointer: coarse) and (max-width: 640px) {
+  .match-stage:not(.is-exploring) .scene-controls button[aria-label^="Zoom"] {display:none}
 }
 
 /* Reveal map: pin labels on small dark pills so they read over anything,
@@ -1450,8 +1600,18 @@ html.reduce-motion .street-view-hint {animation:sv-hint-out .01s linear 7s forwa
 .win-banner {display:flex;flex-direction:column;align-items:center;gap:10px}
 .win-banner .win-big {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 .06em;font-family:var(--font-display);font-weight:800;font-size:clamp(44px,13vw,88px);line-height:.95;letter-spacing:-.03em;text-transform:uppercase;color:var(--win);text-shadow:0 0 28px color-mix(in oklab,var(--win) 45%,transparent),0 5px 0 #0006;animation:win-slam .6s cubic-bezier(.2,1.5,.35,1) backwards}
 .win-banner.is-draw .win-big {color:var(--color-fg);text-shadow:0 5px 0 #0006}
-.win-banner.is-mid .win-big {font-size:clamp(38px,11vw,76px)}
-.win-banner.is-long .win-big {font-size:clamp(28px,8.2vw,58px)}
+/* The round's banner is sized to fit its column, as the party splash's is:
+   --chars is its longest line in letters (WinBanner), --per the display
+   font's width per capital in em (Syne 800 runs 0.98-1.20; PERFECT measures
+   7.98 em). A verdict of a few words stacks one word a line. */
+.round-splash .win-banner {--per:1.24;--fit:calc(min(440px,100vw - 32px) / (var(--chars,8) * var(--per)))}
+.round-splash .win-banner .win-big {font-size:max(20px,min(clamp(40px,11vw,80px),var(--fit)))}
+.win-banner.is-phrase .win-big {white-space:normal;overflow:visible;line-height:.92}
+.win-banner.is-phrase .win-big > span {display:block}
+/* Landscape phones show the splash on the left half only. */
+@media (orientation: landscape) and (max-height: 520px) {.round-splash .win-banner {--fit:calc(min(440px,50vw - 32px) / (var(--chars,8) * var(--per)))}}
+/* Desktop: the moment was a 440 px island on a wide stage. */
+@media (min-width:1024px) and (min-height:720px) {.round-splash .splash-inner {scale:1.35}}
 /* Room above the players for the crown that drops onto the winner. */
 .round-splash .splash-duel {margin-top:28px}
 .win-banner .win-label {display:inline-block;padding:6px 14px;border-radius:999px;background:var(--win);color:#0a0a0b;font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;animation:win-label .5s .28s cubic-bezier(.34,1.56,.64,1) backwards}
@@ -1477,14 +1637,17 @@ html.reduce-motion .street-view-hint {animation:sv-hint-out .01s linear 7s forwa
 .final-count {position:absolute;left:50%;top:46%;z-index:6;font-family:var(--font-display);font-weight:800;font-size:clamp(96px,30vw,190px);line-height:1;color:#fff;-webkit-text-stroke:2px color-mix(in oklab,var(--color-danger) 80%,#fff);text-shadow:0 0 40px color-mix(in oklab,var(--color-danger) 75%,transparent),0 8px 0 #0007;pointer-events:none;transform:translate(-50%,-50%);animation:final-count 1s cubic-bezier(.2,.9,.3,1) forwards}
 @keyframes final-count {0%{opacity:0;transform:translate(-50%,-50%) scale(1.9)}18%{opacity:.95;transform:translate(-50%,-50%) scale(1)}70%{opacity:.85}100%{opacity:0;transform:translate(-50%,-50%) scale(.82)}}
 @media (prefers-reduced-motion: reduce) {.final-count{animation:final-count-calm 1s linear forwards}}
-html.reduce-motion .final-count {animation:final-count-calm 1s linear forwards}
+/* The reduce-motion setting squeezes every animation to .01ms, so a fade
+   would end before it is seen: hold the digit still, then drop it. */
+html.reduce-motion .final-count {opacity:.8;animation:calm-out .01s linear .8s forwards}
+@keyframes calm-out {to{opacity:0}}
 @keyframes final-count-calm {0%,70%{opacity:.8}100%{opacity:0}}
 /* Your rival locks in while you are still thinking. */
 .rival-locked {position:absolute;right:16px;top:calc(var(--atlas-hud-h,72px) + 8px);z-index:22;display:flex;align-items:center;gap:8px;margin:0;padding:4px 14px 4px 4px;border-radius:999px;border:1px solid color-mix(in oklab,var(--color-rival) 60%,transparent);background:#151515f0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-fg);box-shadow:0 10px 24px #0008;pointer-events:none;animation:rival-in 2.4s cubic-bezier(.34,1.56,.64,1) forwards}
 .rival-locked strong {color:var(--color-rival);font-weight:700}
 @keyframes rival-in {0%{opacity:0;transform:translateX(40px) scale(.8)}12%{opacity:1;transform:none}85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
 @media (prefers-reduced-motion: reduce) {.rival-locked{animation:final-count-calm 2.4s linear forwards}}
-html.reduce-motion .rival-locked {animation:final-count-calm 2.4s linear forwards}
+html.reduce-motion .rival-locked {animation:calm-out .01s linear 2.2s forwards}
 
 /* Reveal. The round's points fly up into the header score: x and y ease
    differently, so the path curves. */
@@ -1600,6 +1763,13 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .ledger-note {margin-top:8px;font-size:12px;color:var(--color-muted);text-align:left}
 @media (min-width: 640px) {.ledger-value {font-size:18px}}
 @media (max-width: 380px) {.ledger {gap:12px}.ledger-value {font-size:15px}}
+/* The round's total is the sum's answer: bigger, gold for a perfect round,
+   grey for nothing. */
+.ledger-cell.is-total .ledger-value {font-size:22px;line-height:1.1}
+.ledger.is-perfect .ledger-cell.is-total .ledger-value {color:#ffd166}
+.ledger.is-miss .ledger-cell.is-total .ledger-value {color:var(--color-muted)}
+@media (min-width: 640px) {.ledger-cell.is-total .ledger-value {font-size:26px}}
+@media (max-width: 380px) {.ledger-cell.is-total .ledger-value {font-size:20px}}
 /* Short portrait phones (320×568): the photo strip is a few lines tall and
    the switch and controls already sit on it, so the gesture hint gives way. */
 @media (orientation: portrait) and (max-width: 640px) and (max-height: 640px) {.scene-hint {display:none}}
@@ -1663,11 +1833,15 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .medals-new {margin-top:14px}
 .medals-new-kicker {font-size:11px;text-transform:uppercase;letter-spacing:.2em;color:var(--color-subtle)}
 .medals-new ul {display:grid;gap:8px;margin-top:8px}
-.medal-new {display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--color-border);border-radius:14px;background:#222222e6;animation:medal-in .6s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(2.2s + var(--i,0) * .35s)}
+/* Medals wait for the XP bar, but as faint slots, not a blank hole: they
+   used to be invisible for 2.2 s under their heading. */
+.medal-new {display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--color-border);border-radius:14px;background:#222222e6;animation:medal-in .6s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(1s + var(--i,0) * .25s)}
 .medal-new strong {display:block;font-size:14px;font-weight:600}
 .medal-new small {display:block;margin-top:1px;font-size:12px;color:var(--color-muted)}
-.medal-new .medal-disc {animation:medal-spin .9s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(2.3s + var(--i,0) * .35s)}
+.medal-new .medal-disc {animation:medal-spin .9s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(1.1s + var(--i,0) * .25s)}
 @keyframes medal-in {from{opacity:0;transform:translateY(12px) scale(.96)}}
+.medals-new .medal-new {animation-name:medal-unlock}
+@keyframes medal-unlock {from{opacity:.28;transform:scale(.97)}}
 @keyframes medal-spin {from{transform:rotateY(180deg) scale(.6)}}
 .reduce-motion .level-badge.is-up,.reduce-motion .level-up,.reduce-motion .medal-new,.reduce-motion .medal-new .medal-disc {animation:none}
 .reduce-motion .xp-bar i {transition:none}
@@ -1827,18 +2001,72 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @media (prefers-reduced-motion: reduce) {.round-tally-count .is-was,.round-tally-trophy {display:none}.round-tally-count .is-now {transform:none;animation:none}.callout,.callout svg {animation:none}}
 @media (max-height:740px) {.round-tally {margin-top:8px;gap:3px}.round-tally-label {display:none}.callouts {margin-top:8px}}
 .callout {white-space:nowrap}
-/* The round-end moment packs tighter so it all fits above the map. */
+/* The round-end moment packs tighter so it all fits above the map. Tall
+   screens keep the hint: a tap or a key skips the moment, and it said so
+   nowhere. */
 .round-splash.has-moment .splash-hint {display:none}
+@media (min-height:741px) {.round-splash.has-moment .splash-hint {display:block;margin-top:10px}}
 .round-splash.has-moment .splash-headline {margin-top:8px}
 .round-splash.has-moment .win-banner {gap:6px}
-.round-splash.has-moment .win-banner .win-big {font-size:clamp(40px,11vw,80px)}
 .round-splash.has-moment .splash-sub {margin-top:8px}
 .round-splash.has-moment .splash-kicker {display:none}
 .round-splash.has-moment .round-tally {margin-top:10px}
 @media (max-height:900px) {.round-splash.has-moment .round-tally-label {display:none}}
-/* The round-end moment takes the whole screen; the map returns with the reveal. */
+/* The round-end moment takes the whole screen in two beats. The count
+   darkens the photo only (::before), so the map below shows the answer pin
+   and the line flying to it; at the crown a second backdrop (::after) fades
+   over everything for the verdict. The count sits in the middle of the
+   photo and drops to the centre with the verdict, on the individual
+   translate property so the win shake's transform still composes. The
+   round summary keeps its single full backdrop. */
 .round-splash.has-moment {bottom:0;padding-bottom:max(1.5rem,env(safe-area-inset-bottom))}
-.round-splash.has-moment {background:radial-gradient(ellipse at 50% 45%,#1a1a1af7 0%,#141414ee 60%,#101010e0 100%)}
+.round-splash.is-summary.has-moment {background:radial-gradient(ellipse at 50% 45%,#1a1a1af7 0%,#141414ee 60%,#101010e0 100%)}
+.round-splash.has-moment:not(.is-summary) {background:none}
+.round-splash.has-moment:not(.is-summary)::before {content:"";position:absolute;z-index:-1;inset:0 0 calc(var(--atlas-map-reveal-h) + max(.75rem,env(safe-area-inset-bottom))) 0;background:radial-gradient(ellipse at 50% 50%,#1a1a1af2 0%,#1a1a1acc 55%,#1a1a1a66 100%);pointer-events:none}
+.round-splash.has-moment:not(.is-summary)::after {content:"";position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 50% 45%,#1a1a1af7 0%,#141414ee 60%,#101010e0 100%);opacity:0;transition:opacity .35s var(--ease-out);pointer-events:none}
+.round-splash.has-moment:not(.is-summary):is(.is-crown,.is-leave)::after {opacity:1}
+.round-splash.has-moment:not(.is-summary) .splash-inner {transition:translate .45s var(--ease-smooth-out)}
+.round-splash.has-moment:not(.is-summary):is(.is-in,.is-count) .splash-inner {translate:0 calc((var(--atlas-map-reveal-h) - .75rem) / -2)}
+/* Solo's count: the miss, in white, grows with the line on the map. */
+.splash-big-label {font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--color-muted)}
+.splash-solo.is-distance {flex-direction:column;align-items:center;gap:4px}
+.splash-big.is-distance {color:var(--color-fg);font-size:clamp(40px,11vw,68px);letter-spacing:-1px}
+/* Solo has a shorter hold: its callouts land sooner. */
+.round-splash.is-solo .callout {animation-delay:calc(.9s + var(--i) * .35s)}
+/* Landscape phones: the splash is the left half and the map the right, so
+   the count needs no second beat: one backdrop from the start, as before. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .round-splash.has-moment:not(.is-summary)::before {display:none}
+  .round-splash.has-moment:not(.is-summary)::after {opacity:1}
+  .round-splash.has-moment:not(.is-summary):is(.is-in,.is-count) .splash-inner {translate:none}
+}
+
+/* Graded verdicts (round-tone.ts). A perfect round is gold with rings
+   closing in; a great one is the full show; a good one keeps its sparks and
+   orange but no rays; a fair one is white with an outlined label; a miss is
+   grey and drops in with a thud; a round lost to the rival is in their
+   colour with no party. Colours are tokens so Mono can repaint them. The
+   miss grey is darker than the muted text so it reads as grey beside the
+   fair round's white, and still passes 5:1 on the backdrop. */
+.round-splash {--tone-perfect:#ffd166;--tone-good:var(--color-accent);--tone-fair:var(--color-fg);--tone-miss:#8f8b84;--tone-loss:var(--color-rival)}
+.round-splash.is-tone-perfect:is(.is-crown,.is-leave) .splash-big {color:var(--tone-perfect)}
+.round-splash.is-tone-fair:is(.is-crown,.is-leave) .splash-big {color:var(--tone-fair)}
+.round-splash.is-tone-miss:is(.is-crown,.is-leave) .splash-big {color:var(--tone-miss)}
+.round-splash:is(.is-tone-fair,.is-tone-miss) .win-label {background:transparent;color:var(--win);box-shadow:inset 0 0 0 1.5px var(--win)}
+.round-splash:is(.is-tone-good,.is-tone-fair,.is-tone-loss) .win-big {animation-name:win-rise;animation-duration:.45s;animation-timing-function:var(--ease-smooth-out);text-shadow:0 5px 0 #0006}
+.round-splash.is-tone-miss .win-big {animation:win-thud .5s cubic-bezier(.3,0,.4,1) backwards;text-shadow:0 5px 0 #0006}
+@keyframes win-rise {from{opacity:0;transform:translateY(18px)}}
+@keyframes win-thud {0%{opacity:0;transform:translateY(-28px)}55%{opacity:1;transform:translateY(0)}72%{transform:translateY(5px)}100%{transform:none}}
+/* The right-hand player is blue everywhere else: their win is too. */
+.splash-player.is-right.is-winner .splash-points {color:var(--color-rival)}
+.splash-player.is-right.is-winner .splash-avatar::after {border-color:var(--color-rival)}
+.bullseye-rings {position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.bullseye-rings i {position:absolute;left:-60px;top:-60px;width:120px;height:120px;border:2px solid var(--tone-perfect);border-radius:50%;opacity:0;animation:ring-close .7s var(--ease-out) backwards}
+.bullseye-rings i:nth-child(2) {left:-90px;top:-90px;width:180px;height:180px;animation-delay:90ms}
+.bullseye-rings i:nth-child(3) {left:-120px;top:-120px;width:240px;height:240px;animation-delay:180ms}
+@keyframes ring-close {0%{opacity:0;transform:scale(1.8)}40%{opacity:.9}100%{opacity:0;transform:scale(.35)}}
+.round-splash.is-reduced .bullseye-rings {display:none}
+@media (prefers-reduced-motion: reduce) {.bullseye-rings {display:none}}
 /* A scrolling reveal card fades at its foot while there is more below. */
 .reveal-card[data-more] {-webkit-mask-image:linear-gradient(#000 calc(100% - 36px),transparent);mask-image:linear-gradient(#000 calc(100% - 36px),transparent)}
 /* The reveal's badges pop in one after another; a bullseye glints gold. */
@@ -1908,7 +2136,7 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 /* Short landscape screens: the round-end moment and the face-off pack tighter. */
 @media (max-height:500px) {
   .round-splash.has-moment {padding-top:max(.75rem,env(safe-area-inset-top))}
-  .round-splash.has-moment .win-banner .win-big {font-size:min(11vw,12vh)}
+  .round-splash .win-banner .win-big {font-size:max(18px,min(11vw,12vh,var(--fit)))}
   .round-splash.has-moment .win-banner {gap:4px}
   .round-splash.has-moment .splash-sub {display:none}
   .round-splash.has-moment .splash-headline {margin-top:4px}
@@ -1979,7 +2207,11 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .rollcall-count {font-family:var(--font-display);font-size:clamp(34px,9vw,56px);font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:-.02em;color:#fff;animation:win-slam .6s .1s cubic-bezier(.2,1.5,.35,1) backwards}
 .rollcall-count strong {color:var(--color-accent)}
 .rollcall-grid {display:flex;flex-wrap:wrap;justify-content:center;gap:12px 10px;max-width:560px;margin-top:10px}
-.rollcall-grid li {display:flex;flex-direction:column;align-items:center;gap:4px;width:72px;animation:rollcall-pop .5s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(.35s + var(--i,0) * 70ms)}
+/* Each player pops in on their turn: hidden until then, and solid from the
+   first frame, never half faded. A fading name was caught mid-way by
+   contrast checks (and read as grey on a phone). */
+.rollcall-grid li {display:flex;flex-direction:column;align-items:center;gap:4px;width:72px;animation:rollcall-in .5s cubic-bezier(.34,1.56,.64,1) backwards;animation-delay:calc(.35s + var(--i,0) * 70ms)}
+@keyframes rollcall-in {0%{visibility:hidden;transform:translateY(26px) scale(.4)}1%{visibility:visible}}
 @keyframes rollcall-pop {from{opacity:0;transform:translateY(26px) scale(.4)}}
 .rollcall-face {position:relative;display:grid;place-items:center}
 .rollcall-grid li.is-you .rollcall-face {border-radius:50%;box-shadow:0 0 0 3px var(--color-accent),0 0 22px color-mix(in oklab,var(--color-accent) 70%,transparent)}
@@ -2047,3 +2279,293 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @keyframes party-pop {0%,70%,100%{transform:none}78%{transform:rotate(-14deg) scale(1.1)}86%{transform:rotate(10deg) scale(1.12)}94%{transform:rotate(-4deg)}}
 .reduce-motion .party-strip .streak-strip-icon svg {animation:none}
 @media (prefers-reduced-motion: reduce) {.party-strip .streak-strip-icon svg {animation:none}}
+
+/* ───────────────────────── Live round: the dock ─────────────────────────
+   The guess map carries what a player needs while their eyes are on it: the
+   clock, the lock and a pin that stands up. */
+
+/* The action bar keeps one height: locking in swaps the button for a plate
+   of the same size, so the map above it never jumps. */
+.map-dock-bar.is-bottom {min-height:57px}
+/* The clock as a fuse along the bar's top edge, cut into five segments, one
+   per step of the pot: each gap the burn crosses is points gone. */
+.dock-fuse {position:absolute;left:0;right:0;top:-2px;height:3px;background:var(--color-border);overflow:hidden;pointer-events:none;-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 calc(20% - 2px),transparent calc(20% - 2px) 20%);mask-image:repeating-linear-gradient(90deg,#000 0 calc(20% - 2px),transparent calc(20% - 2px) 20%)}
+.dock-fuse b {display:block;height:100%;background:var(--color-accent);transform-origin:left;transition:transform 1s linear,background-color .3s}
+.atlas-map-urgent .dock-fuse b {background:var(--color-danger)}
+.dock-fuse.is-locked b {background:var(--color-muted);transition:none}
+.reduce-motion .dock-fuse b {transition:none}
+/* Seconds beside the button. On a docked phone map the HUD clock sits just
+   above, so the chip waits for the last ten seconds; it is always there on
+   the expanded map (which covers the HUD) and on wide or landscape screens
+   (where the clock is far from the map). */
+.dock-clock {display:none;align-items:center;gap:5px;height:44px;padding:0 10px;flex-shrink:0;border:1px solid var(--color-border);border-radius:var(--radius-md);background:color-mix(in oklab,var(--color-bg) 80%,transparent);font-family:var(--font-display);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;color:var(--color-fg)}
+.dock-clock svg {color:var(--color-muted)}
+.dock-clock.is-urgent {border-color:var(--color-danger);color:var(--color-danger)}
+.dock-clock.is-urgent svg {color:currentColor}
+.map-dock.is-expanded .dock-clock,.map-dock.atlas-map-urgent .dock-clock {display:inline-flex}
+@media (min-width: 641px), (orientation: landscape) and (max-height: 520px) {.dock-clock {display:inline-flex}}
+/* The expanded map covers the scene's big count, so it counts here, faint. */
+.map-count {position:absolute;inset:0;z-index:760;opacity:.5;pointer-events:none}
+/* A solid digit without the scene's outline and glow: over the map the
+   outline drew the font's inner contours, and white vanished on pale land. */
+.map-count .final-count {left:50%;top:50%;color:var(--color-danger);-webkit-text-stroke:0;text-shadow:none}
+/* Desktop: the hover-grown dock covers the middle of the photo, so the count
+   sits in the photo to its left. */
+@media (hover: hover) and (min-width: 641px) {.final-count {left:calc((100% - min(100% - 1.5rem,600px) - .75rem) / 2)}}
+
+/* Locked in, waiting: the bar names the place, who we wait for, and a
+   Locked plate where the button was. */
+.dock-note {display:flex;align-items:center;gap:5px;min-width:0;margin-top:3px;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--color-muted)}
+.dock-note-face {display:flex;flex-shrink:0}
+/* Online, the seconds left, where the bar has room for them whole; narrower
+   phones have the HUD clock just above. */
+.dock-note-left {display:none;flex-shrink:0;white-space:nowrap}
+@media (min-width: 380px) {.dock-note-left {display:inline}}
+.dock-dots,.sv-dots {display:inline-flex;gap:3px;flex-shrink:0}
+.dock-dots i,.sv-dots i {width:3px;height:3px;border-radius:999px;background:currentColor;animation:dock-dot 1.2s ease-in-out infinite}
+.dock-dots i:nth-child(2),.sv-dots i:nth-child(2) {animation-delay:.2s}
+.dock-dots i:nth-child(3),.sv-dots i:nth-child(3) {animation-delay:.4s}
+@keyframes dock-dot {0%,60%,100%{opacity:.3}30%{opacity:1}}
+.dock-locked {display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;flex-shrink:0;border:1px solid color-mix(in oklab,var(--color-accent) 55%,transparent);border-radius:var(--radius-md);background:color-mix(in oklab,var(--color-accent) 14%,var(--color-bg));font-size:13px;font-weight:600;color:var(--color-accent)}
+.dock-locked svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:ring-draw .3s cubic-bezier(.65,0,.35,1) .1s forwards}
+.dock-locked.is-sending {border-color:var(--color-border);background:var(--color-bg);color:var(--color-muted)}
+/* The sealed map: the land steps back behind a thin accent frame and the pin
+   keeps its colour, with a slow halo. Opacity, not a filter: panning a
+   filtered map stutters on phones. */
+.map-dock.is-locked .leaflet-overlay-pane {opacity:.6;transition:opacity .3s}
+.map-dock.is-locked .leaflet-container::after {content:"";position:absolute;inset:0;z-index:650;pointer-events:none;box-shadow:inset 0 0 0 2px color-mix(in oklab,var(--color-accent) 60%,transparent)}
+.map-dock.is-locked .atlas-pin-kind-you.is-shaped::before {content:"";position:absolute;left:12px;top:38px;width:16px;height:16px;border:2px solid var(--color-accent);border-radius:999px;opacity:0;pointer-events:none;animation:pin-halo 2.4s var(--ease-out) infinite}
+@keyframes pin-halo {0%{opacity:.9;transform:scale(1)}70%,100%{opacity:0;transform:scale(2.6)}}
+.reduce-motion .dock-dots i,.reduce-motion .sv-dots i {animation:none;opacity:.8}
+.reduce-motion .dock-locked svg {animation:none;stroke-dashoffset:0}
+.reduce-motion .map-dock.is-locked .atlas-pin-kind-you.is-shaped::before {display:none}
+@media (prefers-reduced-motion: reduce) {.dock-dots i,.sv-dots i {animation:none;opacity:.8}.dock-locked svg {animation:none;stroke-dashoffset:0}.map-dock.is-locked .atlas-pin-kind-you.is-shaped::before {display:none}}
+/* Explore view: the dock folds down to its action bar (Map, the readout,
+   Lock guess) in thumb reach. The map and its tools are hidden, not
+   unmounted, so the pin and the view are there on the way back. */
+.map-dock.is-peek {height:auto!important;animation:peek-in .28s var(--ease-smooth-out)}
+@keyframes peek-in {from{opacity:0;transform:translateY(14px)}}
+.map-dock.is-peek .map-dock-bar.is-top,.map-dock.is-peek .map-dock-map {display:none}
+.map-dock.is-peek .map-dock-bar.is-bottom {border-top:0;padding-left:6px}
+.dock-peek-map {position:relative;display:inline-grid;place-items:center;width:44px;height:44px;flex-shrink:0;border-radius:12px;background:#ffffff12;color:var(--color-fg);transition:background-color .15s}
+.dock-peek-map:hover {background:#ffffff22}
+/* A small up-chevron: the map comes back up from here. */
+.dock-peek-chevron {position:absolute;top:4px;right:4px;width:11px;height:11px;color:var(--color-muted)}
+.dock-peek-hint {display:-webkit-box;min-width:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+@media (min-width: 641px), (orientation: landscape) and (max-height: 520px) {.map-dock.is-peek {width:min(420px,100% - 1.5rem)}}
+.reduce-motion .map-dock.is-peek {animation:none}
+@media (prefers-reduced-motion: reduce) {.map-dock.is-peek {animation:none}}
+/* The scene's own buttons and hints sit above the bar instead of under it
+   (the photo itself runs on beneath it). Wide screens keep the bar to the
+   right, clear of them. */
+@media (max-width: 720px) {
+  .match-stage.is-exploring {--peek-lift:calc(59px + max(.75rem,env(safe-area-inset-bottom)) + 12px)}
+  .match-stage.is-exploring .scene-controls,.match-stage.is-exploring .street-view-home {bottom:var(--peek-lift)}
+  .match-stage.is-exploring .scene-hint,.match-stage.is-exploring .street-view-hint {bottom:calc(var(--peek-lift) + 56px)}
+}
+/* Portrait phones: the lock stamp lands in the middle of the photo left
+   between the scene switch (about 50px under the HUD) and the map. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .lock-stamp {top:calc((var(--atlas-hud-h,72px) + 50px + 100dvh - var(--atlas-map-h) - max(.75rem,env(safe-area-inset-bottom))) / 2);margin-top:-53px}
+}
+/* Short screens: only the check, small enough for the strip of photo that
+   is left (the word stays for screen readers). Landscape phones put it in
+   the photo to the left of the map, under the switch. */
+@media (max-width: 640px) and (orientation: portrait) and (max-height: 600px), (orientation: landscape) and (max-height: 520px) {
+  .lock-stamp {margin-top:-20px}
+  .lock-stamp svg {width:40px;height:40px;padding:3px}
+  .lock-stamp p {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media (orientation: landscape) and (max-height: 520px) {.lock-stamp {left:calc((100% - var(--atlas-map-w) - .75rem) / 2);top:calc((var(--atlas-hud-h,72px) + 50px + 100dvh) / 2)}}
+/* Desktop: the grown dock covers the middle, so the stamp sits left of it. */
+@media (hover: hover) and (min-width: 641px) {.lock-stamp {left:calc((100% - min(100% - 1.5rem,600px) - .75rem) / 2)}}
+/* Phones: the rival's lock pops in on the left, under the Photo / Street
+   View switch instead of on top of it, and in landscape clear of the map. */
+@media (max-width: 640px) {.rival-locked {left:12px;right:auto;top:calc(var(--atlas-hud-h,72px) + 56px);animation-name:rival-in-left}}
+@media (orientation: landscape) and (max-height: 520px) {.rival-locked {left:12px;right:auto;top:calc(var(--atlas-hud-h,72px) + 54px);animation-name:rival-in-left}}
+@keyframes rival-in-left {0%{opacity:0;transform:translateX(-40px) scale(.8)}12%{opacity:1;transform:none}85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
+@media (prefers-reduced-motion: reduce) {.rival-locked {animation-name:final-count-calm}}
+html.reduce-motion .rival-locked {animation-name:calm-out}
+/* The expanded map stays clear of the notch and the home indicator. */
+.map-dock.is-expanded {inset:max(.75rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)) max(.75rem,env(safe-area-inset-left))}
+/* Zoom buttons side by side: at world view the bottom strip is Southern
+   Ocean, where a stacked pair sat on Australia. */
+.leaflet-control-zoom.leaflet-bar {display:flex}
+.leaflet-control-zoom.leaflet-bar a {border-bottom:0}
+.leaflet-control-zoom.leaflet-bar a + a {border-left:1px solid var(--color-border)}
+/* Short phone maps (about 220px tall) put South Africa in that strip: there
+   the pair stands at the right edge again, over the Indian Ocean. */
+@media (max-width: 640px) and (orientation: portrait) and (max-height: 739px) {
+  .map-dock.is-docked .leaflet-control-zoom.leaflet-bar {display:block}
+  .map-dock.is-docked .leaflet-control-zoom.leaflet-bar a {border-bottom:1px solid var(--color-border)}
+  .map-dock.is-docked .leaflet-control-zoom.leaflet-bar a + a {border-left:0;border-bottom:0}
+}
+/* The touch reveal still hides them (see above); the pair's display:flex
+   must not bring them back. */
+@media (pointer: coarse) {.is-reveal .leaflet-control-zoom.leaflet-bar {display:none}}
+
+/* Your pin: a head over a tip that stands on the guessed point, with a
+   shadow on the ground. It drops in, and lifts while it is dragged. */
+.atlas-pin.is-shaped {width:40px;height:48px}
+.atlas-pin-shape {position:absolute;left:6px;top:11px;width:28px;height:36px;overflow:visible;transform-origin:14px 35px;animation:pin-fall .3s var(--ease-out) backwards;transition:transform .12s var(--ease-out)}
+.atlas-pin-body {stroke:var(--color-fg);stroke-width:2;stroke-linejoin:round}
+.atlas-pin-kind-you .atlas-pin-body {fill:var(--color-accent)}
+.atlas-pin-kind-opp .atlas-pin-body {fill:var(--color-rival)}
+.atlas-pin-eye {fill:var(--color-bg)}
+.atlas-pin-eye-square {display:none}
+.atlas-pin-shadow {position:absolute;left:14px;top:44px;width:12px;height:4px;border-radius:50%;background:#0006;animation:pin-shadow-in .3s var(--ease-out) backwards;transition:transform .12s var(--ease-out),opacity .12s}
+@keyframes pin-fall {0%{opacity:0;transform:translateY(-18px) scale(.9)}70%{opacity:1;transform:translateY(2px) scaleY(.92)}100%{transform:none}}
+@keyframes pin-shadow-in {from{opacity:0;transform:scale(.4)}}
+.leaflet-marker-draggable .atlas-pin-shape {cursor:grab}
+.leaflet-marker-draggable:active .atlas-pin-shape {cursor:grabbing}
+.atlas-pin.is-shaped .atlas-pin-ripple,.atlas-pin.is-shaped .atlas-pin-shock {top:46px}
+/* Labels clear the head (yours, above) and the tip (a rival's, below). */
+.atlas-pin-kind-you.is-shaped .atlas-pin-label {top:auto;bottom:41px}
+.atlas-pin-kind-opp.is-shaped .atlas-pin-label {top:50px;bottom:auto}
+.atlas-pin.is-dragging .atlas-pin-shape {transform:translateY(-10px) scale(1.12)}
+.atlas-pin.is-dragging .atlas-pin-shadow {opacity:.6;transform:scale(.7)}
+/* While dragging, the place under the tip, over the lifted pin. */
+.atlas-pin-live {position:absolute;left:50%;bottom:63px;padding:3px 8px;border-radius:999px;background:#151515f0;font-size:11px;font-weight:600;line-height:1.3;white-space:nowrap;color:var(--color-fg);transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity .2s .4s}
+.atlas-pin-live:empty {display:none}
+.atlas-pin.is-dragging .atlas-pin-live {opacity:1;transition-delay:0s}
+.reduce-motion .atlas-pin-shape,.reduce-motion .atlas-pin-shadow {animation:none;transition:none}
+@media (prefers-reduced-motion: reduce) {.atlas-pin-shape,.atlas-pin-shadow {animation:none;transition:none}}
+
+/* The Street View side explains itself. A tap on it while it is greyed
+   shows the reason under the switch; while it is still being looked for it
+   is brighter and types three dots; when it turns up it pings once. */
+.view-source button {position:relative}
+.view-source button::before {content:"";position:absolute;inset:-5px 0}
+.view-source button.is-searching {opacity:.6}
+.sv-dots {margin-left:6px;vertical-align:middle}
+.view-source button.is-arrived::after {content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px var(--color-accent);pointer-events:none;animation:sv-ping .7s var(--ease-out) forwards}
+@keyframes sv-ping {from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.25)}}
+.view-source-why {position:absolute;top:calc(100% + 8px);right:0;z-index:2;width:max-content;max-width:240px;margin:0;padding:8px 12px;border:1px solid var(--color-border);border-radius:12px;background:#161616f2;font-size:12px;font-weight:500;line-height:1.4;letter-spacing:0;text-transform:none;color:var(--color-fg);box-shadow:0 10px 24px #0008;pointer-events:none;animation:why-in .16s var(--ease-out) both,why-out .2s ease-in 2.4s forwards}
+@keyframes why-in {from{opacity:0;transform:translateY(-6px)}}
+@keyframes why-out {to{opacity:0}}
+@media (min-width: 641px) {.view-source-why {right:auto;left:50%;translate:-50% 0}}
+@media (orientation: landscape) and (max-height: 520px) {.view-source-why {left:0;right:auto;translate:none}}
+.reduce-motion .view-source button.is-arrived::after {display:none}
+html.reduce-motion .view-source-why {animation:why-fade .16s both,why-out .2s ease-in 2.4s forwards}
+@keyframes why-fade {from{opacity:0}}
+@media (prefers-reduced-motion: reduce) {.view-source button.is-arrived::after {display:none}.view-source-why {animation:why-fade .16s both,why-out .2s ease-in 2.4s forwards}}
+
+/* Results, solo: whose result it is sits by the kicker, the dial below. */
+.result-who {display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;padding:2px 10px 2px 2px;border:1px solid var(--color-border);border-radius:999px;font-size:13px;line-height:1.2;color:var(--color-fg)}
+.result-who > span {max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.score-dial {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:16px;margin-top:20px}
+.score-dial-ring {position:relative;width:124px;height:124px}
+.score-dial-ring svg {display:block;width:100%;height:100%;overflow:visible}
+.score-dial-track,.score-dial-value {fill:none;stroke-width:9}
+.score-dial-track {stroke:color-mix(in oklab,var(--color-fg) 12%,transparent)}
+/* The ring fills on the score's curve and delay, so the two land together. */
+.score-dial-value {stroke:var(--color-accent);stroke-linecap:round;stroke-dasharray:1;transition:stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1) .25s}
+.score-dial.is-top .score-dial-value {stroke:#ffd166}
+.score-dial-best {stroke:var(--color-fg);stroke-width:2.5;stroke-linecap:round}
+.score-dial-centre {position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.score-dial-pct {font-family:var(--font-display);font-size:22px;font-weight:700;color:var(--color-fg)}
+.score-dial-of {margin-top:4px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--color-subtle)}
+.score-dial .result-score {font-size:clamp(44px,13vw,72px);letter-spacing:-1px}
+.score-dial-out {margin-top:6px;font-size:12px;color:var(--color-muted)}
+.score-dial-stars {display:flex;gap:6px;margin-top:10px}
+.score-dial-stars svg {width:22px;height:22px;animation-delay:calc(1650ms + var(--i) * 170ms)}
+.score-dial-stars svg.is-on {filter:drop-shadow(0 0 6px #ffd16680)}
+.result-best-line {margin-top:12px;font-size:13px;color:var(--color-muted)}
+@media (max-width:359px) {.score-dial-ring {width:104px;height:104px}.score-dial {gap:12px}.score-dial-pct {font-size:19px}}
+@media (min-width:640px) {.score-dial-ring {width:160px;height:160px}.score-dial-pct {font-size:28px}.score-dial-of {font-size:11px}}
+.score-dial.is-still .score-dial-value,.reduce-motion .score-dial-value {transition:none}
+.score-dial.is-still .score-dial-stars svg,.reduce-motion .score-dial-stars svg {animation:none}
+@media (prefers-reduced-motion: reduce) {.score-dial-value {transition:none}.score-dial-stars svg {animation:none}}
+
+/* Results, points duel: the round splash's face-off, at rest. The loser dims
+   to .7, not the splash's .42, so a losing player still reads their side. */
+.duel-final {--av:72px}
+.duel-final .splash-duel {margin-top:48px;gap:16px}
+.duel-final .splash-avatar svg.avatar {width:var(--av);height:var(--av)}
+.duel-final .splash-avatar .splash-crown {top:-28px}
+.duel-final .splash-vs {top:calc(var(--av) / 2 - 8px)}
+/* The dim stops short of the name line, which must stay readable (AA). */
+.duel-final .splash-player.is-loser {opacity:1}
+.duel-final .splash-player.is-loser :is(.splash-avatar,.splash-points) {opacity:.7}
+.duel-final .splash-name {display:flex;justify-content:center;margin-top:14px;font-size:15px}
+.duel-final-name > b {min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:inherit}
+.duel-final-name > span {flex:none;margin-left:.3em;line-height:inherit;align-self:center}
+.duel-final-points {font-size:clamp(28px,8vw,44px);font-weight:700;letter-spacing:-.5px;line-height:1.05}
+/* Who took more of the points between you: your share from the left. */
+.duel-split {position:relative;height:10px;margin:22px auto 0;max-width:420px;border-radius:5px;background:var(--color-rival);overflow:hidden}
+.duel-split > i {position:absolute;inset:0;background:var(--color-accent);transform-origin:left;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.duel-split::after {content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--color-bg)}
+.duel-final-places {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;margin-top:16px}
+.duel-final-places .summary-pips {margin-top:0;gap:5px}
+.duel-final-places .summary-pips li {width:16px;height:16px;border-radius:5px}
+.duel-final-tally {font-size:13px;color:var(--color-muted)}
+@media (max-width:359px) {.duel-final {--av:56px}}
+@media (min-width:1024px) {.duel-final {--av:96px}}
+.duel-final.is-still .duel-split > i,.reduce-motion .duel-split > i {transition:none}
+.duel-final.is-still .splash-player,.duel-final.is-still .summary-pips li,.duel-final.is-still .splash-vs {animation:none}
+.duel-final.is-still .splash-player.is-winner .splash-avatar::after {display:none}
+@media (prefers-reduced-motion: reduce) {.duel-split > i {transition:none}.duel-final .splash-player,.duel-final .summary-pips li {animation:none}}
+
+/* Results, the stops: a trip card each, numbered and coloured like the
+   stops on the route map, with the photo that made the place. */
+.stop-row {--tier:var(--color-accent);display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:color-mix(in oklab,var(--color-bg) 70%,transparent);font-size:14px}
+.stop-row.is-great {--tier:#ffd166}
+.stop-row.is-good {--tier:var(--color-accent)}
+.stop-row.is-fair {--tier:#c9c5bb}
+.stop-row.is-miss {--tier:#868686}
+.stop-thumb {position:relative;display:block;width:56px;height:56px;border-radius:var(--radius-sm);overflow:hidden;background:var(--color-bg-subtle)}
+.stop-thumb img {display:block;width:100%;height:100%;object-fit:cover}
+.stop-tile {display:block;width:100%;height:100%;background:color-mix(in oklab,var(--tier) 22%,var(--color-bg-subtle))}
+.stop-n {position:absolute;left:4px;top:4px;display:grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--tier);color:#141414;font-size:10.5px;font-weight:700;line-height:1;box-shadow:0 0 0 1.5px #141414}
+.stop-score {display:grid;justify-items:end;gap:2px;min-width:64px}
+.stop-pts {font-family:var(--font-display);font-size:16px;font-weight:700;line-height:1.1;color:var(--color-fg)}
+.stop-row.is-great .stop-pts {color:var(--tier)}
+.stop-miss {font-size:12px;color:var(--color-muted)}
+.stop-meter {display:block;width:44px;height:4px;margin-top:3px;border-radius:2px;background:#ffffff14;overflow:hidden}
+.stop-meter > i {display:block;height:100%;background:var(--tier);transform:scaleX(var(--s,0));transform-origin:left;transition:transform .6s var(--ease-smooth-out);transition-delay:calc(var(--i,0) * 90ms + 250ms)}
+.reveal-armed [data-reveal]:not([data-shown]) .stop-meter > i {transform:scaleX(0)}
+.reduce-motion .stop-meter > i {transition:none}
+@media (prefers-reduced-motion: reduce) {.stop-meter > i {transition:none}}
+/* A duel: both scores per stop, under the two names printed once above. */
+.stop-heads {display:flex;justify-content:flex-end;gap:4px;margin-top:8px;padding-right:9px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-subtle)}
+.stop-heads span {width:56px;overflow:hidden;text-align:right;text-overflow:ellipsis;white-space:nowrap}
+.stop-duel {display:flex;gap:4px;font-size:14px}
+.stop-cell {position:relative;width:56px;text-align:right;color:var(--color-muted)}
+.stop-cell.is-took {color:var(--color-fg);font-weight:600}
+.stop-cell.is-took::before {content:"";position:absolute;right:calc(100% - 8px);top:50%;width:6px;height:6px;margin-top:-3px;border-radius:999px;background:var(--color-accent)}
+.stop-cell.is-right.is-took::before {background:var(--color-rival)}
+@media (max-width:359px) {
+  .stop-row {grid-template-columns:48px minmax(0,1fr) auto;gap:10px}
+  .stop-thumb {width:48px;height:48px}
+  .stop-cell,.stop-heads span {width:48px}
+}
+
+/* Results: the next goal above Rematch; a pill when it is close. */
+.next-goal {display:flex;align-items:center;gap:8px;margin-top:20px;font-size:13px;line-height:1.35;color:var(--color-fg)}
+.next-goal:empty {margin:0}
+.next-goal svg {flex:none;color:var(--color-accent)}
+.next-goal.is-strong {align-self:flex-start;padding:8px 12px;border:1px solid var(--color-accent);border-radius:12px;background:color-mix(in oklab,var(--color-accent) 10%,transparent)}
+.result-fab-text {display:flex;flex-direction:column;align-items:flex-start}
+.result-fab-text small {font-size:10.5px;font-weight:500;line-height:13px;opacity:.85}
+.result-fab-main.has-goal .result-fab-text > span {line-height:16px}
+@media (max-width:360px) {.result-fab-text small {display:none}}
+/* Landscape phones: the bar moves into the right-hand margin, beside the
+   column instead of over it. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 820px) {
+  .result-fab {left:auto;right:max(12px,env(safe-area-inset-right));flex-direction:column;align-items:stretch;border-radius:22px;transform:none;animation-name:fab-in-side}
+  .result-fab-home {width:auto}
+  .result-fab-main {padding:0 14px}
+}
+@keyframes fab-in-side {from{opacity:0;transform:translateY(24px)}}
+
+/* Share: the picture first, the buttons beside or under it. */
+.share-body {display:grid;gap:16px;margin-top:14px}
+.share-preview {display:grid;place-items:center;aspect-ratio:4/5;max-height:52dvh;margin-inline:auto;width:min(100%,calc(52dvh * .8));border-radius:var(--radius-lg);overflow:hidden;background:var(--color-bg-subtle)}
+.share-preview img {display:block;width:100%;height:100%;object-fit:contain}
+.share-wait {padding:16px;font-size:13px;text-align:center;color:var(--color-muted)}
+.share-actions {display:grid;gap:10px}
+.share-said {min-height:1.3em;font-size:13px;text-align:center;color:var(--color-muted)}
+@media (orientation: landscape) and (max-height: 520px) {
+  .share-body {grid-template-columns:auto minmax(0,1fr);align-items:center}
+  .share-preview {height:70dvh;max-height:none;width:auto}
+}

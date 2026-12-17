@@ -53,6 +53,8 @@ export async function applyTheme(id: ThemeId): Promise<void> {
     style.textContent = css;
     style.dataset.theme = id;
   }
+  // The look is painted now; index.html's first-paint colour steps aside.
+  document.getElementById("boot-paint")?.remove();
   const root = document.documentElement;
   root.classList.toggle("theme-mono", id === "mono");
   root.dataset.theme = id;
