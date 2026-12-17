@@ -237,6 +237,10 @@ export function SceneExplorer({
   const wikiTried = useRef(false);
   const fallbackKey = (fallbacks ?? []).join("|");
 
+  // A new image: this hides the plate until it loads, so only what changes
+  // the image may run it. An image that has not changed never loads again:
+  // a guest's title arriving at the reveal, or the fit button, once left the
+  // photo black for the rest of the round.
   useEffect(() => {
     const s = sim.current;
     s.yaw = 0;
@@ -264,9 +268,31 @@ export function SceneExplorer({
     }
     queue.current = chain.slice(1);
     setCurrent(chain[0] ?? plate);
+    // A plate that is already drawn will not fire another load.
+    const img = imgRef.current;
+    if (img?.complete && img.naturalWidth > 0 && img.getAttribute("src") === chain[0]) setReady(true);
     const hide = window.setTimeout(() => setHint(false), 4200);
     return () => window.clearTimeout(hide);
-  }, [plate, viewIndex, reducedMotion, fallbackKey, sourceUrl, title, retry, fit]);
+  }, [plate, viewIndex, fallbackKey, retry]);
+
+  // A new fit or motion setting reframes the photo already on screen.
+  useEffect(() => {
+    const s = sim.current;
+    s.yaw = 0;
+    s.pitch = 0;
+    s.zoom = ZOOM_START;
+    s.tween = null;
+    sizedRef.current = "";
+    setLoupe(null);
+  }, [fit, reducedMotion]);
+
+  // Online guests learn the place only at the reveal. A photo that failed
+  // before then tries again, now with the title the wiki lookup needs.
+  const failedRef = useRef(failed);
+  failedRef.current = failed;
+  useEffect(() => {
+    if (failedRef.current) setRetry((n) => n + 1);
+  }, [sourceUrl, title]);
 
   // Fetch the hires companion in the background the first time you zoom in,
   // and only show it once it has fully decoded (no flash, no half-loaded image).

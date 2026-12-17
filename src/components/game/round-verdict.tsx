@@ -19,12 +19,15 @@ export function RoundVerdictCard({
   players,
   selfId,
   markSelf = true,
+  showMiss,
   reducedMotion,
 }: {
   players: PlayerState[];
   selfId?: string;
   /** Tag the viewer's row "you"; off for pass-and-play, where both share a screen. */
   markSelf?: boolean;
+  /** Each row says how far off it was (pass and play, where the card above is one player's). */
+  showMiss?: boolean;
   reducedMotion?: boolean;
 }) {
   const reduced = Boolean(reducedMotion);
@@ -96,6 +99,7 @@ export function RoundVerdictCard({
                         : "wink"
             }
             you={duel && markSelf && row.id === selfId}
+            miss={showMiss ? row.miss : undefined}
             reduced={reduced}
             // Solo has no winner to wait for: the total rolls with the round.
             totalDelay={duel ? SETTLE_AT : BAR_DELAY}
@@ -111,6 +115,7 @@ function Row({
   index,
   winner,
   you,
+  miss,
   reduced,
   totalDelay,
   mood,
@@ -120,6 +125,7 @@ function Row({
   index: number;
   winner: boolean;
   you: boolean;
+  miss?: string;
   reduced: boolean;
   totalDelay: number;
 }) {
@@ -138,6 +144,7 @@ function Row({
         <p className="flex items-center gap-1.5 text-sm">
           <span className="truncate font-medium text-fg">{row.name}</span>
           {you && <span className="text-[10px] uppercase tracking-wider text-subtle">you</span>}
+          {miss && <span className="verdict-miss shrink-0 text-xs tabular text-muted">{miss}</span>}
           {winner && (
             <span className="verdict-crown" aria-hidden>
               <Trophy size={14} />

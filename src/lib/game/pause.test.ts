@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createLobbyState, reduce } from "./machine.ts";
+import { getLocation, needsStreetView } from "./locations.ts";
+import { canSwapPlace, createLobbyState, reduce } from "./machine.ts";
 import { remainingSeconds } from "./timer.ts";
 import type { MatchState } from "./types.ts";
 
@@ -69,6 +70,39 @@ describe("pause", () => {
     const s = soloRound();
     const spent = s.roundStartedAtMs! + s.durationSec * 1000 + 1;
     assert.equal(reduce(s, { type: "PAUSE", now: spent }).pausedAtMs, undefined);
+  });
+
+  it("keeps the pause when a Street View place is swapped while paused", () => {
+    // A solo round on a Street View-only place, paused (Esc, or the tab hidden).
+    let s = reduce(createLobbyState(), {
+      type: "CREATE_SOLO",
+      playerId: "p1",
+      name: "Ada",
+      seed: 1,
+      now,
+      matchLength: "escape",
+      streetView: true,
+    });
+    assert.ok(needsStreetView(getLocation(s.locationIds[0])!), "seed 1 opens on a Street View-only place");
+    s = reduce(s, { type: "INTRO_DONE", now: now + 8_000 });
+    s = reduce(s, { type: "PAUSE", now: now + 9_000 });
+    // Its panorama search then finds nothing, and a photo place stands in.
+    assert.ok(canSwapPlace(s));
+    s = reduce(s, { type: "SWAP_PLACE", now: now + 60_000 });
+    assert.equal(s.phase, "round_active");
+    assert.equal(needsStreetView(getLocation(s.locationIds[0])!), false);
+    assert.equal(s.pausedAtMs, now + 60_000, "the stand-in's clock ran while the player was away");
+    assert.equal(reduce(s, { type: "TIMEOUT", now: now + 600_000 }), s);
+    // Resume gives the stand-in its whole clock from that moment.
+    s = reduce(s, { type: "RESUME", now: now + 300_000 });
+    assert.equal(s.pausedAtMs, undefined);
+    assert.equal(s.roundStartedAtMs, now + 300_000);
+    // A swap with no pause starts the clock at once, as before.
+    let live = reduce(createLobbyState(), { type: "CREATE_SOLO", playerId: "p1", name: "Ada", seed: 1, now, matchLength: "escape", streetView: true });
+    live = reduce(live, { type: "INTRO_DONE", now: now + 8_000 });
+    live = reduce(live, { type: "SWAP_PLACE", now: now + 9_000 });
+    assert.equal(live.pausedAtMs, undefined);
+    assert.equal(live.roundStartedAtMs, now + 9_000);
   });
 
   it("clears the pause when the next place begins", () => {

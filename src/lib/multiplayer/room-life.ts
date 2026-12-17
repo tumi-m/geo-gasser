@@ -1,0 +1,118 @@
+import type { MatchEvent } from "../game/machine.ts";
+import { isParty } from "../game/rules.ts";
+import type { MatchPhase, MatchState } from "../game/types.ts";
+
+/**
+ * How long a duel guest waits for a host that has dropped off the relay's
+ * roster in the middle of a match (on top of the roster's own 30 s) before
+ * it is told the host has left. It matches the two quiet minutes the relay
+ * keeps a host's room: a phone that slept for a minute comes back to its
+ * match, and a closed tab no longer leaves the guest waiting with no end.
+ */
+export const HOST_GONE_AFTER_MS = 120_000;
+
+const NOT_IN_PLAY: ReadonlySet<MatchPhase> = new Set<MatchPhase>([
+  "lobby",
+  "waiting_for_players",
+  "rematch_pending",
+  "final_reveal",
+  "match_complete",
+]);
+
+/** A match has started and is not over yet. */
+export function inPlay(phase: MatchPhase): boolean {
+  return !NOT_IN_PLAY.has(phase);
+}
+
+/**
+ * Whether a host gives its room up to the peer holding the relay's lease.
+ * The lease opens a room. A host whose tab was frozen for two minutes (a
+ * phone in another app) lost it to the next visitor, which opened a room of
+ * its own under the same code, and the two rooms never met. A room nobody
+ * has played in, holding nobody but its host and perhaps that visitor, has
+ * nothing to keep: it closes and joins the lease holder's. A room with other
+ * guests, or a match under way, keeps its host (players follow their host).
+ */
+export function yieldsRoomTo(
+  state: Pick<MatchState, "hostId" | "phase" | "players">,
+  selfId: string,
+  leaseHolder: string | null | undefined,
+): boolean {
+  if (!leaseHolder || leaseHolder === selfId || state.hostId !== selfId) return false;
+  if (state.phase !== "waiting_for_players") return false;
+  return state.players.every((p) => p.id === selfId || p.id === leaseHolder);
+}
+
+/** A goodbye from `from` is this guest's host leaving. */
+export function isHostGoodbye(
+  state: Pick<MatchState, "hostId">,
+  from: string,
+  selfIsHost: boolean,
+): boolean {
+  return !selfIsHost && Boolean(state.hostId) && state.hostId === from;
+}
+
+/**
+ * What a goodbye changes in this page's game, duel or party alike. A host
+ * gives the leaver's seat back at once: in the lobby nobody can start a match
+ * against an empty chair, and a duel under way is the host's by forfeit. A
+ * guest whose duel host left mid-match has the duel by forfeit in turn:
+ * nothing more will come from that host. A party's guests are only told
+ * (the host runs the party, and it ends with them).
+ */
+export function goodbyeEvent(
+  state: Pick<MatchState, "hostId" | "phase" | "players" | "mode" | "party">,
+  from: string,
+  selfIsHost: boolean,
+  now: number,
+): MatchEvent | null {
+  if (selfIsHost) {
+    return state.players.some((p) => p.id === from) ? { type: "PLAYER_LEAVE", playerId: from, now } : null;
+  }
+  if (!isHostGoodbye(state, from, selfIsHost) || isParty(state) || !inPlay(state.phase)) return null;
+  return { type: "PLAYER_LEAVE", playerId: from, now };
+}
+
+/**
+ * A duel guest's host is off the relay's roster while a match is under way.
+ * The host gives a vanished guest the same treatment (its ghost timer).
+ */
+export function hostMissing(
+  state: Pick<MatchState, "hostId" | "phase" | "mode" | "party">,
+  selfId: string,
+  roster: readonly string[],
+): boolean {
+  if (isParty(state) || !state.hostId || state.hostId === selfId || !inPlay(state.phase)) return false;
+  return !roster.includes(state.hostId);
+}
+
+/** What a guest is told once its host has gone for good. */
+export function hostLeftNotice(hostName: string | undefined, party: boolean): string {
+  return party
+    ? `${hostName ?? "The host"} ended the party.`
+    : `${hostName ?? "Your rival"} left the duel.`;
+}
+
+/**
+ * Where a guest stands with its host. "silent": nothing heard for 10 s.
+ * "away": a duel host off the relay for as long as it keeps a room
+ * (HOST_GONE_AFTER_MS). "gone": the host said goodbye.
+ */
+export type HostContact = "heard" | "silent" | "away" | "gone";
+
+/**
+ * What a guest is shown about its host. A host away that long reads as gone,
+ * with the way out, but only a goodbye ends the match: a host whose phone
+ * slept came back and played on, while the guest had already settled the
+ * duel by forfeit, and one duel ended with two winners.
+ */
+export function hostNotice(
+  contact: HostContact,
+  hostName: string | undefined,
+  party: boolean,
+): { text: string; final: boolean } | null {
+  if (contact === "gone" || contact === "away") return { text: hostLeftNotice(hostName, party), final: true };
+  if (contact === "silent")
+    return { text: `Lost touch with ${hostName ?? "the host"}. Waiting for them to come back…`, final: false };
+  return null;
+}

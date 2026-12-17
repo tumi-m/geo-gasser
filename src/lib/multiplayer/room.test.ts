@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { applyRoomCommand, partyAdvanceMs, roundDeadlineMs, type RoomCommand } from "./room.ts";
+import { applyRoomCommand, partyAdvanceMs, roomSnapshot, roundDeadlineMs, type RoomCommand } from "./room.ts";
 import { createLobbyState, reduce } from "../game/machine.ts";
 
 const now = 5_000_000;
@@ -83,6 +83,8 @@ describe("server-authoritative room", () => {
     s = applyRoomCommand(s, cmd({ t: "leave", playerId: "guest", now: now + 500 }));
     assert.equal(s.phase, "match_complete");
     assert.deepEqual(s.winnerIds, ["host"]);
+    // The results say it was a forfeit, on the server's rooms too.
+    assert.equal(roomSnapshot(s).forfeitBy, "guest");
   });
 
   it("rematch auto-starts when both players are still connected", () => {

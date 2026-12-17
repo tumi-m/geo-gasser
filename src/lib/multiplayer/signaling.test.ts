@@ -191,3 +191,154 @@ test("a host who leaves for good gives the room up at once; a refresh keeps it",
   await post({ op: "leave", room, peer: "p-other", drop: true });
   assert.equal((await poll(room, "p-third")).hostId, "p-late");
 });
+
+test("a host's goodbye takes what it said to the whole room with it; what it said to someone stays", async () => {
+  const room = `test-${crypto.randomUUID()}`;
+  await poll(room, "host");
+  // Alone in its room, the host's heartbeat goes to nobody in particular.
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot" } });
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "bye" } });
+  await post({ op: "mail", room, from: "guest", to: "*", payload: { t: "hello" } });
+  await post({ op: "leave", room, peer: "host", drop: true });
+  // A newcomer no longer reads the departed host's room and waits in it.
+  const late = await poll(room, "late");
+  assert.deepEqual(
+    late.mail.map((m: { from: string }) => m.from),
+    ["guest"],
+  );
+  // The guest it was meant for still hears the goodbye.
+  const guest = await poll(room, "guest");
+  assert.deepEqual(
+    guest.mail.map((m: { payload: { t: string } }) => m.payload.t),
+    ["bye"],
+  );
+});
+
+test("a leaver's goodbye to the whole room outlives its Leave; the rest of its room-wide mail does not", async () => {
+  const room = `test-${crypto.randomUUID()}`;
+  await poll(room, "host");
+  await poll(room, "guest");
+  // The guest's phone sleeps: the host has no pair left, so all it says goes
+  // to the whole room, its goodbye included. Then it leaves for good.
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot" } });
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "bye" } });
+  await post({ op: "leave", room, peer: "host", drop: true });
+  // The guest wakes within the minute and is told.
+  const guest = await poll(room, "guest");
+  assert.deepEqual(
+    guest.mail.map((m: { from: string; payload: { t: string } }) => [m.from, m.payload.t]),
+    [["host", "bye"]],
+  );
+});
+
+/** A page's own requests carry its secret beside its peer id (peer-key.ts). */
+const KEY_HEADER = "x-peer-key";
+const pollAs = (room: string, peer: string, key?: string, extra = "") =>
+  handleSignaling(
+    new Request(`http://localhost/api/rtc?room=${room}&peer=${peer}${extra}`, {
+      headers: key ? { [KEY_HEADER]: key } : {},
+    }),
+  );
+const postAs = (body: object, key?: string) =>
+  handleSignaling(
+    new Request("http://localhost/api/rtc", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(key ? { [KEY_HEADER]: key } : {}) },
+      body: JSON.stringify(body),
+    }),
+  );
+const HOST_KEY = "k-host-0123456789abcdef";
+const GUEST_KEY = "k-guest-0123456789abcdef";
+const THIEF_KEY = "k-thief-0123456789abcdef";
+
+test("a peer id answers only to the page that first polled with it: forged mail, signals, polls and goodbyes are refused", async () => {
+  const room = `auth-${crypto.randomUUID()}`;
+  assert.equal((await pollAs(room, "p-host", HOST_KEY)).status, 200);
+  assert.equal((await pollAs(room, "p-guest", GUEST_KEY)).status, 200);
+  // The outsider knows only the room code, and one poll lists both ids.
+  const seen = await (await pollAs(room, "p-outsider", THIEF_KEY, "&guest=1")).json();
+  assert.equal(seen.hostId, "p-host");
+  const forged = {
+    op: "mail",
+    room,
+    from: "p-host",
+    to: "p-guest",
+    payload: { t: "snapshot", state: { seq: 1_000_000, phase: "match_complete" } },
+  };
+  const offer = { op: "signal", room, from: "p-host", to: "p-guest", kind: "offer", payload: { type: "offer" } };
+  // With a key of its own, or with none (as a page from before keys sends).
+  for (const key of [THIEF_KEY, undefined]) {
+    assert.equal((await postAs(forged, key)).status, 403, "mail in the host's name");
+    assert.equal((await postAs({ ...forged, to: "*" }, key)).status, 403, "a broadcast in the host's name");
+    assert.equal((await postAs(offer, key)).status, 403, "an offer in the host's name");
+    assert.equal((await postAs({ op: "leave", room, peer: "p-guest", drop: true }, key)).status, 403, "the guest's goodbye");
+    assert.equal((await postAs({ op: "leave", room, peer: "p-host" }, key)).status, 403, "the host's refresh");
+    assert.equal((await pollAs(room, "p-host", key)).status, 403, "a poll as the host");
+  }
+  // The guest heard nothing in the host's name, and nobody was taken off the roster.
+  const guest = await (await pollAs(room, "p-guest", GUEST_KEY)).json();
+  assert.deepEqual(guest.mail, []);
+  assert.deepEqual(guest.signals, []);
+  assert.deepEqual(
+    guest.peers.map((p: { id: string }) => p.id),
+    ["p-guest", "p-host", "p-outsider"],
+  );
+  assert.equal(guest.hostId, "p-host");
+  // The real pages still speak for themselves.
+  assert.equal((await postAs({ ...forged, payload: { t: "beat", seq: 1 } }, HOST_KEY)).status, 200);
+  assert.equal((await postAs({ op: "mail", room, from: "p-guest", to: "p-host", payload: { t: "lock" } }, GUEST_KEY)).status, 200);
+  assert.deepEqual(
+    (await (await pollAs(room, "p-guest", GUEST_KEY)).json()).mail.map((m: { from: string; payload: { t: string } }) => [m.from, m.payload.t]),
+    [["p-host", "beat"]],
+  );
+  assert.deepEqual(
+    (await (await pollAs(room, "p-host", HOST_KEY)).json()).mail.map((m: { from: string }) => m.from),
+    ["p-guest"],
+  );
+  // A key that is not one is turned away before anything else.
+  assert.equal((await pollAs(room, "p-new", "short")).status, 400);
+});
+
+test("pages from before keys keep playing, and a reload onto the keyed page takes its id for good", async () => {
+  const room = `legacy-${crypto.randomUUID()}`;
+  // Two pages loaded before the relay asked for keys: nothing they send has one.
+  assert.equal((await pollAs(room, "p-host")).status, 200);
+  assert.equal((await pollAs(room, "p-guest")).status, 200);
+  const hello = { op: "mail", room, from: "p-guest", to: "p-host", payload: { t: "hello" } };
+  assert.equal((await postAs(hello)).status, 200);
+  // The host reloads onto the new version: the same id, now with a key.
+  assert.equal((await pollAs(room, "p-host", HOST_KEY)).status, 200);
+  // From then on nobody speaks for the host without that key.
+  assert.equal((await pollAs(room, "p-host")).status, 403);
+  assert.equal((await postAs({ op: "mail", room, from: "p-host", to: "p-guest", payload: { t: "bye" } })).status, 403);
+  assert.equal((await pollAs(room, "p-host", THIEF_KEY)).status, 403);
+  // The guest, still on the old page, plays on with the reloaded host.
+  assert.equal((await postAs(hello)).status, 200);
+  assert.equal((await postAs({ op: "mail", room, from: "p-host", to: "p-guest", payload: { t: "snapshot" } }, HOST_KEY)).status, 200);
+  const guest = await (await pollAs(room, "p-guest")).json();
+  assert.deepEqual(guest.mail.map((m: { payload: { t: string } }) => m.payload.t), ["snapshot"]);
+  assert.equal((await (await pollAs(room, "p-host", HOST_KEY)).json()).mail.length, 2);
+});
+
+test("an id's key outlives its place on the roster: a host asleep or refreshing is never taken over", async (t) => {
+  let now = 120_000_000;
+  t.mock.method(Date, "now", () => now);
+  const room = `asleep-${crypto.randomUUID()}`;
+  assert.equal((await (await pollAs(room, "p-host", HOST_KEY)).json()).hostId, "p-host");
+  // A refresh takes the host off the roster for a moment.
+  assert.equal((await postAs({ op: "leave", room, peer: "p-host" }, HOST_KEY)).status, 200);
+  assert.equal((await pollAs(room, "p-host", THIEF_KEY)).status, 403);
+  // The host's phone sleeps for ten minutes: off the roster, lease lapsed.
+  now += 10 * 60_000;
+  assert.equal((await pollAs(room, "p-host", THIEF_KEY)).status, 403);
+  assert.equal((await postAs({ op: "mail", room, from: "p-host", to: "*", payload: { t: "snapshot" } }, THIEF_KEY)).status, 403);
+  // It wakes up and has its id, and its room, back.
+  assert.equal((await (await pollAs(room, "p-host", HOST_KEY)).json()).hostId, "p-host");
+  // A goodbye for good keeps the key too: the same page may come back (Back).
+  assert.equal((await postAs({ op: "leave", room, peer: "p-host", drop: true }, HOST_KEY)).status, 200);
+  assert.equal((await pollAs(room, "p-host", THIEF_KEY)).status, 403);
+  assert.equal((await pollAs(room, "p-host", HOST_KEY)).status, 200);
+  // Two quiet hours on, nobody follows the id any more and it is free again.
+  now += 2 * 60 * 60 * 1000 + 1;
+  assert.equal((await pollAs(room, "p-host", THIEF_KEY)).status, 200);
+});
