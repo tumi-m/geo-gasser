@@ -324,3 +324,27 @@ Rules this repo has already paid for:
   photo lift a place off that list. They passed until the first replacement
   shipped, then failed on a place that was right to play. A test of a rule
   calls the function the game calls.
+- **Reduce motion removes a delayed entrance, it does not shorten it.** The
+  global rule cuts durations to almost nothing but keeps delays, so a
+  staggered item with backwards fill stays invisible through its delay.
+  Staggered entrances get `animation: none` under reduced motion.
+- **Mono loads after Classic with the same specificity.** A Classic media
+  query that adjusts a shared component is silently undone by Mono's base
+  rule. Use a stronger selector so the override holds in both looks.
+- **Measure overflow against `visualViewport.width` on phones.** An
+  overflowing child widens the layout viewport, so `scrollWidth -
+  innerWidth` reads 0 while the page is visibly zoomed out.
+- **A ticking number stays out of `aria-live`.** Keep the announced status
+  and the seconds in separate spans, with the seconds `aria-hidden`.
+- **A screen-wide key shortcut skips focused buttons.** Enter on any button
+  also locked the guess until the shortcut checked the focus.
+- **Hover tints need `@media (hover: hover)`.** Touch screens keep hover
+  after a tap, and the tint sticks.
+- **Hiding a control on one layout needs a way back on every variant.**
+  Moving the Explore toggle onto the photo left cosmos rounds, which have no
+  thumb bar, with no way back on phones until it was caught.
+- **A celebration follows who won, not only what was beaten.** A personal
+  best set while losing a duel threw the winner's confetti over "Defeat".
+  The rule lives in `resultFanfare`, which the screen and its test share.
+- **Read the previous best before the match is recorded,** or the results
+  screen compares the run with itself.
