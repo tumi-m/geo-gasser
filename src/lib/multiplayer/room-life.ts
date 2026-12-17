@@ -5,9 +5,9 @@ import type { MatchPhase, MatchState } from "../game/types.ts";
 /**
  * How long a duel guest waits for a host that has dropped off the relay's
  * roster in the middle of a match (on top of the roster's own 30 s) before
- * the duel is over. It matches the two quiet minutes the relay keeps a
- * host's room: a phone that slept for a minute comes back to its match, and
- * a closed tab no longer leaves the guest on a round that never ends.
+ * it is told the host has left. It matches the two quiet minutes the relay
+ * keeps a host's room: a phone that slept for a minute comes back to its
+ * match, and a closed tab no longer leaves the guest waiting with no end.
  */
 export const HOST_GONE_AFTER_MS = 120_000;
 
@@ -91,4 +91,28 @@ export function hostLeftNotice(hostName: string | undefined, party: boolean): st
   return party
     ? `${hostName ?? "The host"} ended the party.`
     : `${hostName ?? "Your rival"} left the duel.`;
+}
+
+/**
+ * Where a guest stands with its host. "silent": nothing heard for 10 s.
+ * "away": a duel host off the relay for as long as it keeps a room
+ * (HOST_GONE_AFTER_MS). "gone": the host said goodbye.
+ */
+export type HostContact = "heard" | "silent" | "away" | "gone";
+
+/**
+ * What a guest is shown about its host. A host away that long reads as gone,
+ * with the way out, but only a goodbye ends the match: a host whose phone
+ * slept came back and played on, while the guest had already settled the
+ * duel by forfeit, and one duel ended with two winners.
+ */
+export function hostNotice(
+  contact: HostContact,
+  hostName: string | undefined,
+  party: boolean,
+): { text: string; final: boolean } | null {
+  if (contact === "gone" || contact === "away") return { text: hostLeftNotice(hostName, party), final: true };
+  if (contact === "silent")
+    return { text: `Lost touch with ${hostName ?? "the host"}. Waiting for them to come back…`, final: false };
+  return null;
 }

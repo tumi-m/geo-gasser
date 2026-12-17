@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { loadFollowedHost, saveFollowedHost } from "./follow.ts";
-import { P2PRoom } from "./p2p.ts";
+import { P2PRoom, type P2PRoomOptions } from "./p2p.ts";
 import { newPeerKey, PEER_KEY_HEADER } from "./peer-key.ts";
 import { handleSignaling } from "./signaling.server.ts";
 
@@ -123,7 +123,7 @@ function relayRooms(t: TestContext, start: number) {
     clock,
     roomName,
     seen,
-    make(selfId: string) {
+    make(selfId: string, onMessage?: P2PRoomOptions["onMessage"]) {
       const r = new P2PRoom({
         room: roomName,
         selfId,
@@ -131,6 +131,7 @@ function relayRooms(t: TestContext, start: number) {
         star: true,
         iceServers: [],
         onRoomHost: (id) => (seen[selfId] = id),
+        onMessage,
       });
       rooms.push(r);
       return r;
@@ -210,6 +211,32 @@ test("leaving for good stops the room's polling first, so the room given up stay
   hold(false);
   await Promise.all([onTheWire, goodbye]);
   assert.equal(await lease(), undefined, "the room is free for the next visitor");
+});
+
+test("a host's goodbye reaches a guest that was briefly off the relay, though the host left for good", async (t) => {
+  const { clock, make, poll } = relayRooms(t, 97_000_000);
+  const heard: Array<[string, unknown]> = [];
+  const host = make("p-host");
+  const guest = make("p-guest", (from, data) => heard.push([from, data]));
+  host.setHub("p-host");
+  guest.setHub("p-host");
+  await poll(host);
+  await poll(guest);
+  await poll(host);
+  assert.deepEqual(host.peerList().map((p) => p.id), ["p-guest"]);
+  // The guest's phone sleeps past the roster's 30 s: the host's pair to it goes.
+  clock.now += 35_000;
+  await poll(host);
+  assert.deepEqual(host.peerList().map((p) => p.id), []);
+  // The host leaves (match-app's leaveTo): its goodbye, then Leave a moment later.
+  host.send({ t: "bye" });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  clock.now += 150;
+  await host.leaveForGood();
+  // The guest wakes within the minute and is told.
+  clock.now += 10_000;
+  await poll(guest);
+  assert.deepEqual(heard, [["p-host", { t: "bye" }]]);
 });
 
 test("a room sends its key with every request, and nobody else can speak as its peer", async (t) => {

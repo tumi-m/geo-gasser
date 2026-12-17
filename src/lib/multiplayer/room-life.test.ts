@@ -3,7 +3,14 @@ import { test } from "node:test";
 import { createLobbyState, reduce, toPublicSnapshot } from "../game/machine.ts";
 import type { MatchState } from "../game/types.ts";
 import { handleSignaling } from "./signaling.server.ts";
-import { goodbyeEvent, hostLeftNotice, hostMissing, isHostGoodbye, yieldsRoomTo } from "./room-life.ts";
+import {
+  goodbyeEvent,
+  hostLeftNotice,
+  hostMissing,
+  hostNotice,
+  isHostGoodbye,
+  yieldsRoomTo,
+} from "./room-life.ts";
 import { mergeHostSnapshot } from "./sync.ts";
 
 const now = 1_000_000;
@@ -117,4 +124,34 @@ test("a guest is told who left, in the words of its room", () => {
   assert.equal(hostLeftNotice("Hosty", true), "Hosty ended the party.");
   assert.equal(hostLeftNotice(undefined, true), "The host ended the party.");
   assert.equal(hostLeftNotice(undefined, false), "Your rival left the duel.");
+});
+
+test("a duel host away past the wait is shown as gone, but the match stays the host's to finish", () => {
+  assert.deepEqual(hostNotice("away", "Hosty", false), { text: "Hosty left the duel.", final: true });
+  assert.deepEqual(hostNotice("gone", "Hosty", false), { text: "Hosty left the duel.", final: true });
+  assert.deepEqual(hostNotice("gone", "Hosty", true), { text: "Hosty ended the party.", final: true });
+  assert.deepEqual(hostNotice("silent", "Hosty", false), {
+    text: "Lost touch with Hosty. Waiting for them to come back…",
+    final: false,
+  });
+  assert.equal(hostNotice("heard", "Hosty", false), null);
+  // The host's phone slept past the wait and wakes up: its next snapshot
+  // carries the guest's copy on, which nothing settled meanwhile.
+  const live = started(join(room(), "p-guest"));
+  const mine = asGuest(live, "p-guest");
+  const later = reduce(live, { type: "PLACE_PIN", playerId: "p-host", guess: { latitude: 1, longitude: 2 }, now });
+  const resumed = mergeHostSnapshot(mine, toPublicSnapshot(later), "p-guest");
+  assert.equal(resumed.phase, later.phase);
+  assert.equal(resumed.seq, later.seq);
+  assert.deepEqual(resumed.winnerIds, []);
+});
+
+test("a host's goodbye that outlives its room means nothing to a page that follows nobody", () => {
+  // The relay keeps a leaver's goodbye to the whole room for a minute; the
+  // next visitor to the code reads it before it has a room of its own.
+  const fresh = createLobbyState();
+  assert.equal(isHostGoodbye(fresh, "p-old-host", false), false);
+  assert.equal(goodbyeEvent(fresh, "p-old-host", false, now), null);
+  // Nor to the visitor once it hosts a room of its own.
+  assert.equal(goodbyeEvent(room(false, "p-visitor"), "p-old-host", true, now), null);
 });

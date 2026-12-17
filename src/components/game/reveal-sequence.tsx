@@ -3,6 +3,7 @@ import {
   BADGE_COPY,
   formatMiss,
   revealHeadline,
+  verdictFirstId,
   type PlayerState,
   type RoundScore,
 } from "@/lib/game";
@@ -204,7 +205,7 @@ export function RevealOverlay({
           {board ?? (
             <RoundVerdictCard
               players={opponent ? [you, opponent] : [you]}
-              selfId={you.id}
+              selfId={verdictFirstId(you.id, opponent?.id, Boolean(whose))}
               markSelf={markSelf}
               showMiss={Boolean(whose)}
               reducedMotion={reducedMotion}

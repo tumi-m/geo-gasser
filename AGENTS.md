@@ -324,3 +324,24 @@ Rules this repo has already paid for:
   photo lift a place off that list. They passed until the first replacement
   shipped, then failed on a place that was right to play. A test of a rule
   calls the function the game calls.
+- **A reloaded page knows nothing until something tells it.** Who the host
+  is, and whether this match was already recorded, live in sessionStorage
+  too; otherwise the first request after a reload behaves like a stranger's.
+- **Stop the loop before saying goodbye.** A goodbye sent while a poll timer
+  is armed, or a poll is on the wire, can be undone by that poll.
+- **Only a goodbye ends a match.** A guest that settled a duel by forfeit
+  when its host went quiet gave one duel two winners once the host's phone
+  woke. Silence earns a notice and a way out, never a result.
+- **A peer id is not a credential.** Ids are listed in every poll, so the
+  relay ties each id to the first secret it hears, for as long as anyone may
+  still follow it.
+- **Who holds the phone is not who owns the device.** In pass and play the
+  active seat changes; anything per-device (stats, records, career) asks the
+  owner's seat or records nothing.
+- **One component shared by two seats is reset or keyed per seat.** The map,
+  photo, panorama, Street View and cosmos ruler each carried player one's
+  view to player two.
+- **A key that opens a dialog is still being handled when it appears.**
+  Focus the dialog, not its button, or the same Enter presses it.
+- **A result stores its cause.** A forfeit looked like a player who left the
+  results screen until `forfeitBy` was recorded where it happens.

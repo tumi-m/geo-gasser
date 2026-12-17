@@ -4,9 +4,11 @@ import {
   BIND_PEER_KEY_SQL,
   CLAIM_HOST_SQL,
   CURRENT_HOST_SQL,
+  DROP_LEAVER_MAIL_SQL,
   HOST_TABLE_SQL,
   PEER_KEY_HELD_SQL,
   PEER_KEY_TABLE_SQL,
+  SIGNAL_TABLE_SQL,
 } from "./room-host.ts";
 import { PEER_KEY_HEADER, PEER_KEY_PATTERN } from "./peer-key.ts";
 import type { PeerRow, RtcPollResponse, SignalRow } from "./p2p";
@@ -31,8 +33,10 @@ const signalSchema = z.object({
  *
  * What the leaver said to the whole room goes too: a host alone in its room
  * says it to nobody in particular, and the next visitor read that room and
- * waited in it for a host who had gone. A goodbye meant for someone (a host
- * ending a party with guests in it) is addressed to them and stays.
+ * waited in it for a host who had gone. Its goodbye stays, addressed or not.
+ * A host whose guests were briefly off the relay (phones asleep) has no pair
+ * to send it down, so it goes to the whole room, and a guest waking within
+ * the minute must still hear it. A page that follows nobody ignores it.
  */
 const leaveSchema = z.object({ op: z.literal("leave"), room: ID, peer: ID, drop: z.boolean().optional() });
 const mailSchema = z.object({
@@ -86,6 +90,15 @@ const mem = globalThis as typeof globalThis & {
 function store() {
   mem.__atlasRtc__ ??= { peers: new Map(), signals: [], seq: 1 };
   return mem.__atlasRtc__;
+}
+
+/** What a deliberate goodbye sweeps from the mailbox (DROP_LEAVER_MAIL_SQL in Postgres). */
+function sweptOnLeave(sig: MemSignal, room: string, peer: string): boolean {
+  if (sig.room !== room) return false;
+  if (sig.to === peer) return true;
+  const goodbye =
+    typeof sig.payload === "object" && sig.payload !== null && (sig.payload as { t?: unknown }).t === "bye";
+  return sig.from === peer && sig.to === "*" && !goodbye;
 }
 
 const roomHosts = globalThis as typeof globalThis & {
@@ -270,9 +283,7 @@ async function handlePost(request: Request, keyHash: string | undefined): Promis
     s.peers.delete(`${msg.room}:${msg.peer}`);
     if (msg.drop) {
       for (let i = s.signals.length - 1; i >= 0; i--) {
-        const sig = s.signals[i];
-        if (sig.room === msg.room && (sig.to === msg.peer || (sig.from === msg.peer && sig.to === "*")))
-          s.signals.splice(i, 1);
+        if (sweptOnLeave(s.signals[i], msg.room, msg.peer)) s.signals.splice(i, 1);
       }
       // A host who leaves for good gives the room up with it: the next
       // arrival opens a new one at once instead of dialling a hub that is gone.
@@ -291,12 +302,7 @@ function ensureTables(sql: import("../../server/room-sql.ts").Sql): Promise<void
        room TEXT NOT NULL, peer_id TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
        last_seen TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (room, peer_id))`,
     );
-    await sql.query(
-      `CREATE TABLE IF NOT EXISTS webrtc_signals (
-       id BIGSERIAL PRIMARY KEY, room TEXT NOT NULL, to_peer TEXT NOT NULL,
-       from_peer TEXT NOT NULL, kind TEXT NOT NULL, payload JSONB NOT NULL,
-       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
-    );
+    await sql.query(SIGNAL_TABLE_SQL);
     await sql.query(HOST_TABLE_SQL);
     await sql.query(PEER_KEY_TABLE_SQL);
     await sql.query(
@@ -388,10 +394,7 @@ async function sqlPost(msg: PostMessage, keyHash: string | undefined): Promise<R
     // A deliberate goodbye drops what was waiting for the leaver (leaveSchema),
     // and the room with it when the leaver was its host.
     if (msg.drop) {
-      await sql.query(
-        `DELETE FROM webrtc_signals WHERE room = $1 AND (to_peer = $2 OR (from_peer = $2 AND to_peer = '*'))`,
-        [msg.room, msg.peer],
-      );
+      await sql.query(DROP_LEAVER_MAIL_SQL, [msg.room, msg.peer]);
       await sql.query(`DELETE FROM webrtc_room_hosts WHERE room = $1 AND peer_id = $2`, [msg.room, msg.peer]);
     }
   }

@@ -5,9 +5,11 @@ import {
   BIND_PEER_KEY_SQL,
   CLAIM_HOST_SQL,
   CURRENT_HOST_SQL,
+  DROP_LEAVER_MAIL_SQL,
   HOST_TABLE_SQL,
   PEER_KEY_HELD_SQL,
   PEER_KEY_TABLE_SQL,
+  SIGNAL_TABLE_SQL,
 } from "./room-host.ts";
 
 test("Postgres host claim is atomic, preserves refresh ownership and recovers expired rooms", async () => {
@@ -79,6 +81,42 @@ test("Postgres ties a peer id to the first key it hears, refuses any other, and 
     assert.equal(await bind("p-host", owner), false);
     const rows = await db.query("SELECT * FROM webrtc_peer_keys");
     assert.equal(rows.rows.length, 1);
+  } finally {
+    await db.close();
+  }
+});
+
+test("Postgres: a deliberate goodbye sweeps the leaver's mail but keeps its goodbye to the whole room", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(SIGNAL_TABLE_SQL);
+    const mail = (from: string, to: string, payload: unknown, room = "ROOM29") =>
+      db.query(`INSERT INTO webrtc_signals (room, to_peer, from_peer, kind, payload) VALUES ($1,$2,$3,'mail',$4)`, [
+        room,
+        to,
+        from,
+        JSON.stringify(payload),
+      ]);
+    await mail("guest", "host", { t: "hello" });
+    await mail("host", "*", { t: "snapshot" });
+    await mail("host", "*", "not an object");
+    await mail("host", "*", { t: "bye" });
+    await mail("host", "guest", { t: "bye" });
+    await mail("guest", "*", { t: "hello" });
+    await mail("host", "*", { t: "snapshot" }, "ROOM30");
+    await db.query(DROP_LEAVER_MAIL_SQL, ["ROOM29", "host"]);
+    const left = await db.query<{ room: string; from_peer: string; to_peer: string; t: string | null }>(
+      `SELECT room, from_peer, to_peer, payload->>'t' AS t FROM webrtc_signals ORDER BY id`,
+    );
+    assert.deepEqual(
+      left.rows.map((r) => [r.room, r.from_peer, r.to_peer, r.t]),
+      [
+        ["ROOM29", "host", "*", "bye"],
+        ["ROOM29", "host", "guest", "bye"],
+        ["ROOM29", "guest", "*", "hello"],
+        ["ROOM30", "host", "*", "snapshot"],
+      ],
+    );
   } finally {
     await db.close();
   }

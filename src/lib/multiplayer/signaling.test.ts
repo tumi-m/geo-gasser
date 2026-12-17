@@ -214,6 +214,23 @@ test("a host's goodbye takes what it said to the whole room with it; what it sai
   );
 });
 
+test("a leaver's goodbye to the whole room outlives its Leave; the rest of its room-wide mail does not", async () => {
+  const room = `test-${crypto.randomUUID()}`;
+  await poll(room, "host");
+  await poll(room, "guest");
+  // The guest's phone sleeps: the host has no pair left, so all it says goes
+  // to the whole room, its goodbye included. Then it leaves for good.
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot" } });
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "bye" } });
+  await post({ op: "leave", room, peer: "host", drop: true });
+  // The guest wakes within the minute and is told.
+  const guest = await poll(room, "guest");
+  assert.deepEqual(
+    guest.mail.map((m: { from: string; payload: { t: string } }) => [m.from, m.payload.t]),
+    [["host", "bye"]],
+  );
+});
+
 /** A page's own requests carry its secret beside its peer id (peer-key.ts). */
 const KEY_HEADER = "x-peer-key";
 const pollAs = (room: string, peer: string, key?: string, extra = "") =>

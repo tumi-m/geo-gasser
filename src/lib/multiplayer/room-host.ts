@@ -40,3 +40,17 @@ export const BIND_PEER_KEY_SQL = `INSERT INTO webrtc_peer_keys (room, peer_id, k
 /** Whether a key holds the id: a request without one may not speak for it. */
 export const PEER_KEY_HELD_SQL = `SELECT 1 AS held FROM webrtc_peer_keys
      WHERE room = $1 AND peer_id = $2 AND last_seen > now() - interval '2 hours'`;
+
+/** The relay's mailbox: WebRTC signals and game mail, read in `id` order. */
+export const SIGNAL_TABLE_SQL = `CREATE TABLE IF NOT EXISTS webrtc_signals (
+       id BIGSERIAL PRIMARY KEY, room TEXT NOT NULL, to_peer TEXT NOT NULL,
+       from_peer TEXT NOT NULL, kind TEXT NOT NULL, payload JSONB NOT NULL,
+       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+
+/**
+ * What a deliberate goodbye sweeps from the mailbox (signaling.server.ts,
+ * leaveSchema, says why): all that waits for the leaver, and all it said to
+ * the whole room except the goodbye itself.
+ */
+export const DROP_LEAVER_MAIL_SQL = `DELETE FROM webrtc_signals WHERE room = $1 AND (to_peer = $2
+     OR (from_peer = $2 AND to_peer = '*' AND payload->>'t' IS DISTINCT FROM 'bye'))`;

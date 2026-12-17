@@ -88,6 +88,7 @@ import {
   HOST_GONE_AFTER_MS,
   hostLeftNotice,
   hostMissing,
+  hostNotice,
   isHostGoodbye,
   yieldsRoomTo,
 } from "@/lib/multiplayer/room-life";
@@ -556,6 +557,9 @@ export function MatchApp({
   // dropped even before the next render.
   const [hostGone, setHostGone] = useState(false);
   const hostGoneRef = useRef(false);
+  // A duel host off the relay for as long as it keeps a room: shown as gone,
+  // but nothing is settled (the hostAway timer below says why).
+  const [hostOverdue, setHostOverdue] = useState(false);
   const hostLeft = useCallback(() => {
     hostGoneRef.current = true;
     setHostGone(true);
@@ -775,11 +779,11 @@ export function MatchApp({
   // What a guest is told when the host has gone: on every screen of the
   // room, the waiting room and the results included, not only mid-round.
   const hostName = state.players.find((p) => p.id === state.hostId)?.name;
-  const hostNotice = hostGone
-    ? hostLeftNotice(hostName, party || isParty(state))
-    : hostSilent
-      ? `Lost touch with ${hostName ?? "the host"}. Waiting for them to come back…`
-      : null;
+  const hostWord = hostNotice(
+    hostGone ? "gone" : hostOverdue ? "away" : hostSilent ? "silent" : "heard",
+    hostName,
+    party || isParty(state),
+  );
 
   useEffect(() => {
     if (mode !== "duel" || duelKind !== "online" || serverMode) return;
@@ -891,7 +895,11 @@ export function MatchApp({
 
   // The guest's side of the same rule: a duel host gone from the roster
   // and silent mid-match (a closed tab says no goodbye) is waited for as long
-  // as the relay keeps its room, then has left. Until then "Lost touch…" shows.
+  // as the relay keeps its room, then shown as gone, with the way out. Until
+  // then "Lost touch…" shows. Only a goodbye settles the duel: a host whose
+  // phone slept longer than that comes back and plays on, and a forfeit
+  // recorded here gave one duel two winners. Its next snapshot is taken as
+  // usual and the match carries on.
   const hostAway =
     mode === "duel" &&
     duelKind === "online" &&
@@ -902,14 +910,12 @@ export function MatchApp({
     hostMissing(state, selfId, p2pPeers.map((peer) => peer.id));
   useEffect(() => {
     if (!hostAway) return;
-    const id = window.setTimeout(() => {
-      const current = stateRef.current;
-      hostLeft();
-      const event = goodbyeEvent(current, current.hostId, false, Date.now());
-      if (event) dispatch(event);
-    }, HOST_GONE_AFTER_MS);
-    return () => window.clearTimeout(id);
-  }, [hostAway, hostLeft, dispatch]);
+    const id = window.setTimeout(() => setHostOverdue(true), HOST_GONE_AFTER_MS);
+    return () => {
+      window.clearTimeout(id);
+      setHostOverdue(false);
+    };
+  }, [hostAway]);
 
   const grokTimer = useRef(0);
   /** How long Grok meant to think this question (it is scored on this). */
@@ -1012,9 +1018,13 @@ export function MatchApp({
   const streetAvailable = Boolean(streetTarget) && !streetFailed;
   const showStreet = streetAvailable && (streetOnly || viewSource === "street");
   const streetStill = streetOnly && viewSource === "photo";
+  // Pass and play shows one photo, panorama, Street View and cosmos ruler to
+  // two seats. Keyed per seat, player two's opens fresh, on the photo side,
+  // not where player one zoomed or walked to.
+  const seatKey = duelKind === "hotseat" ? `:${state.activeSeatId ?? ""}` : "";
   useEffect(() => {
     setViewSource("photo");
-  }, [scene?.src]);
+  }, [scene?.src, seatKey]);
   // Why the Street View side can't be pressed yet, if it can't.
   const streetWhy = streetReady
     ? null
@@ -1126,9 +1136,6 @@ export function MatchApp({
     duelKind === "hotseat"
       ? (state.players.find((p) => p.id === state.activeSeatId) ?? state.players[0])
       : (state.players.find((p) => p.id === selfId) ?? state.players[0]);
-  // Pass and play shows one photo, panorama and cosmos ruler to two seats.
-  // Keyed per seat, player two's opens fresh, not on player one's zoom.
-  const seatKey = duelKind === "hotseat" ? `:${state.activeSeatId ?? ""}` : "";
   // A party is many players in one room: screens show a table, not a rival.
   const partyOn = isParty(state);
   const opponent = partyOn ? undefined : state.players.find((p) => p.id !== you?.id);
@@ -1800,7 +1807,7 @@ export function MatchApp({
         roomCode={roomCode}
         onHome={quit}
         onOwn={() => leaveTo(isParty(state) ? "/party" : "/duel")}
-        notice={hostNotice ? { text: hostNotice, final: hostGone } : null}
+        notice={hostWord}
       />
     );
   }
@@ -1821,7 +1828,7 @@ export function MatchApp({
         roomCode={roomCode}
         isHost={Boolean(state.hostId) && state.hostId === selfId}
         status={(serverMode ? null : p2pError) ?? (online ? (state.players.length ? null : "Joining the room…") : "Connecting…")}
-        notice={hostNotice ? { text: hostNotice, final: hostGone } : null}
+        notice={hostWord}
         reducedMotion={settings.reducedMotion}
         onStart={() => {
           audio.unlock();
@@ -1978,9 +1985,9 @@ export function MatchApp({
           </p>
           {/* A guest whose host has gone quiet is told so here too, not left
               reading "waiting for the host to start" for good. */}
-          {!hostRef.current && !serverMode && hostNotice ? (
+          {!hostRef.current && !serverMode && hostWord ? (
             <p role="status" className="mt-6 text-center text-sm text-fg">
-              {hostNotice}
+              {hostWord.text}
             </p>
           ) : (
             !hostRef.current &&
@@ -2291,7 +2298,7 @@ export function MatchApp({
               the player walked to. */}
           {!cosmic && streetAvailable && streetTarget && (
             <StreetViewScene
-              key={`${streetTarget.latitude},${streetTarget.longitude}`}
+              key={`${streetTarget.latitude},${streetTarget.longitude}${seatKey}`}
               target={streetTarget}
               wide={streetOnly}
               hidden={!showStreet}
@@ -2846,9 +2853,9 @@ export function MatchApp({
           {connectionNotice}
         </p>
       )}
-      {hostNotice && (
-        <div role="status" className={cn("host-silent", hostGone && "is-final")}>
-          <p>{hostNotice}</p>
+      {hostWord && (
+        <div role="status" className={cn("host-silent", hostWord.final && "is-final")}>
+          <p>{hostWord.text}</p>
           <button type="button" onClick={quit}>
             {partyOn ? "Leave party" : "Leave match"}
           </button>

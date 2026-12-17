@@ -62,6 +62,17 @@ export function roundVerdict(players: readonly PlayerState[], selfId?: string): 
   };
 }
 
+/**
+ * Whose row the round's verdict lists first. Online each player reads their
+ * own on top. In pass and play the card's large figures already belong to
+ * the player holding the phone, so the other player's row leads: on a phone
+ * it sat under the card's fold, and player one's distance showed nowhere
+ * without a scroll.
+ */
+export function verdictFirstId(youId: string, otherId: string | undefined, passAndPlay: boolean): string {
+  return passAndPlay && otherId ? otherId : youId;
+}
+
 /** A round's distance as the reveal writes it, or "No pin". */
 export function missLabel(score: Pick<RoundScore, "distanceKm" | "decades">): string {
   return Number.isFinite(score.distanceKm) ? formatMiss(score) : "No pin";

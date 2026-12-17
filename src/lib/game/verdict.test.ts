@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PlayerState, RoundScore } from "./types.ts";
 import { createLobbyState, reduce } from "./machine.ts";
-import { revealHeadline, roundVerdict } from "./verdict.ts";
+import { revealHeadline, roundVerdict, verdictFirstId } from "./verdict.ts";
 
 const score = (roundScore: number) => ({ roundScore }) as RoundScore;
 const player = (id: string, name: string, total: number, round?: number): PlayerState => ({
@@ -98,6 +98,19 @@ describe("pass and play reveal", () => {
     assert.equal(alice.miss, "0 m");
     assert.match(bob.miss!, /^[\d,]+ km$/);
     assert.notEqual(bob.miss, alice.miss);
+  });
+
+  it("lists player one's row first: the card's large figures are already player two's", () => {
+    const s = revealed();
+    const v = roundVerdict(s.players, verdictFirstId(s.activeSeatId!, "alice", true));
+    assert.deepEqual(
+      v.rows.map((r) => r.name),
+      ["Alice", "Bob"],
+    );
+    assert.equal(v.rows[0].miss, "0 m");
+    // Online each player reads their own row on top, and a solo card has one row.
+    assert.equal(verdictFirstId("a", "b", false), "a");
+    assert.equal(verdictFirstId("a", undefined, true), "a");
   });
 
   it("names whose result the card shows", () => {

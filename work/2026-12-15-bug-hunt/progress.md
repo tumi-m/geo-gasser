@@ -51,3 +51,30 @@ by re-running the reviewer's own probe, and by a test where one fits.
   (the lock stamp's caption over a bright photo in Classic, a roll-call
   name at 320 in Mono). They depend on the photo and the moment sampled,
   so they are not from this round; they go to the UI work.
+
+## Round 2 (online rooms, the relay, pass and play, solo)
+
+Fifteen reports confirmed and fixed, then four more from the review of
+those fixes. Each was checked by the reviewer's probe, and by a test where
+one fits.
+
+- **Frozen host in a duel** (`host-frozen-verify.mjs`, host page frozen
+  160 s mid-match, then thawed): before the repair the guest's give-up
+  timer ended the duel on its own, so the guest's screen said "Hosty left
+  the match · Guesty wins by forfeit" while the host's said "Hosty won by
+  2 points", and both stores counted a win. After it, the guest is told the
+  host is away and keeps waiting; when the host comes back the match goes
+  on, and both screens show the same result (host 2–0; host 1 played, 1
+  won, 150 XP; guest 1 played, 0 won, 50 XP). Only a goodbye from the host
+  ends a match now.
+- One early run of that probe showed the guest's round counter go back to
+  round 1 for a moment. It came while files in that tree were being edited
+  under the dev server, and a second full run on the same code stayed on
+  round 2 the whole time, so it is not counted as a fault of the fix.
+- **Lone host's goodbye**: the leave sweep kept the host's own room-wide
+  goodbye in memory and in SQL (signaling.test covers both).
+- **Pass and play**: Street View is reset when the seat changes, and the
+  reveal lists the other player's row first, so on a phone player one's
+  distance is no longer under the card's fold.
+- Gates on the final code: 407 tests pass; typecheck, worker typecheck,
+  lint and build clean; smoke 9 of 9.
