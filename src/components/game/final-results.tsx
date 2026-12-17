@@ -22,6 +22,7 @@ import {
   START_HEALTH,
   streakCount,
   placeCity,
+  resultFanfare,
   type CareerAward,
   type GeoLocation,
   type MatchState,
@@ -154,10 +155,14 @@ export function FinalResults({
   const winnerName = youWin ? you?.name : other?.name;
   // A duel's winner wears the crown, whoever it is.
   const crowned = (duel || party) && !shared;
-  // Confetti when this screen has news worth it: you won the duel (or, in
-  // pass-and-play, someone at this device did), or you set a new best.
-  const fanfare =
-    !reducedMotion && ((crowned && (youWin || state.duelKind === "hotseat")) || beatBest != null);
+  // Confetti for a win or a new best, never over a lost duel or party.
+  const fanfare = resultFanfare({
+    crowned,
+    youWin,
+    hotseat: state.duelKind === "hotseat",
+    beatBest,
+    reducedMotion: Boolean(reducedMotion),
+  });
   const winColour =
     crowned && state.winnerIds[0] === state.players[1]?.id
       ? "var(--color-rival)"

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { bestLine, headToHeadShare, nextGoal, placesWon, soloRating } from "./results-copy.ts";
+import { bestLine, headToHeadShare, nextGoal, placesWon, resultFanfare, soloRating } from "./results-copy.ts";
 import type { RoundRecord, RoundScore } from "./types.ts";
 
 const n = (v: number) => v.toLocaleString();
@@ -108,5 +108,27 @@ describe("head to head share", () => {
     assert.equal(headToHeadShare(3000, 1000), 0.75);
     assert.equal(headToHeadShare(0, 0), 0.5);
     assert.equal(headToHeadShare(0, 10), 0);
+  });
+});
+
+describe("resultFanfare", () => {
+  const base = { crowned: true, youWin: true, hotseat: false, beatBest: null, reducedMotion: false };
+  it("cheers a duel you won", () => {
+    assert.equal(resultFanfare(base), true);
+  });
+  it("throws no confetti over a duel or party you lost, even with a new best", () => {
+    assert.equal(resultFanfare({ ...base, youWin: false }), false);
+    assert.equal(resultFanfare({ ...base, youWin: false, beatBest: 40 }), false);
+  });
+  it("cheers either winner in pass and play", () => {
+    assert.equal(resultFanfare({ ...base, youWin: false, hotseat: true }), true);
+  });
+  it("cheers a new best in solo and nothing else there", () => {
+    const solo = { ...base, crowned: false, youWin: true };
+    assert.equal(resultFanfare({ ...solo, beatBest: 12000 }), true);
+    assert.equal(resultFanfare(solo), false);
+  });
+  it("stays still with reduced motion", () => {
+    assert.equal(resultFanfare({ ...base, reducedMotion: true }), false);
   });
 });

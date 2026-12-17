@@ -126,3 +126,25 @@ export function headToHeadShare(you: number, rival: number): number {
   const sum = Math.max(0, you) + Math.max(0, rival);
   return sum > 0 ? Math.max(0, you) / sum : 0.5;
 }
+
+export interface FanfareFacts {
+  /** A duel or party with one winner (the winner wears the crown). */
+  crowned: boolean;
+  youWin: boolean;
+  /** Pass and play: every player sits at this device, so any win is cheered. */
+  hotseat: boolean;
+  /** The best this match beat, if it set a new one. */
+  beatBest: number | null | undefined;
+  reducedMotion: boolean;
+}
+
+/**
+ * Whether the results screen throws confetti: a win, or a new best. A duel or
+ * party you lost gets none, new best or not, because confetti in the winner's
+ * colour over "Defeat" reads as their celebration.
+ */
+export function resultFanfare({ crowned, youWin, hotseat, beatBest, reducedMotion }: FanfareFacts): boolean {
+  if (reducedMotion) return false;
+  if (crowned && !youWin && !hotseat) return false;
+  return (crowned && (youWin || hotseat)) || beatBest != null;
+}
