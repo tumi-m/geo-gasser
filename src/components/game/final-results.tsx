@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { House, RotateCcw, Target, Trophy } from "lucide-react";
 import {
   bestLine,
+  duelMarginLine,
   forfeitNote,
   formatDistance,
   formatMiss,
@@ -159,6 +160,7 @@ export function FinalResults({
   const winnerName = youWin ? you?.name : other?.name;
   // A rival who left hands over the match whatever the points say.
   const forfeit = forfeitNote(state);
+  const marginLine = duelMarginLine({ forfeit, winnerName, delta, shared });
   // A duel's winner wears the crown, whoever it is.
   const crowned = (duel || party) && !shared;
   // Confetti for a win or a new best, never over a lost duel or party.
@@ -339,11 +341,7 @@ export function FinalResults({
               markSelf={!hotseat}
               reduced={Boolean(reducedMotion)}
             />
-            {delta > 0 && !shared ? (
-              <p className="mt-3 text-center text-sm text-muted">
-                {winnerName} won by {delta.toLocaleString()} {delta === 1 ? "point" : "points"}
-              </p>
-            ) : null}
+            {marginLine ? <p className="mt-3 text-center text-sm text-muted">{marginLine}</p> : null}
           </>
         ) : duel ? (
           <div className="atlas-rise atlas-rise-2 mt-6">

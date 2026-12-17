@@ -369,3 +369,7 @@ Rules this repo has already paid for:
   The rule lives in `resultFanfare`, which the screen and its test share.
 - **Read the previous best before the match is recorded,** or the results
   screen compares the run with itself.
+- **A new layout for one case carries every line the old one could show.**
+  The points duel's new face-off printed the margin and dropped the forfeit
+  note that the shared branch still had, so a quitter's rival read a points
+  win. Lines with a rule live in a function both branches call.

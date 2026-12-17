@@ -148,3 +148,24 @@ export function resultFanfare({ crowned, youWin, hotseat, beatBest, reducedMotio
   if (crowned && !youWin && !hotseat) return false;
   return (crowned && (youWin || hotseat)) || beatBest != null;
 }
+
+/**
+ * The line under a points duel's face-off. A rival who left decides the match
+ * whatever the points say, so the forfeit note comes first; otherwise the
+ * margin, and nothing for a shared win or a dead heat.
+ */
+export function duelMarginLine({
+  forfeit,
+  winnerName,
+  delta,
+  shared,
+}: {
+  forfeit: string | null;
+  winnerName: string | undefined;
+  delta: number;
+  shared: boolean;
+}): string | null {
+  if (forfeit) return forfeit;
+  if (shared || delta <= 0 || !winnerName) return null;
+  return `${winnerName} won by ${delta.toLocaleString()} ${delta === 1 ? "point" : "points"}`;
+}

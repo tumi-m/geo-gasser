@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createLobbyState, matchOver, reduce, toPublicSnapshot } from "./machine.ts";
 import type { MatchState } from "./types.ts";
+import { duelMarginLine } from "./results-copy.ts";
 import { forfeitNote } from "./verdict.ts";
 import { mergeHostSnapshot } from "../multiplayer/sync.ts";
 
@@ -100,6 +101,27 @@ describe("a duel won by forfeit", () => {
     assert.equal(forfeitNote(hostLeft), "Hosty left the match · Guesty wins by forfeit");
     // Snapshots carry it, for the match server's rooms and a guest's reload.
     assert.equal(toPublicSnapshot(left).forfeitBy, "guest");
+  });
+
+  it("puts the forfeit under the points duel's face-off, not a points margin", () => {
+    let t = 1_000_000;
+    const s = play(duel("points", t), (t += 100));
+    const left = reduce(s, { type: "PLAYER_LEAVE", playerId: "guest", now: t + 9_000 });
+    const host = left.players.find((p) => p.id === "host")!;
+    const guest = left.players.find((p) => p.id === "guest")!;
+    const delta = Math.abs(host.totalScore - guest.totalScore);
+    assert.ok(delta > 0, "the points alone would name a margin");
+    assert.equal(
+      duelMarginLine({ forfeit: forfeitNote(left), winnerName: "Hosty", delta, shared: false }),
+      "Guesty left the match · Hosty wins by forfeit",
+    );
+    // With nobody gone it is the margin, and nothing for a shared win.
+    assert.equal(duelMarginLine({ forfeit: null, winnerName: "Hosty", delta: 1, shared: false }), "Hosty won by 1 point");
+    assert.equal(
+      duelMarginLine({ forfeit: null, winnerName: "Hosty", delta: 1406, shared: false }),
+      "Hosty won by 1,406 points",
+    );
+    assert.equal(duelMarginLine({ forfeit: null, winnerName: "Hosty", delta: 0, shared: true }), null);
   });
 
   it("is not a forfeit once a reveal decided the match, and a rematch forgets it", () => {
