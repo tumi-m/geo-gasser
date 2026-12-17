@@ -128,6 +128,14 @@ export function CareerResult({ award, reducedMotion }: { award: CareerAward; red
           <span className="career-result-title">{titleFor(shownLevel)}</span>
           <span className="career-result-sub tabular">
             Level {shownLevel} · {shown.into.toLocaleString()} / {shown.need.toLocaleString()} XP
+            {/* How far to the next level, once the bar has landed on this one. */}
+            {shown === end && (
+              <>
+                {/* The dot stays on the first line if the note wraps. */}
+                {" · "}
+                <span className="whitespace-nowrap">{(end.need - end.into).toLocaleString()} to go</span>
+              </>
+            )}
           </span>
         </span>
         <span className="career-result-gain tabular">+{Math.round(gained).toLocaleString()} XP</span>

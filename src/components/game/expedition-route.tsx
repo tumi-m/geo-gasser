@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import worldJson from "@/data/world.json";
 import { formatDistance, haversineKm, scoreTier } from "@/lib/game";
-import { hopPath, landPath, routeAspect, routeFrame } from "@/lib/map/route";
+import { hopPath, landPath, routeAspect, routeFrame, spreadMarkers } from "@/lib/map/route";
 import { cn, plural } from "@/lib/utils";
 
 /**
@@ -45,12 +45,36 @@ export function ExpeditionRoute({ stops, className }: { stops: RouteStop[]; clas
     };
   }, [stops]);
 
+  // Markers are sized in screen pixels, not map units: the map scales to the
+  // card, and at phone width its 10.5-unit numbers came out about 7 px tall.
+  const figRef = useRef<HTMLElement>(null);
+  const [unit, setUnit] = useState(1);
+  useLayoutEffect(() => {
+    const el = figRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setUnit(W / w);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const numbered = stops.length <= 10;
+  const r = (numbered ? 11 : 5) * unit;
+  const marks = useMemo(
+    () => (numbered ? spreadMarkers(geo.pts, 2 * r + 3 * unit, W, geo.height) : geo.pts),
+    [numbered, geo, r, unit],
+  );
+
   if (!stops.length) return null;
   // Long matches still draw in about four seconds.
   const hopMs = Math.round(Math.min(420, 4200 / Math.max(1, geo.hops.length)));
-  const numbered = stops.length <= 10;
   return (
     <figure
+      ref={figRef}
       className={cn("route-card", className)}
       data-reveal
       style={{ "--hop": `${hopMs}ms` } as React.CSSProperties}
@@ -71,22 +95,35 @@ export function ExpeditionRoute({ stops, className }: { stops: RouteStop[]; clas
             style={{ "--i": i } as React.CSSProperties}
           />
         ))}
-        {geo.pts.map(([x, y], i) => (
-          <g key={i} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
-            <g
-              className={cn("route-stop", `is-${scoreTier(stops[i].score)}`)}
-              style={{ "--i": i } as React.CSSProperties}
-            >
-              <circle className="route-stop-ring" r={9} />
-              <circle className="route-stop-dot" r={numbered ? 9 : 5} />
-              {numbered && (
-                <text className="route-stop-n" textAnchor="middle" dy="3.6">
-                  {i + 1}
-                </text>
+        {geo.pts.map(([x, y], i) => {
+          const [mx, my] = marks[i];
+          // A marker nudged off its place keeps a thin line back to it.
+          const moved = Math.hypot(mx - x, my - y) > unit;
+          return (
+            <g key={i} className={cn("route-stop-at", `is-${scoreTier(stops[i].score)}`)}>
+              {moved && (
+                <g className="route-stop-anchor" style={{ "--i": i } as React.CSSProperties}>
+                  <line x1={x} y1={y} x2={mx} y2={my} strokeWidth={1.2 * unit} />
+                  <circle cx={x} cy={y} r={2.2 * unit} />
+                </g>
               )}
+              <g transform={`translate(${mx.toFixed(1)} ${my.toFixed(1)})`}>
+                <g
+                  className={cn("route-stop", `is-${scoreTier(stops[i].score)}`)}
+                  style={{ "--i": i, strokeWidth: 1.5 * unit } as React.CSSProperties}
+                >
+                  <circle className="route-stop-ring" r={r} />
+                  <circle className="route-stop-dot" r={r} />
+                  {numbered && (
+                    <text className="route-stop-n" textAnchor="middle" dy={4 * unit} fontSize={11.5 * unit}>
+                      {i + 1}
+                    </text>
+                  )}
+                </g>
+              </g>
             </g>
-          </g>
-        ))}
+          );
+        })}
       </svg>
       <figcaption className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs text-muted">
         <span className="uppercase tracking-[0.2em] text-subtle">Your expedition</span>

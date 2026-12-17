@@ -129,3 +129,55 @@ export function hopPath(a: [number, number], b: [number, number], bow = 0.18): s
   const f = (n: number) => n.toFixed(1);
   return `M${f(a[0])} ${f(a[1])}Q${f(cx)} ${f(cy)} ${f(b[0])} ${f(b[1])}`;
 }
+
+/**
+ * Stop markers moved apart just enough that none hides another (stops a few
+ * km apart used to pile up, 2 under 3). Each pair closer than `gap` is pushed
+ * apart along the line between them; markers stay inside the box. Points
+ * already clear of each other do not move. Deterministic: coincident stops
+ * part along a fixed angle per stop.
+ */
+export function spreadMarkers(
+  points: readonly [number, number][],
+  gap: number,
+  width: number,
+  height: number,
+  iterations = 120,
+): [number, number][] {
+  const out = points.map(([x, y]) => [x, y] as [number, number]);
+  const r = gap / 2;
+  const keepIn = (p: [number, number]) => {
+    p[0] = clamp(p[0], Math.min(r, width / 2), Math.max(width - r, width / 2));
+    p[1] = clamp(p[1], Math.min(r, height / 2), Math.max(height - r, height / 2));
+  };
+  for (let pass = 0; pass < iterations; pass++) {
+    let moved = false;
+    for (let i = 0; i < out.length; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        let dx = out[j][0] - out[i][0];
+        let dy = out[j][1] - out[i][1];
+        let d = Math.hypot(dx, dy);
+        if (d >= gap - 1e-6) continue;
+        if (d < 1e-6) {
+          // The golden angle spreads a pile of identical stops evenly.
+          const a = j * 2.39996;
+          dx = Math.cos(a);
+          dy = Math.sin(a);
+          d = 1;
+        }
+        const push = (gap - Math.min(d, gap)) / 2 + 0.01;
+        const ux = dx / d;
+        const uy = dy / d;
+        out[i][0] -= ux * push;
+        out[i][1] -= uy * push;
+        out[j][0] += ux * push;
+        out[j][1] += uy * push;
+        keepIn(out[i]);
+        keepIn(out[j]);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return out;
+}

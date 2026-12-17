@@ -231,6 +231,9 @@ export function MatchApp({
   // A record beaten by the match that just ended, keyed by its seed so a
   // rematch's results never show the last match's news.
   const [beatBest, setBeatBest] = useState<{ seed: number; previous: number } | null>(null);
+  // The record for this length from before the match was recorded (null when
+  // there was none): the results measure the new score against it.
+  const [priorBest, setPriorBest] = useState<{ seed: number; best: number | null } | null>(null);
   // What the match added to the career (XP, levels, medals), keyed the same way.
   const [careerAward, setCareerAward] = useState<{ seed: number; award: CareerAward } | null>(null);
   const lastUrgentRef = useRef<number | null>(null);
@@ -1115,6 +1118,7 @@ export function MatchApp({
     if (inResults) setFaceoffDone(null);
     else {
       setBeatBest(null);
+      setPriorBest(null);
       setCareerAward(null);
     }
   }, [inResults]);
@@ -1469,6 +1473,7 @@ export function MatchApp({
     const score = you?.totalScore ?? 0;
     // A health duel ends when someone is out, so its points total is no record.
     const noRecord = hotseat || healthDuelMatch;
+    if (!noRecord) setPriorBest({ seed: state.seed, best: previousBest(before, state.matchLength) });
     if (!noRecord && isNewBest(before, state.matchLength, score))
       setBeatBest({ seed: state.seed, previous: previousBest(before, state.matchLength)! });
     const recorded = recordMatch(before, {
@@ -1975,6 +1980,7 @@ export function MatchApp({
         selfId={selfId}
         reducedMotion={settings.reducedMotion}
         beatBest={beatBest?.seed === state.seed ? beatBest.previous : undefined}
+        best={priorBest?.seed === state.seed ? priorBest.best : undefined}
         career={careerAward?.seed === state.seed ? careerAward.award : undefined}
         onRematch={() => {
           // A party plays again when its host says so; everyone returns to the room.
