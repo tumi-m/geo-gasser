@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Check, PartyPopper, Pencil, SlidersHorizontal, Users } from "lucide-react";
+import { ArrowRight, Check, PartyPopper, Pencil, Users } from "lucide-react";
 import { useNavigate } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { CodeField, type RoomKind } from "@/components/ui/code-field";
@@ -8,14 +8,11 @@ import { MenuTopBar } from "@/components/game/menu-top-bar";
 import { useJoinFocus } from "@/components/game/join-by-code";
 import { AvatarBuilder, PlayerAvatar } from "@/components/game/player-avatar";
 import { SettingsPanel } from "@/components/game/settings-panel";
+import { MatchSetupCard } from "@/components/game/match-setup-card";
 import {
-  atlasLabel,
   DEFAULT_SETTINGS,
-  DIFFICULTY_SECONDS,
   loadSettings,
-  MATCH_LENGTH,
   PARTY_MAX_PLAYERS,
-  partyLength,
   saveSettings,
   sanitizeAvatar,
   type AvatarId,
@@ -83,8 +80,6 @@ export function PartyLobby({ invite, onJoin }: { invite?: string; onJoin?: () =>
     remember(code);
     go(code, codeKind === "duel" ? "duel" : "party");
   };
-  // A party is always five places or ten, whatever length the settings hold.
-  const places = MATCH_LENGTH[partyLength(settings.matchLength)].totalQuestions;
 
   return (
     <main className="duel-lobby party-lobby relative min-h-dvh overflow-hidden">
@@ -159,20 +154,13 @@ export function PartyLobby({ invite, onJoin }: { invite?: string; onJoin?: () =>
 
             {!invite && (
               <>
-                <button
-                  type="button"
-                  className="party-setup atlas-rise atlas-rise-2 mt-3"
-                  onClick={() => setShowSettings(true)}
-                >
-                  <SlidersHorizontal size={14} aria-hidden />
-                  {/* The name a screen reader hears holds the setup it shows. */}
-                  <span className="sr-only">Change the game setup: </span>
-                  <span>
-                    {atlasLabel(settings.atlas)} · {places} places ·{" "}
-                    {DIFFICULTY_SECONDS[settings.difficulty]}s each
-                  </span>
-                </button>
-                <p className="atlas-rise atlas-rise-2 mt-1 text-center text-[11px] text-subtle">
+                <MatchSetupCard
+                  className="atlas-rise atlas-rise-2 mt-3"
+                  kind="party"
+                  settings={settings}
+                  onOpen={() => setShowSettings(true)}
+                />
+                <p className="setup-card-note atlas-rise atlas-rise-2">
                   The host's setup is the one the party plays.
                 </p>
               </>

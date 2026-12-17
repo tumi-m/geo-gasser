@@ -6,7 +6,6 @@ import {
   Heart,
   Link2,
   Pencil,
-  SlidersHorizontal,
   Trophy,
 } from "lucide-react";
 import { useNavigate } from "@/lib/navigation";
@@ -17,15 +16,12 @@ import { MenuTopBar } from "@/components/game/menu-top-bar";
 import { useJoinFocus } from "@/components/game/join-by-code";
 import { AvatarBuilder, PlayerAvatar } from "@/components/game/player-avatar";
 import { SettingsPanel } from "@/components/game/settings-panel";
+import { MatchSetupCard } from "@/components/game/match-setup-card";
 
 import {
-  atlasLabel,
   DEFAULT_AVATAR,
   DEFAULT_SETTINGS,
-  DIFFICULTY_SECONDS,
-  duelRuleLine,
   loadSettings,
-  MATCH_LENGTH,
   saveSettings,
   sanitizeAvatar,
   START_HEALTH,
@@ -113,7 +109,6 @@ export function DuelLobby() {
     } else goOnline(code);
   };
   const ready = code.length === 6;
-  const length = MATCH_LENGTH[settings.matchLength];
 
   return (
     <main className="duel-lobby relative min-h-dvh overflow-hidden">
@@ -180,18 +175,15 @@ export function DuelLobby() {
             </section>
 
             {/* The game every rival below plays: a tap opens Settings. */}
-            <button
-              type="button"
-              className="party-setup atlas-rise atlas-rise-2 mt-3"
-              onClick={() => setShowSettings(true)}
-            >
-              <SlidersHorizontal size={14} aria-hidden />
-              <span className="sr-only">Change the game setup: </span>
-              <span>
-                {atlasLabel(settings.atlas)} · {DIFFICULTY_SECONDS[settings.difficulty]}s ·{" "}
-                {duelRuleLine(duelRule, length.totalRounds, length.totalQuestions)}
-              </span>
-            </button>
+            <MatchSetupCard
+              className="atlas-rise atlas-rise-2 mt-3"
+              kind="duel"
+              settings={{ ...settings, duelRule }}
+              onOpen={() => setShowSettings(true)}
+            />
+            <p className="setup-card-note atlas-rise atlas-rise-2">
+              Online, the room's creator sets it for both players.
+            </p>
           </div>
 
           <div className="lobby-col">

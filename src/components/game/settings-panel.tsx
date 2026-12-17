@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   Compass,
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   atlasLabel,
+  audio,
   explainMapsError,
   planCounts,
   planMatch,
@@ -29,6 +30,9 @@ import { MusicSettingsSection } from "./music-player";
 import { AvatarBuilder, PlayerAvatar } from "./player-avatar";
 import { cn, plural } from "@/lib/utils";
 import { ModalShell } from "./modal-shell";
+import { LeaveConfirm } from "./leave-confirm";
+import { leavePrompt, type LeavePrompt } from "@/lib/game/leave";
+import { DuelArt, LengthBars, MovementArt, PaceDial, PhotoFitArt, ThemeSwatch } from "./settings-art";
 
 const tabs = [
   { id: "game", label: "Game", icon: Compass },
@@ -45,13 +49,29 @@ export function SettingsPanel({
   onChange,
   onClose,
   onQuit,
+  leave,
 }: {
   settings: GameSettings;
   onChange: (next: GameSettings) => void;
   onClose: () => void;
   onQuit?: () => void;
+  /** What Leave asks during a match (a party host ends it for everyone). */
+  leave?: LeavePrompt;
 }) {
   const [tab, setTab] = useState<TabId>(onQuit ? "picture" : "game");
+  // Leave asks in the footer first; Esc or Stay go back to the footer.
+  const [confirming, setConfirming] = useState(false);
+  const leaveRef = useRef<HTMLButtonElement>(null);
+  const cameBack = useRef(false);
+  useEffect(() => {
+    if (confirming || !cameBack.current) return;
+    cameBack.current = false;
+    leaveRef.current?.focus();
+  }, [confirming]);
+  const stay = () => {
+    cameBack.current = true;
+    setConfirming(false);
+  };
   const music = useMusic();
   const update = (patch: Partial<GameSettings>) => onChange({ ...settings, ...patch });
   const streetView = streetViewUsable();
@@ -59,6 +79,13 @@ export function SettingsPanel({
   // The map's size and what this length plays from it. Space targets are
   // not places on the map, so they are counted apart.
   const counts = planCounts(plan, streetView);
+  // Letting go of a loudness slider plays one blip at the new level, so the
+  // level can be heard. Atmosphere is heard in the round, not as a blip.
+  const blip = () => {
+    if (settings.muted) return;
+    audio.setSettings(settings);
+    audio.play("pin");
+  };
   const slider = (key: "master" | "music" | "sfx", label: string, hint: string) => (
     <label className={cn("settings-volume", settings.muted && "opacity-45")}>
       <span>
@@ -74,13 +101,23 @@ export function SettingsPanel({
         value={settings[key]}
         disabled={settings.muted}
         onChange={(e) => update({ [key]: Number(e.target.value) })}
+        onPointerUp={key === "music" ? undefined : blip}
+        onKeyUp={
+          key === "music"
+            ? undefined
+            : (e) => {
+                if (/^(Arrow|Page|Home|End)/.test(e.key)) blip();
+              }
+        }
+        // The track fills up to the thumb (classic.css .settings-volume).
+        style={{ "--fill": `${Math.round(settings[key] * 100)}%` } as React.CSSProperties}
         aria-label={label}
         aria-valuetext={`${Math.round(settings[key] * 100)} percent`}
       />
     </label>
   );
   return (
-    <ModalShell titleId="settings-title" onClose={onClose} className="settings-shell">
+    <ModalShell titleId="settings-title" onClose={confirming ? stay : onClose} className="settings-shell">
       <header className="settings-header">
         <div>
           <p className="eyebrow">
@@ -150,15 +187,16 @@ export function SettingsPanel({
               <div className="settings-choices three">
                 {(
                   [
-                    ["easy", "Wander", "60 seconds"],
-                    ["medium", "Explore", "45 seconds"],
-                    ["hard", "Sprint", "30 seconds"],
+                    ["easy", "Wander", "60 seconds", 1],
+                    ["medium", "Explore", "45 seconds", 0.75],
+                    ["hard", "Sprint", "30 seconds", 0.5],
                   ] as const
-                ).map(([id, label, hint]) => (
+                ).map(([id, label, hint, share]) => (
                   <Choice
                     key={id}
                     label={label}
                     hint={hint}
+                    art={<PaceDial share={share} />}
                     active={settings.difficulty === id}
                     onClick={() => update({ difficulty: id })}
                   />
@@ -180,11 +218,12 @@ export function SettingsPanel({
                     ["extended", "Voyage", "Up to 70"],
                     ["full", "Odyssey", "Up to 100"],
                   ] as const
-                ).map(([id, label, hint]) => (
+                ).map(([id, label, hint], i) => (
                   <Choice
                     key={id}
                     label={label}
                     hint={hint}
+                    art={<LengthBars level={i + 1} cosmos={i >= 3} />}
                     active={settings.matchLength === id}
                     onClick={() => update({ matchLength: id })}
                   />
@@ -218,6 +257,7 @@ export function SettingsPanel({
                     key={id}
                     label={label}
                     hint={hint}
+                    art={<MovementArt id={id} />}
                     active={settings.movement === id}
                     onClick={() => update({ movement: id })}
                   />
@@ -229,12 +269,14 @@ export function SettingsPanel({
                 <Choice
                   label="Points race"
                   hint="Highest total wins"
+                  art={<DuelArt rule="points" />}
                   active={settings.duelRule === "points"}
                   onClick={() => update({ duelRule: "points" })}
                 />
                 <Choice
                   label="Health"
                   hint="6,000 health each · lose the gap"
+                  art={<DuelArt rule="health" />}
                   active={settings.duelRule === "health"}
                   onClick={() => update({ duelRule: "health" })}
                 />
@@ -247,7 +289,11 @@ export function SettingsPanel({
               )}
             </Section>
             <Section title="Choose your map">
-              <AtlasPicker value={settings.atlas} onChange={(atlas) => update({ atlas })} />
+              <AtlasPicker
+                value={settings.atlas}
+                reducedMotion={settings.reducedMotion}
+                onChange={(atlas) => update({ atlas })}
+              />
             </Section>
           </>
         )}
@@ -258,12 +304,14 @@ export function SettingsPanel({
                 <Choice
                   label="Classic"
                   hint="Dark and colourful · full motion"
+                  art={<ThemeSwatch theme="classic" />}
                   active={settings.theme === "classic"}
                   onClick={() => update({ theme: "classic" })}
                 />
                 <Choice
                   label="Mono"
                   hint="Black and white · drawing-style map"
+                  art={<ThemeSwatch theme="mono" />}
                   active={settings.theme === "mono"}
                   onClick={() => update({ theme: "mono" })}
                 />
@@ -274,12 +322,14 @@ export function SettingsPanel({
                 <Choice
                   label="Cinematic"
                   hint="Fill the frame · drag to look around"
+                  art={<PhotoFitArt fit="cover" />}
                   active={settings.photoFit === "cover"}
                   onClick={() => update({ photoFit: "cover", photoFitChosen: true })}
                 />
                 <Choice
                   label="Full photograph"
                   hint="Every edge at once · smaller"
+                  art={<PhotoFitArt fit="contain" />}
                   active={settings.photoFit === "contain"}
                   onClick={() => update({ photoFit: "contain", photoFitChosen: true })}
                 />
@@ -381,22 +431,39 @@ export function SettingsPanel({
           </>
         )}
       </div>
-      <footer className="settings-footer">
-        <span>
-          <Check size={14} />
-          <span>
-            Saved automatically<small>{atlasLabel(settings.atlas)}</small>
-          </span>
-        </span>
-        <div>
-          {onQuit && (
-            <Button variant="ghost" aria-label="Quit match" onClick={onQuit}>
-              <LogOut size={16} />
-              <span className="hidden sm:inline">Leave</span>
-            </Button>
-          )}
-          <Button onClick={onClose}>{onQuit ? "Back to game" : "Done"}</Button>
-        </div>
+      <footer className={cn("settings-footer", confirming && "is-asking")}>
+        {confirming && onQuit ? (
+          <LeaveConfirm
+            bar
+            prompt={leave ?? leavePrompt()}
+            stayLabel="Stay"
+            onStay={stay}
+            onLeave={onQuit}
+          />
+        ) : (
+          <>
+            <span>
+              <Check size={14} />
+              <span>
+                Saved automatically<small>{atlasLabel(settings.atlas)}</small>
+              </span>
+            </span>
+            <div>
+              {onQuit && (
+                <Button
+                  ref={leaveRef}
+                  variant="ghost"
+                  aria-label="Leave match"
+                  onClick={() => setConfirming(true)}
+                >
+                  <LogOut size={16} />
+                  <span className="hidden sm:inline">Leave</span>
+                </Button>
+              )}
+              <Button onClick={onClose}>{onQuit ? "Back to game" : "Done"}</Button>
+            </div>
+          </>
+        )}
       </footer>
     </ModalShell>
   );
@@ -455,11 +522,14 @@ function Section({
 function Choice({
   label,
   hint,
+  art,
   active,
   onClick,
 }: {
   label: string;
   hint: string;
+  /** A small picture above the label; decoration only. */
+  art?: React.ReactNode;
   active: boolean;
   onClick: () => void;
 }) {
@@ -470,6 +540,11 @@ function Choice({
       onClick={onClick}
       className={cn("settings-choice", active && "selected")}
     >
+      {art && (
+        <span className="settings-choice-art" aria-hidden="true">
+          {art}
+        </span>
+      )}
       <span>
         {label}
         {active && <Check size={14} />}

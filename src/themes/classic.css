@@ -755,6 +755,14 @@ span.journey-credit {text-decoration:none}
 .reduce-motion .music-bars i {animation:none}
 .reduce-motion .music-bars.is-playing i {height:9px}
 .reduce-motion .music-panel {transition:none}
+/* On a phone the panel covers most of the page: dim the rest, so the cut-off
+   page around it reads as behind, not as part of the panel. */
+.music-scrim {display:none}
+@media (max-width:480px) {
+  .music-scrim {position:fixed;inset:0;z-index:-1;display:block;background:#000a;opacity:0;pointer-events:none;transition:opacity .2s var(--ease-out)}
+  .music-scrim.is-open {opacity:1;pointer-events:auto}
+  .reduce-motion .music-scrim {transition:none}
+}
 .hc .music-panel {background:var(--color-bg-elevated);border-color:var(--color-fg)}
 .hc .music-tabs {border-color:var(--color-fg)}
 @media (prefers-reduced-motion: reduce) {
@@ -1461,6 +1469,9 @@ html.reduce-motion::view-transition-old(root),html.reduce-motion::view-transitio
 .avatar-live.is-sleepy .av-zz text {animation:av-zz 3.2s ease-in-out infinite}
 .avatar-live.is-sleepy .av-zz text + text {animation-delay:1.6s}
 @keyframes av-zz {0%{opacity:0;transform:translate(0,4px)}25%{opacity:1}100%{opacity:0;transform:translate(5px,-8px)}}
+/* Reduce motion: the z's stay put instead of fading out after one short
+   run, so a sleeping bot still reads as asleep. */
+.reduce-motion .avatar-live.is-sleepy .av-zz text {animation:none!important}
 /* Surprised bots jolt; happy ones bounce their eyes. */
 .avatar-live.mood-surprised .av-look {animation:av-jolt .5s cubic-bezier(.34,1.56,.64,1)}
 @keyframes av-jolt {30%{transform:translate(var(--lx,0),calc(var(--ly,0px) - 2px)) scale(1.08)}}
@@ -1898,6 +1909,90 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @media (max-width:359px) {.brand-lockup {font-size:16px;gap:7px}.brand-lockup>svg {width:22px}.expedition-nav nav {gap:4px}.nav-link {padding:12px 4px}}
 @media (max-width:340px) {.settings-tabs button svg {display:none}}
 
+/* ── Settings: a picture on each choice, sliders that show their level ── */
+.settings-choice > .settings-choice-art {display:flex;align-items:flex-end;justify-content:flex-start;gap:3px;height:28px;margin-bottom:8px;color:var(--color-muted);transition:color .15s}
+.settings-choice.selected > .settings-choice-art {color:var(--color-accent)}
+/* The picture is not the tick: it keeps the card's colour and never pops. */
+.settings-choice > .settings-choice-art svg {color:inherit;animation:none}
+.settings-art-sparkle {align-self:flex-start}
+.settings-swatch,.settings-fit {position:relative;display:block;width:44px;height:28px;flex-shrink:0}
+.settings-swatch i,.settings-swatch b,.settings-fit i {position:absolute;display:block}
+/* Fixed colours on purpose: each swatch depicts its look, whichever is on. */
+.settings-swatch.is-classic {background:#151515;border:1px solid #3a3a3a;border-radius:6px}
+.settings-swatch.is-classic i {left:5px;top:5px;width:18px;height:3px;border-radius:2px;background:#f4f1e7}
+.settings-swatch.is-classic b {left:5px;bottom:5px;width:16px;height:6px;border-radius:999px;background:#ff5500}
+.settings-swatch.is-mono {background:#fff;border:1px solid #000}
+.settings-swatch.is-mono i {left:5px;top:5px;width:16px;height:6px;background:#000}
+.settings-swatch.is-mono b {left:5px;bottom:5px;width:6px;height:6px;background:#ff5500}
+/* A photo in a frame: filling it, or letterboxed with bars at the sides. */
+.settings-fit {border:1.5px solid currentColor;border-radius:4px;overflow:hidden}
+.settings-fit i {inset:0;overflow:hidden;background:linear-gradient(135deg,#ff550066,#5aa9ff66)}
+.settings-fit i::after {content:"";position:absolute;left:0;right:0;bottom:0;height:55%;background:currentColor;opacity:.45;clip-path:polygon(0 100%,0 70%,30% 20%,52% 60%,70% 35%,100% 80%,100% 100%)}
+.settings-fit.is-contain i {inset:3px 9px}
+.settings-choice small {font-size:12px}
+.settings-footer small {font-size:11px}
+/* The track fills up to the thumb; --fill is set on the input. This also
+   beats the plain grey line touch screens get (Touch targets, below). */
+.settings-volume input[type=range] {background:linear-gradient(to right,var(--color-accent) var(--fill,50%),#555 var(--fill,50%)) center/100% 6px no-repeat;border-radius:999px}
+/* Narrow phones: the music row stacks, text above a full-width button. */
+@media (max-width:420px) {.settings-toggle.settings-music {flex-direction:column;align-items:stretch;gap:12px}.settings-music > button {width:100%}}
+/* Short screens (320x568, a phone on its side): the header and footer slim
+   so the choices get the height (256px of content at 320x568 before). */
+@media (max-height:600px) {
+  .settings-shell.settings-shell {height:calc(100dvh - 1rem)}
+  .settings-header {padding:8px 10px 4px 16px}
+  .settings-header .eyebrow {display:none}
+  .settings-header h2 {font-size:17px;margin:0;white-space:nowrap}
+  .settings-tabs {margin:0 14px 6px;padding:3px;gap:3px}
+  .settings-tabs::before {left:3px;top:3px;bottom:3px;width:calc((100% - 15px) / 4);transform:translateX(calc(var(--tab-i,0) * (100% + 3px)))}
+  .settings-tabs button {min-height:36px}
+  /* 36px tabs with a 44px reach: the hit area runs into the space around. */
+  .settings-tabs button::after {content:"";position:absolute;inset:-4px 0}
+  .settings-footer {padding:6px 14px}
+  .settings-footer > span small {display:none}
+  .settings-footer button {min-height:40px}
+}
+@media (max-width:370px) {.settings-header h2 {font-size:22px;white-space:nowrap}.settings-footer>span {font-size:11px}}
+
+/* ── Map picker: a globe on every map, a chevron on the cities ── */
+.atlas-presets {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:420px) {.atlas-presets {grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* The card measures itself, so a narrow one stacks its globe on top. */
+.atlas-preset {position:relative;container-type:inline-size;min-height:64px;padding:8px 10px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:color-mix(in oklab,var(--color-bg) 40%,transparent);text-align:left;color:var(--color-muted);transition:border-color .15s,background .15s}
+.atlas-preset:hover {border-color:#7a7a7a}
+.atlas-preset.is-on {border-color:var(--color-accent);background:color-mix(in oklab,var(--color-accent) 15%,transparent);color:var(--color-fg)}
+.atlas-preset-body {display:flex;align-items:center;gap:10px;min-height:46px}
+.atlas-preset-art {position:relative;flex:none;width:48px;height:48px}
+.atlas-preset-globe {width:100%;height:100%;border-radius:50%}
+.atlas-preset-plus {position:absolute;right:-2px;bottom:-2px;display:grid;place-items:center;width:16px;height:16px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);box-shadow:0 0 0 2px var(--color-bg-elevated)}
+.atlas-preset-text {min-width:0}
+.atlas-preset-text strong {display:block;font-size:14px;font-weight:600;line-height:1.2;color:var(--color-fg)}
+.atlas-preset-text small {display:block;margin-top:2px;font-size:12px;line-height:1.35;color:var(--color-muted)}
+.atlas-preset-check {position:absolute;top:6px;right:6px;display:grid;place-items:center;width:16px;height:16px;border-radius:999px;background:var(--color-accent);color:var(--color-accent-fg);animation:tick-pop .5s cubic-bezier(.34,1.56,.64,1)}
+@container (max-width:150px) {.atlas-preset-body {flex-direction:column;align-items:flex-start;gap:6px}.atlas-preset-art {width:40px;height:40px}}
+@media (min-width:640px) {.atlas-preset-art {width:56px;height:56px}}
+.reduce-motion .atlas-preset-check {animation:none}
+.atlas-cities {border:1px solid var(--color-border);border-radius:12px;padding:0 12px}
+.atlas-cities[open] {padding-bottom:12px}
+.atlas-cities summary {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;cursor:pointer;list-style:none;font-size:14px;color:var(--color-muted)}
+.atlas-cities summary::-webkit-details-marker {display:none}
+.atlas-cities summary:hover {color:var(--color-fg)}
+.atlas-cities summary svg {flex:none;transition:transform .2s var(--ease-out)}
+.atlas-cities[open] summary svg {transform:rotate(180deg)}
+.reduce-motion .atlas-cities summary svg {transition:none}
+.atlas-cities .atlas-search {margin-top:2px}
+
+/* ── Lobbies: the setup as a card you can tap ── */
+.setup-card .setup-card-art {background:none;overflow:visible}
+.setup-card-globe {width:44px;height:44px;border-radius:50%}
+/* The map is the news here: it wraps to a second line before it is cut. */
+.setup-card-map {display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:14px;font-weight:600;line-height:1.3}
+.setup-card-detail {display:block;margin-top:2px;font-size:12px;line-height:1.4;color:var(--color-muted)}
+.setup-card-change {display:flex;align-items:center;gap:6px;flex:none;font-size:13px;color:var(--color-muted);transition:color .2s}
+button.setup-card:hover .setup-card-change {color:var(--color-accent)}
+@media (max-width:359px) {.setup-card-change > span {display:none}}
+.setup-card-note {margin-top:6px;text-align:center;font-size:12px;color:var(--color-subtle)}
+
 /* ── Rooms (duel and party): one invite card ── */
 /* Opaque, so the turning globe never shows through the code or the words. */
 .invite-card {margin-top:10px;padding:14px;border:1px solid var(--color-border);border-radius:18px;background:var(--color-bg-elevated)}
@@ -2114,14 +2209,13 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .career-hero-avatar {position:relative;flex:none}
 .career-hero-badge {position:absolute;right:-6px;bottom:-4px;min-width:30px;height:30px}
 .career-hero-title {margin-top:6px;font-size:14px;color:var(--color-accent);font-weight:600}
-.career-xp-fill {transition:transform 1s cubic-bezier(.2,.8,.2,1) .3s}
 .career-heading {display:flex;align-items:baseline;gap:8px;font-size:11px;text-transform:uppercase;letter-spacing:.2em;color:var(--color-subtle)}
 .career-count {font-size:12px;letter-spacing:.05em;color:var(--color-muted)}
-.career-records {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
-.career-records > div {padding:12px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#1f1f1fcc}
+/* Records wrap as a row of equal cards, so the last row is always full. */
+.career-records {display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.career-records > div {flex:1 1 130px;padding:12px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#1f1f1fcc}
 .career-records dt {font-size:12px;color:var(--color-subtle)}
 .career-records dd {margin-top:4px;font-family:var(--font-display);font-size:20px;line-height:1.1}
-@media (min-width:640px) {.career-records {grid-template-columns:repeat(3,minmax(0,1fr))}}
 .career-medals {display:grid;gap:8px;margin-top:10px}
 @media (min-width:640px) {.career-medals {grid-template-columns:1fr 1fr}}
 .career-medals li {display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--color-border);border-radius:14px;background:#1f1f1fcc}
@@ -2130,11 +2224,60 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .career-medals strong {display:block;font-size:14px;font-weight:600}
 .career-medals small {display:block;margin-top:1px;font-size:12px;line-height:1.4;color:var(--color-muted)}
 .career-medals .career-medal-when {color:var(--color-accent)}
-.career-nations {display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.career-nations li {display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border:1px solid var(--color-border);border-radius:999px;font-size:12px;color:var(--color-fg)}
-.career-nations b {padding:1px 5px;border-radius:6px;font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--color-accent-fg);background:var(--color-accent)}
-.reduce-motion .career-xp-fill {transition:none}
-@media (prefers-reduced-motion: reduce) {.career-xp-fill {transition:none}}
+/* The level as a ring round the bot: track, then the arc sweeping in. */
+.career-ring {position:relative;display:grid;place-items:center;width:104px;height:104px}
+.career-ring-svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.career-ring circle {fill:none;stroke-width:5}
+.career-ring-track {stroke:color-mix(in oklab,var(--color-fg) 12%,transparent)}
+.career-ring-arc {stroke:var(--color-accent);stroke-linecap:round;transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1) .3s}
+.career-ring .avatar {width:72px;height:72px}
+.career-hero-avatar .career-hero-badge {right:-2px;bottom:2px}
+@media (min-width:640px) {.career-ring {width:128px;height:128px}.career-ring .avatar {width:88px;height:88px}}
+/* The eight titles as a route: a line of dots filled up to where you are.
+   A phone scrolls it sideways; from 640px all eight fit. */
+.career-ranks {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(84px,1fr);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:14px -20px 0;padding:12px 20px 4px}
+.career-ranks::-webkit-scrollbar {display:none}
+.career-ranks li {position:relative;display:grid;justify-items:center;align-content:start;gap:4px;text-align:center;scroll-snap-align:center}
+.career-ranks li::before {content:"";position:absolute;top:7px;left:-50%;right:50%;height:2px;background:var(--color-border)}
+.career-ranks li:first-child::before {display:none}
+.career-ranks li.is-reached::before {background:var(--color-accent)}
+.career-rank-dot {position:relative;z-index:1;display:grid;place-items:center;width:16px;height:16px}
+.career-rank-dot::before {content:"";width:11px;height:11px;border-radius:50%;border:1.5px solid var(--color-border);background:var(--color-bg)}
+.is-reached .career-rank-dot::before {width:12px;height:12px;border:0;background:var(--color-accent)}
+.is-current .career-rank-dot::before {width:16px;height:16px}
+.is-current .career-rank-dot::after {content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--color-accent);animation:dot-ping 2.4s var(--ease-out) infinite}
+.career-rank-name {font-size:12px;font-weight:600;line-height:1.2;color:var(--color-subtle);white-space:nowrap}
+.is-reached .career-rank-name {color:var(--color-muted)}
+.is-current .career-rank-name {color:var(--color-fg)}
+.career-rank-level {font-family:var(--font-mono);font-size:10px;color:var(--color-subtle)}
+@media (min-width:640px) {.career-ranks {grid-auto-columns:minmax(0,1fr);overflow:visible;margin:14px 0 0;padding:12px 0 4px}.career-rank-name {font-size:11.5px}}
+.career-route-line {margin-top:8px;font-size:13px;color:var(--color-muted)}
+.reduce-motion .is-current .career-rank-dot::after {animation:none;opacity:.6}
+/* Medals: a shelf of every disc, then the groups. Locked medals that count
+   toward a number show how far they have got. */
+.career-shelf {display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.career-shelf li {display:grid;place-items:center;width:24px;height:24px}
+.career-shelf .medal-disc {box-shadow:inset 0 0 0 1px #ffffff55,0 2px 6px #0006}
+.career-shelf-empty {width:24px;height:24px;border-radius:50%;border:1.5px solid var(--color-border)}
+.career-subheading {margin-top:20px}
+.medal-count {flex:none;align-self:center;font-family:var(--font-mono);font-size:12px;color:var(--color-muted)}
+.medal-progress {display:block;height:3px;margin-top:8px;border-radius:999px;background:color-mix(in oklab,var(--color-fg) 12%,transparent);overflow:hidden}
+.medal-progress i {display:block;height:100%;border-radius:inherit;background:var(--color-accent);transform-origin:left;transition:transform .6s cubic-bezier(.2,.8,.2,1) .5s}
+.career-more {display:none}
+@media (max-width:639px) {
+  .career-more {display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:16px;border:1px solid var(--color-border);border-radius:12px;font-size:14px;color:var(--color-fg)}
+  .career-more svg {transition:transform .2s var(--ease-out)}
+  .career-more[aria-expanded=true] svg {transform:rotate(180deg)}
+  .career-rest:not(.is-open) {display:none}
+}
+/* Countries as passport stamps, smaller than the results' and landing in turn. */
+.career-stamps {margin-top:12px}
+.career-stamps .passport-stamp {min-width:76px;padding:7px 10px;animation:stamp-in .5s cubic-bezier(.2,1.4,.4,1) backwards;animation-delay:calc(.5s + min(var(--i,0),16) * 60ms)}
+.career-stamps .passport-code {font-size:18px}
+.career-stamps.is-empty .passport-stamp {--ink:var(--color-subtle);border-style:dashed;box-shadow:none;opacity:1;animation:none}
+.reduce-motion .career-ring-arc,.reduce-motion .medal-progress i,.reduce-motion .career-more svg {transition:none}
+.reduce-motion .career-stamps .passport-stamp {animation:none}
+@media (prefers-reduced-motion: reduce) {.career-ring-arc,.medal-progress i {transition:none}.career-stamps .passport-stamp,.is-current .career-rank-dot::after {animation:none}}
 /* Home: Career in the header, with the level badge. */
 .nav-career .level-badge {min-width:24px;height:24px;font-size:11px}
 @media (max-width:480px) {.nav-career-label {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
@@ -2143,6 +2286,41 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 @keyframes pause-in {from{opacity:0}}
 .reduce-motion .pause-cover {animation:none}
 @media (prefers-reduced-motion: reduce) {.pause-cover {animation:none}}
+/* The pause looks like the game, stopped: the clock where it froze and the
+   player's bot asleep beside it. It never moves; only the bot breathes. */
+.pause-hero {display:flex;align-items:center;justify-content:center;gap:16px;height:104px;margin-bottom:8px}
+.pause-clock {position:relative;display:grid;place-items:center;width:88px;height:88px;flex-shrink:0}
+.pause-clock svg {position:absolute;inset:0}
+.pause-clock circle {fill:none;stroke-width:6}
+.pause-clock-track {stroke:var(--color-border)}
+.pause-clock-arc {stroke:var(--color-accent);stroke-linecap:round}
+.pause-clock-num {position:relative;display:flex;flex-direction:column;align-items:center;font-family:var(--font-display);font-size:30px;line-height:1;font-variant-numeric:lining-nums tabular-nums}
+.pause-clock-num small {margin-top:3px;font-family:var(--font-sans);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--color-muted)}
+.pause-facts {display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pause-facts li {padding:4px 10px;border:1px solid var(--color-border);border-radius:999px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--color-fg)}
+.pause-note {margin-top:8px;font-size:13px;color:var(--color-muted)}
+/* Esc is news only to a keyboard; touch screens never show it. */
+.pause-esc {display:none}
+@media (hover:hover) and (pointer:fine) {.pause-esc {display:block}}
+/* A short screen (a phone on its side) keeps the words and the buttons,
+   and the two answers to Leave sit side by side so the panel still fits. */
+@media (max-height:479px) {.pause-hero,.pause-esc {display:none}.pause-facts {margin-top:8px}.leave-confirm:not(.is-bar) .leave-confirm-actions {grid-template-columns:1fr 1fr}}
+/* Leave, asked first: stay is the primary, leaving an outline in danger. */
+.leave-confirm-text {font-size:14px;line-height:1.5;color:var(--color-muted)}
+.leave-confirm-text strong {display:block;font-size:16px;font-weight:600;color:var(--color-fg)}
+.leave-confirm-actions {display:grid;gap:8px;margin-top:12px}
+.leave-confirm .leave-confirm-go {border:1px solid var(--color-danger);color:var(--color-danger);background:transparent}
+/* Hover only where there is one: a tap would leave the tint stuck. */
+@media (hover:hover) {.leave-confirm .leave-confirm-go:hover {background:color-mix(in oklab,var(--color-danger) 12%,transparent);color:#ff6a6a}}
+.leave-confirm {animation:pane-in .24s var(--ease-out)}
+.reduce-motion .leave-confirm {animation:none}
+/* In the Settings footer: the question beside Stay and Leave, wrapping
+   onto its own line where the footer is narrow. */
+.settings-footer.is-asking {display:block}
+.leave-confirm.is-bar {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.leave-confirm.is-bar .leave-confirm-text {flex:1 1 220px;min-width:0;font-size:12px}
+.leave-confirm.is-bar .leave-confirm-text strong {display:inline;font-size:14px}
+.leave-confirm.is-bar .leave-confirm-actions {display:flex;margin-top:0;margin-left:auto}
 /* Home header on phones: icons only (labels stay for screen readers). */
 .nav-help-icon {display:none}
 @media (max-width:480px) {
@@ -2380,8 +2558,6 @@ html.reduce-motion .best-stamp,html.reduce-motion .best-stamp svg {animation:non
 .party-seat.is-empty {border-style:dashed;color:var(--color-muted);background:transparent;animation:none}
 .party-seat-tag {color:var(--color-muted)}
 .party-seat-host {display:inline-flex;align-items:center;gap:4px;flex:none;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;color:#2a1a00;background:linear-gradient(100deg,#ffd166,#ffb21a)}
-.party-setup {display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:100%;font-size:12px;color:var(--color-muted)}
-.party-setup:hover {color:var(--color-fg)}
 /* The table: rank, who, this round, total, and who moved. */
 .party-board {display:grid;gap:4px;text-align:left}
 .party-row {display:grid;grid-template-columns:1.6em auto minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--color-border);border-radius:12px;font-size:13px;background:#1b1b1bcc;animation:party-row .45s cubic-bezier(.2,.9,.3,1) backwards;animation-delay:calc(var(--i,0) * 70ms)}

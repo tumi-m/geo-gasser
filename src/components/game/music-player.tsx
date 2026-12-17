@@ -79,6 +79,9 @@ export function MusicPlayer() {
 
   return (
     <div ref={dockRef} className="music-dock">
+      {/* Phones only (classic.css): a scrim says the panel sits over the
+          page, and a tap on it closes the panel instead of the page below. */}
+      <div className={cn("music-scrim", m.open && "is-open")} aria-hidden="true" onClick={close} />
       <section
         ref={panelRef}
         id="music-panel"
@@ -148,7 +151,8 @@ export function MusicSettingsSection({ onOpenPlayer }: { onOpenPlayer: () => voi
       ? linkLabel(m.embed)
       : null;
   return (
-    <div className="settings-toggle">
+    // Stacks on narrow phones (classic.css .settings-music).
+    <div className="settings-toggle settings-music">
       <div>
         <strong>Your music</strong>
         <small>

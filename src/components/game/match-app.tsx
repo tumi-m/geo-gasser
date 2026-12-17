@@ -97,6 +97,7 @@ import { LockStamp } from "./lock-stamp";
 import { PointsFly } from "./points-fly";
 import { PointsPot } from "./points-pot";
 import { PauseMenu } from "./pause-menu";
+import { leavePrompt, pauseFacts } from "@/lib/game/leave";
 import { VsFaceoff } from "./vs-faceoff";
 import { PartyRoom, RoomRefused } from "./party-room";
 import { DuelRoom } from "./duel-room";
@@ -2591,6 +2592,15 @@ export function MatchApp({
       {paused && !showSettings && (
         <PauseMenu
           remaining={remaining}
+          duration={state.durationSec || ROUND_DURATION_SEC}
+          avatarId={settings.avatarId}
+          facts={pauseFacts({
+            index: state.questionIndex,
+            total: state.totalQuestions || TOTAL_QUESTIONS,
+            streak: state.streak,
+            score: state.streak ? runSoFar : (you?.totalScore ?? 0),
+            remaining,
+          })}
           away={pausedBy.current === "away"}
           onResume={resume}
           onSettings={() => {
@@ -2606,6 +2616,7 @@ export function MatchApp({
           onChange={setSettings}
           onClose={() => setShowSettings(false)}
           onQuit={quit}
+          leave={leavePrompt({ party: partyOn, host: partyHost })}
         />
       )}
     </main>

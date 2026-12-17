@@ -805,6 +805,7 @@ export function HomeScreen() {
           </div>
           <AtlasPicker
             value={settings.atlas}
+            reducedMotion={settings.reducedMotion}
             onChange={(atlas) => setSettings({ ...settings, atlas })}
           />
           <Button className="w-full mt-6" onClick={() => setPanel(null)}>

@@ -661,6 +661,50 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .settings-tabs::before {content:"";position:absolute;left:0;top:0;bottom:0;width:25%;background:var(--color-accent);transform:translateX(calc(var(--tab-i,0) * 100%))}
 .settings-tabs button {position:relative;z-index:1}
 .settings-tabs button[aria-selected=true] {background:transparent;box-shadow:none}
+/* Caps labels with letter spacing need the room their icons took. */
+@media (max-width:420px) {.settings-tabs button svg {display:none}}
+
+/* ── Settings: pictures in ink, a slider that fills, short screens ── */
+.settings-choice > .settings-choice-art,.settings-choice.selected > .settings-choice-art {color:currentColor}
+.settings-fit {border-radius:0}
+.settings-choice small {font-size:11px}
+.settings-footer small {font-size:11px}
+/* An ink line up to the thumb over a grey hairline. */
+.settings-volume input[type=range] {border-radius:0;background:linear-gradient(var(--color-fg),var(--color-fg)) left center/var(--fill,50%) 4px no-repeat,linear-gradient(#9a9a9a,#9a9a9a) center/100% 2px no-repeat}
+/* The touch-size thumb stays a block, not Classic's disc. */
+.settings-volume input[type=range]::-webkit-slider-thumb {border-radius:0}
+/* 320px: the caps lose some spacing so the labels keep a clear gap. */
+@media (max-width:370px) {.settings-tabs button {font-size:11px;letter-spacing:.03em}}
+@media (max-height:600px) {
+  .settings-header {padding:8px 10px 6px 16px}
+  .settings-header h2 {font-size:18px;margin:0;white-space:nowrap}
+  .settings-tabs {margin:8px 14px 6px}
+  .settings-tabs button {min-height:36px}
+  .settings-footer {padding:6px 14px}
+  .settings-footer button {min-height:40px}
+}
+@media (max-width:370px) {.settings-header h2 {font-size:22px}.settings-footer>span {font-size:11px}}
+
+/* Map picker in Mono: square cards, the chosen one in accent with its globe
+   on a white lens (orange land markers vanish on an orange card). */
+.atlas-preset {border-radius:0;border-color:var(--color-rule);background:var(--color-bg);color:var(--color-fg);transition:background-color .12s}
+.atlas-preset:hover {background:var(--color-bg-subtle);border-color:var(--color-rule)}
+.atlas-preset.is-on {background:var(--color-accent);color:var(--color-accent-fg)}
+.atlas-preset.is-on .atlas-preset-globe {background:var(--color-bg)}
+.atlas-preset-text strong {font-weight:700;color:inherit}
+.atlas-preset-text small {font-family:var(--font-mono);font-size:11px;color:var(--color-muted)}
+.atlas-preset.is-on .atlas-preset-text small {color:var(--color-accent-fg)}
+.atlas-preset-check,.atlas-preset-plus {border-radius:0;background:var(--color-fg);color:var(--color-bg);box-shadow:none}
+.atlas-cities {border-radius:0;border-color:var(--color-rule)}
+/* Orange words on white fail contrast: a chosen city is an accent block. */
+.city-chip.selected {border-color:var(--color-rule);background:var(--color-accent);color:var(--color-accent-fg)}
+.atlas-cities summary {color:var(--color-fg)}
+.setup-card-art {border:0}
+.setup-card-map {font-weight:700}
+.setup-card-detail {font-family:var(--font-mono);font-size:11px}
+.setup-card-change {font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--color-fg)}
+/* Orange words on white fail contrast: hover underlines instead. */
+button.setup-card:hover .setup-card-change {color:var(--color-fg);text-decoration:underline}
 
 /* ── Rooms: the invite card, the code tiles and cells, the waiting Start ── */
 
@@ -896,12 +940,36 @@ button.duel-mode:hover .duel-mode-go {color:var(--color-accent)}
 .career-page {background:var(--color-bg)}
 .career-hero-title {font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.08em;font-size:12px}
 .career-heading,.career-count {font-family:var(--font-mono)}
-.career-records > div,.career-medals li,.career-nations li {border-radius:0;border-color:var(--color-rule);background:var(--color-bg)}
+.career-records > div,.career-medals li {border-radius:0;border-color:var(--color-rule);background:var(--color-bg)}
 .career-records dd {font-family:var(--font-mono);font-weight:700}
-.career-nations b {border-radius:0;background:var(--color-fg);color:var(--color-bg)}
+/* Career cabinet in Mono: a hairline ring with a flat accent arc, square
+   stops on an ink line, a 2px ink progress line, dashed blank stamps. */
+.career-ring circle.career-ring-track {stroke:var(--color-rule);stroke-width:1}
+.career-ring-arc {stroke-linecap:butt}
+.career-ranks li::before {top:7.5px;height:1px;background:var(--color-rule)}
+.career-ranks li.is-reached::before {top:7px;height:2px;background:var(--color-accent)}
+.career-rank-dot::before,.is-current .career-rank-dot::after {border-radius:0}
+.career-rank-dot::before {border-color:var(--color-rule)}
+.career-rank-name {font-weight:700}
+.career-route-line {font-family:var(--font-mono);font-size:12px}
+.career-shelf-empty {border-radius:0;border:1px solid var(--color-rule)}
+.career-shelf .medal-disc {box-shadow:none}
+.medal-progress {height:2px;border-radius:0;background:var(--color-rule)}
+.medal-progress i {border-radius:0}
+.medal-count {color:var(--color-fg)}
+.career-more {border-radius:0;border-color:var(--color-rule);font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
 .career-medals .career-medal-when {color:var(--color-fg)}
 .career-hero-title {color:var(--color-fg)}
 .pause-cover {background:#000}
+/* Pause in Mono: a hairline dial with a flat accent arc, square chips. */
+.pause-clock circle.pause-clock-track {stroke:var(--color-rule);stroke-width:1}
+.pause-clock-arc {stroke-linecap:butt}
+.pause-clock-num {font-family:var(--font-mono);font-weight:700}
+.pause-clock-num small {font-family:var(--font-mono)}
+.pause-facts li {border-radius:0;border-color:var(--color-rule);font-family:var(--font-mono);font-size:11px}
+/* The orange is too light for words on white: leaving is ink, orange on hover. */
+.leave-confirm .leave-confirm-go {border-color:var(--color-rule);color:var(--color-fg)}
+@media (hover:hover) {.leave-confirm .leave-confirm-go:hover {border-color:var(--color-accent);background:var(--color-accent);color:var(--color-accent-fg)}}
 .tut-progress i {border-radius:0}
 .tut-art {border-radius:0;border-color:var(--color-rule);background:var(--color-bg)}
 .tut-map {background:#f4f4f4}

@@ -30,3 +30,4 @@ export * from "./party.ts";
 export * from "./share-card.ts";
 export * from "./warmup.ts";
 export * from "./first-run.ts";
+export * from "./match-setup.ts";
