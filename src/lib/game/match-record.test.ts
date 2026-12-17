@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLobbyState, reduce, toPublicSnapshot } from "./machine.ts";
-import { anyPlacePlayed, firstRecordOf, matchRecordKey } from "./match-record.ts";
+import { anyPlacePlayed, firstRecordOf, matchRecordKey, statsSeatOf } from "./match-record.ts";
 import type { MatchState } from "./types.ts";
 import { mergeHostSnapshot } from "../multiplayer/sync.ts";
 
@@ -96,4 +96,51 @@ test("a duel forfeited before the first place was played has no result to record
   assert.deepEqual(s.winnerIds, ["p-host"], "the reducer still names a winner");
   assert.equal(anyPlacePlayed(s), false);
   assert.equal(anyPlacePlayed(finished(11)), true);
+});
+
+/** A local duel played to its results: Alice pins the far north, the rival pins the answer. */
+function localDuel(hotseat: boolean): MatchState {
+  const rival = hotseat ? "seat-2" : "grok";
+  let t = 1_000;
+  let s = reduce(createLobbyState(), {
+    type: "CREATE_LOCAL_DUEL",
+    hotseat,
+    seed: 5,
+    now: t,
+    matchLength: "escape",
+    seats: [
+      { id: "alice", name: "Alice" },
+      { id: rival, name: "Bob", kind: hotseat ? "human" : "bot" },
+    ],
+  });
+  for (let q = 0; q < 40 && s.phase !== "final_reveal" && s.phase !== "match_complete"; q++) {
+    if (s.phase === "waiting_for_opponent") s = reduce(s, { type: "HANDOFF_DONE", now: (t += 100) });
+    if (s.phase === "round_intro") s = reduce(s, { type: "INTRO_DONE", now: (t += 100) });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "alice", guess: { latitude: 80, longitude: 0 }, now: (t += 500) });
+    s = reduce(s, { type: "LOCK", playerId: "alice", now: (t += 10) });
+    if (s.phase === "waiting_for_opponent") s = reduce(s, { type: "HANDOFF_DONE", now: (t += 100) });
+    s = reduce(s, { type: "PLACE_PIN", playerId: rival, guess: s.truth!, now: (t += 500) });
+    s = reduce(s, { type: "LOCK", playerId: rival, now: (t += 10) });
+    s = reduce(s, { type: "CONTINUE", now: (t += 500) });
+  }
+  return s;
+}
+
+test("pass and play keeps no stats on the device, whoever finished last", () => {
+  const s = localDuel(true);
+  assert.equal(s.phase, "final_reveal");
+  assert.deepEqual(s.winnerIds, ["seat-2"]);
+  // The screen shows the seat that played last, which is always player two.
+  assert.equal(s.activeSeatId, "seat-2");
+  assert.equal(statsSeatOf(s, "alice"), null);
+});
+
+test("every other duel keeps the device owner's own result", () => {
+  const bot = localDuel(false);
+  assert.equal(bot.phase, "final_reveal");
+  assert.equal(statsSeatOf(bot, "alice"), "alice");
+  const match = finished(11);
+  assert.equal(statsSeatOf(match, "p-host"), "p-host");
+  const guestCopy = mergeHostSnapshot(createLobbyState(), toPublicSnapshot(match), "p-guest");
+  assert.equal(statsSeatOf(guestCopy, "p-guest"), "p-guest");
 });

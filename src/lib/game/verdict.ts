@@ -1,4 +1,6 @@
-import type { PlayerState } from "./types.ts";
+import { formatMiss } from "./cosmos.ts";
+import { feedbackHeadline } from "./scoring.ts";
+import type { MatchState, PlayerState, RoundScore } from "./types.ts";
 
 export interface VerdictRow {
   id: string;
@@ -11,6 +13,8 @@ export interface VerdictRow {
   total: number;
   /** This round's points as a share of the best round score shown (0–1). */
   share: number;
+  /** How far off this player was, as the reveal writes it; absent before a score. */
+  miss?: string;
 }
 
 export interface RoundVerdict {
@@ -40,6 +44,7 @@ export function roundVerdict(players: readonly PlayerState[], selfId?: string): 
       before: Math.max(0, p.totalScore - round),
       total: p.totalScore,
       share: round / best,
+      miss: p.roundScore ? missLabel(p.roundScore) : undefined,
     };
   });
   if (rows.length < 2) return { rows, winnerId: null, tie: false, leaderId: null, lead: 0 };
@@ -55,4 +60,37 @@ export function roundVerdict(players: readonly PlayerState[], selfId?: string): 
     leaderId: lead > 0 ? byTotal[0].id : null,
     lead,
   };
+}
+
+/** A round's distance as the reveal writes it, or "No pin". */
+export function missLabel(score: Pick<RoundScore, "distanceKm" | "decades">): string {
+  return Number.isFinite(score.distanceKm) ? formatMiss(score) : "No pin";
+}
+
+/**
+ * The reveal card's headline. In pass and play the card shows one player's
+ * result on a screen both are looking at, so it names whose it is.
+ */
+export function revealHeadline(
+  score: Pick<RoundScore, "distanceKm" | "feedback" | "decades">,
+  opts: { timedOut?: boolean; name?: string } = {},
+): string {
+  const verdict = !Number.isFinite(score.distanceKm)
+    ? "TIME’S UP"
+    : opts.timedOut
+      ? `${feedbackHeadline(score)} · TIMED OUT`
+      : feedbackHeadline(score);
+  return opts.name ? `${opts.name.toLocaleUpperCase()} · ${verdict}` : verdict;
+}
+
+/**
+ * The results line for a duel won by forfeit, or null when nobody left. The
+ * usual line ("won by 406 points") read as a points win even when the winner
+ * trailed by 406.
+ */
+export function forfeitNote(state: Pick<MatchState, "forfeitBy" | "players" | "winnerIds">): string | null {
+  if (!state.forfeitBy) return null;
+  const leaver = state.players.find((p) => p.id === state.forfeitBy)?.name ?? "Your rival";
+  const winner = state.players.find((p) => p.id === state.winnerIds[0])?.name;
+  return winner ? `${leaver} left the match · ${winner} wins by forfeit` : `${leaver} left the match`;
 }

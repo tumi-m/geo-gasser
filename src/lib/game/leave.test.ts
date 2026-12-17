@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createLobbyState, matchOver, reduce } from "./machine.ts";
+import { createLobbyState, matchOver, reduce, toPublicSnapshot } from "./machine.ts";
 import type { MatchState } from "./types.ts";
+import { forfeitNote } from "./verdict.ts";
+import { mergeHostSnapshot } from "../multiplayer/sync.ts";
 
 const far = { latitude: 70, longitude: -150 };
 
@@ -77,5 +79,62 @@ describe("a rival leaving a duel", () => {
     const late = reduce(s, { type: "PLAYER_LEAVE", playerId: "guest", now: t + 9_000 });
     assert.equal(late.phase, "match_complete");
     assert.deepEqual(late.winnerIds, ["host"]);
+  });
+});
+
+describe("a duel won by forfeit", () => {
+  it("says who left, on the host's results and the guest's", () => {
+    let t = 1_000_000;
+    // The guest leads after place one, then quits.
+    const s = play(duel("points", t), (t += 100));
+    const host = s.players.find((p) => p.id === "host")!;
+    const guest = s.players.find((p) => p.id === "guest")!;
+    assert.ok(guest.totalScore > host.totalScore, "the leaver is ahead on points");
+    const left = reduce(s, { type: "PLAYER_LEAVE", playerId: "guest", now: t + 9_000 });
+    assert.deepEqual(left.winnerIds, ["host"]);
+    assert.equal(left.forfeitBy, "guest");
+    assert.equal(forfeitNote(left), "Guesty left the match · Hosty wins by forfeit");
+    // A guest whose host left files the same leave on its own page.
+    const guestPage = mergeHostSnapshot(createLobbyState(), toPublicSnapshot(s), "guest");
+    const hostLeft = reduce(guestPage, { type: "PLAYER_LEAVE", playerId: "host", now: t + 9_000 });
+    assert.equal(forfeitNote(hostLeft), "Hosty left the match · Guesty wins by forfeit");
+    // Snapshots carry it, for the match server's rooms and a guest's reload.
+    assert.equal(toPublicSnapshot(left).forfeitBy, "guest");
+  });
+
+  it("is not a forfeit once a reveal decided the match, and a rematch forgets it", () => {
+    const { s, t } = decided("points");
+    const left = reduce(s, { type: "PLAYER_LEAVE", playerId: "guest", now: t + 9_000 });
+    assert.equal(left.forfeitBy, undefined);
+    assert.equal(forfeitNote(left), null);
+    // Leaving the results changes nothing either.
+    const done = reduce(s, { type: "CONTINUE", now: t + 1_000 });
+    assert.equal(forfeitNote(reduce(done, { type: "PLAYER_LEAVE", playerId: "guest", now: t + 2_000 })), null);
+    let early = play(duel("points", 1_000_000), 1_000_100);
+    early = reduce(early, { type: "PLAYER_LEAVE", playerId: "guest", now: 1_010_000 });
+    early = reduce(early, { type: "PLAYER_JOIN", playerId: "guest", name: "Guesty", now: 1_020_000 });
+    const again = reduce(early, { type: "REMATCH", seed: 8, now: 1_030_000 });
+    assert.equal(again.forfeitBy, undefined);
+  });
+
+  it("names nobody in a party, which ranks a table instead", () => {
+    let t = 1_000_000;
+    let s = reduce(createLobbyState(), {
+      type: "CREATE_DUEL",
+      playerId: "host",
+      name: "Hosty",
+      roomCode: "PARTY1",
+      seed: 7,
+      now: t,
+      matchLength: "escape",
+      party: true,
+    });
+    s = reduce(s, { type: "PLAYER_JOIN", playerId: "guest", name: "Guesty", now: (t += 10) });
+    s = reduce(s, { type: "PLAYER_JOIN", playerId: "third", name: "Thirdy", now: (t += 10) });
+    s = reduce(s, { type: "START_MATCH", now: (t += 10) });
+    s = reduce(s, { type: "PLAYER_LEAVE", playerId: "guest", now: (t += 10) });
+    s = reduce(s, { type: "PLAYER_LEAVE", playerId: "third", now: (t += 10) });
+    assert.equal(s.phase, "match_complete");
+    assert.equal(forfeitNote(s), null);
   });
 });

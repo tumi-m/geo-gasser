@@ -50,3 +50,14 @@ export function firstRecordOf(storage: RecordStorage | undefined, key: string): 
 export function anyPlacePlayed(state: Pick<MatchState, "roundHistory">): boolean {
   return state.roundHistory.length > 0;
 }
+
+/**
+ * Whose result this device's stats keep, or null for none. Pass and play
+ * shares one device between two people and sets no records. The seat on
+ * screen at its end is always player two's, so recording that seat gave the
+ * owner player two's win, best and closest guess.
+ */
+export function statsSeatOf(state: Pick<MatchState, "duelKind" | "players">, selfId: string): string | null {
+  if (state.duelKind === "hotseat") return null;
+  return (state.players.find((p) => p.id === selfId) ?? state.players[0])?.id ?? selfId;
+}

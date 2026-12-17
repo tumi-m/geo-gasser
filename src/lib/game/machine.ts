@@ -557,6 +557,8 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
             ...bump(state, "match_complete", event.now),
             hostId,
             ...settled({ ...state, players }, [remaining[0].id]),
+            // The results say who left: the points can show the winner behind.
+            forfeitBy: isParty(state) ? undefined : event.playerId,
           };
         }
         // A party plays on without the leaver: if everyone still here has
@@ -576,7 +578,7 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
       if (!["waiting_for_players", "match_starting", "rematch_pending"].includes(state.phase)) return state;
       // Only the players who are here take a seat: a rematch never deals in a ghost.
       const seated = isParty(state) ? state.players.filter((p) => p.connected) : state.players;
-      return beginRound({ ...state, roundIndex: 0, questionIndex: 0, roundHistory: [], winnerIds: [], players: withHealth(seated.map((p) => ({
+      return beginRound({ ...state, roundIndex: 0, questionIndex: 0, roundHistory: [], winnerIds: [], forfeitBy: undefined, players: withHealth(seated.map((p) => ({
         ...emptyPlayer(p.id, p.name, p.avatarId, p.kind),
       })), state) }, event.now);
     }
@@ -779,6 +781,7 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
         revealed: false,
         roundHistory: [],
         winnerIds: [],
+        forfeitBy: undefined,
         truth: undefined,
         roundStartedAtMs: undefined,
         revealedAtMs: undefined,
@@ -869,6 +872,7 @@ export function toPublicSnapshot(state: MatchState): PublicSnapshot {
     revealed: state.revealed,
     roundHistory: state.roundHistory,
     winnerIds: state.winnerIds,
+    forfeitBy: state.forfeitBy,
     movement: state.movement,
     duelRule: state.duelRule,
     streak: state.streak,

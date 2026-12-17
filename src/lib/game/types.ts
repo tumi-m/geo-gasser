@@ -224,6 +224,8 @@ export interface MatchState {
   revealed: boolean;
   roundHistory: RoundRecord[];
   winnerIds: string[];
+  /** A duel won by forfeit: who left before it was decided. */
+  forfeitBy?: string;
   lastEventAt: number;
   duelKind?: "online" | "bot" | "hotseat";
   activeSeatId?: string;
@@ -273,6 +275,7 @@ export interface PublicSnapshot {
   revealed: boolean;
   roundHistory: RoundRecord[];
   winnerIds: string[];
+  forfeitBy?: string;
   movement?: MovementRule;
   duelRule?: DuelRule;
   streak?: boolean;

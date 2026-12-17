@@ -91,7 +91,8 @@ import {
   isHostGoodbye,
   yieldsRoomTo,
 } from "@/lib/multiplayer/room-life";
-import { anyPlacePlayed, firstRecordOf, matchRecordKey } from "@/lib/game/match-record";
+import { anyPlacePlayed, firstRecordOf, matchRecordKey, statsSeatOf } from "@/lib/game/match-record";
+import { handOffNote } from "@/lib/game/handoff";
 import {
   isWireMessage,
   sanitizeName,
@@ -109,6 +110,7 @@ import { LockStamp } from "./lock-stamp";
 import { PointsFly } from "./points-fly";
 import { PointsPot } from "./points-pot";
 import { PauseMenu } from "./pause-menu";
+import { HandOffOverlay } from "./hand-off-overlay";
 import { VsFaceoff } from "./vs-faceoff";
 import { PartyRoom, RoomRefused } from "./party-room";
 import { PartyBoard, PartyHud, PartyRollCall, PartyRoundSplash } from "./party-bits";
@@ -1099,6 +1101,14 @@ export function MatchApp({
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [mode]);
+  // A round that goes live while the player is away waits for them. The
+  // title card ends on a timer, which keeps running in a hidden tab and
+  // behind Settings (the header's button until the round starts).
+  useEffect(() => {
+    if (!canPause) return;
+    if (document.visibilityState === "hidden") pause("away");
+    else if (showSettings) pause("menu");
+  }, [canPause, showSettings, pause]);
   const live3d = ROUND4_3D_LIVE && reconstructionRound && Boolean(env);
 
   // The clock waits for the scene: the intro holds until the photo, panorama
@@ -1116,6 +1126,9 @@ export function MatchApp({
     duelKind === "hotseat"
       ? (state.players.find((p) => p.id === state.activeSeatId) ?? state.players[0])
       : (state.players.find((p) => p.id === selfId) ?? state.players[0]);
+  // Pass and play shows one photo, panorama and cosmos ruler to two seats.
+  // Keyed per seat, player two's opens fresh, not on player one's zoom.
+  const seatKey = duelKind === "hotseat" ? `:${state.activeSeatId ?? ""}` : "";
   // A party is many players in one room: screens show a table, not a rival.
   const partyOn = isParty(state);
   const opponent = partyOn ? undefined : state.players.find((p) => p.id !== you?.id);
@@ -1407,9 +1420,11 @@ export function MatchApp({
       roundHistory: state.roundHistory,
     });
     if (mode === "duel" && duelKind === "online" && !firstRecordOf(tabStorage(), recordKey)) return;
-    // Hotseat switches the active seat; record the seat that just finished so
-    // its score, distances and win flag all describe the same player.
-    const statsId = you?.id ?? selfId;
+    // Pass and play keeps nothing: the seat on screen at the end is player
+    // two's, and neither player's result is the owner's record.
+    const statsId = statsSeatOf({ duelKind: state.duelKind, players: state.players }, selfId);
+    if (statsId == null) return;
+    const player = state.players.find((p) => p.id === statsId);
     // Cosmos questions are measured in AU, not km: map stats skip them.
     const earthRounds = state.roundHistory.filter((r) => !r.cosmos);
     const distances = earthRounds
@@ -1431,9 +1446,6 @@ export function MatchApp({
       .filter((s) => s && s.distanceKm <= 5)
       .map((s) => s!.responseMs);
     const before = loadStats();
-    // Pass-and-play shares one device's stats between two people: its scores
-    // neither set nor beat a record, which would credit whoever finished last.
-    const hotseat = mode === "duel" && duelKind === "hotseat";
     const healthDuelMatch = isHealthDuel({ mode: state.mode, duelRule: state.duelRule });
     const run = state.streak ? streakCount({ roundHistory: state.roundHistory }) : 0;
     // The career's view of the match: XP and medals are worked out from this.
@@ -1441,7 +1453,7 @@ export function MatchApp({
       kind: state.streak ? "streak" : state.mode,
       opponent: duelKind === "bot" ? "bot" : duelKind === "online" ? "online" : undefined,
       health: healthDuelMatch,
-      score: you?.totalScore ?? 0,
+      score: player?.totalScore ?? 0,
       won: state.mode === "duel" && state.winnerIds.includes(statsId) && state.winnerIds.length === 1,
       places: earthRounds.filter((r) => r.guesses[statsId]).length,
       rightCountries: state.streak
@@ -1453,7 +1465,7 @@ export function MatchApp({
         : null,
       fastestAccurateMs: fastest.length ? Math.min(...fastest) : null,
       run: state.streak ? run : undefined,
-      healthLeft: healthDuelMatch ? you?.health : undefined,
+      healthLeft: healthDuelMatch ? player?.health : undefined,
       party: isParty({ mode: state.mode, party: state.party })
         ? (() => {
             const table = partyStandings(state.players, true);
@@ -1468,7 +1480,6 @@ export function MatchApp({
       }),
     };
     const award = (recorded: ReturnType<typeof loadStats>) => {
-      if (hotseat) return;
       setCareerAward({ seed: state.seed, award: recordCareer(recorded, summary).award });
     };
     // A Country Streak's record is its run, not its points.
@@ -1478,9 +1489,9 @@ export function MatchApp({
       award(recordStreak(before, run));
       return;
     }
-    const score = you?.totalScore ?? 0;
+    const score = player?.totalScore ?? 0;
     // A health duel ends when someone is out, so its points total is no record.
-    const noRecord = hotseat || healthDuelMatch;
+    const noRecord = healthDuelMatch;
     if (!noRecord && isNewBest(before, state.matchLength, score))
       setBeatBest({ seed: state.seed, previous: previousBest(before, state.matchLength)! });
     const recorded = recordMatch(before, {
@@ -1507,10 +1518,10 @@ export function MatchApp({
     state.movement,
     state.party,
     state.players,
+    state.duelKind,
     mode,
     duelKind,
     selfId,
-    you,
   ]);
 
   const onGuess = (p: LatLng) => {
@@ -1664,6 +1675,16 @@ export function MatchApp({
   const quit = () => leaveTo("/");
 
   const keyboardStart = useRef(false);
+  // Pass and play: the phone changes hands. Taken from the keyboard, the map
+  // takes focus when the turn's clock starts, as after a title card.
+  const handingOff = duelKind === "hotseat" && state.phase === "waiting_for_opponent";
+  const handOff = useCallback(
+    (byKeyboard: boolean) => {
+      if (byKeyboard) keyboardStart.current = true;
+      dispatch({ type: "HANDOFF_DONE", now: Date.now() });
+    },
+    [dispatch],
+  );
   useEffect(() => {
     if (state.phase !== "round_active" || !keyboardStart.current) return;
     keyboardStart.current = false;
@@ -1707,6 +1728,14 @@ export function MatchApp({
         if (e.key === "Enter") finishIntro();
         return;
       }
+      // Enter hands the phone on wherever focus is, once: a held Enter from
+      // the lock that opened the hand-off must not pass it straight on. Its
+      // default goes too, or a focused button would take it a second time.
+      if (e.key === "Enter" && handingOff) {
+        e.preventDefault();
+        if (!e.repeat) handOff(true);
+        return;
+      }
       if (
         e.key === "Enter" &&
         (state.phase === "round_active" ||
@@ -1741,6 +1770,8 @@ export function MatchApp({
     pause,
     showFaceoff,
     endFaceoff,
+    handingOff,
+    handOff,
   ]);
 
   // Both transports report trouble the same way: the P2P room through its
@@ -2251,7 +2282,9 @@ export function MatchApp({
         />
       )}
 
-      <div className="scene-viewport">
+      {/* While the phone changes hands the match behind the cover is inert:
+          out of the tab order and hidden from screen readers. */}
+      <div className="scene-viewport" inert={handingOff}>
         <Suspense fallback={<div className="absolute inset-0 bg-bg-subtle" />}>
           {/* Street View is searched once per place and stays loaded while the
               photo is on screen, so switching back is instant and keeps where
@@ -2298,7 +2331,7 @@ export function MatchApp({
             />
           ) : scene?.isPano && !panoFailed ? (
             <PanoViewer
-              key={scene.src}
+              key={`${scene.src}${seatKey}`}
               src={scene.src}
               imageId={scene.imageId}
               provider={scene.provider}
@@ -2312,7 +2345,7 @@ export function MatchApp({
             />
           ) : flatScene ? (
             <SceneExplorer
-              key={flatScene.src}
+              key={`${flatScene.src}${seatKey}`}
               src={flatScene.src}
               fit={settings.photoFit}
               onToggleFit={() =>
@@ -2371,7 +2404,7 @@ export function MatchApp({
           It used to appear only after the search, and never on places with
           no photo of their own, so whole rounds went by without it. */}
       {!cosmic && scene && (
-        <div className={cn("view-source", showingReveal && "is-reveal")} role="group" aria-label="Scene">
+        <div className={cn("view-source", showingReveal && "is-reveal")} role="group" aria-label="Scene" inert={handingOff}>
           <button
             type="button"
             aria-pressed={viewSource === "photo"}
@@ -2402,6 +2435,7 @@ export function MatchApp({
 
       <header
         ref={measureHud}
+        inert={handingOff}
         className="match-hud relative z-20 flex items-start justify-between gap-3 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
       >
         <div className="flex min-w-0 flex-col gap-2">
@@ -2617,28 +2651,15 @@ export function MatchApp({
         </p>
       )}
 
-      {duelKind === "hotseat" && state.phase === "waiting_for_opponent" && (
-        <div className={cn("absolute inset-0 z-40 flex flex-col items-center justify-center px-6 text-center", mono ? "bg-bg" : "bg-bg/92")}>
-          <PlayerAvatar id={you?.avatarId} size={72} live track />
-          <p className="mt-5 text-xs uppercase tracking-[0.28em] text-muted">Pass the phone</p>
-          <h2 className="font-display mt-2 text-4xl">{you?.name}</h2>
-          <p className="mt-3 max-w-sm text-muted">
-            Same location. Fresh {state.durationSec || 45} seconds. Don’t peek at the last pin.
-          </p>
-          <Button
-            className="mt-8"
-            size="lg"
-            onClick={() => dispatch({ type: "HANDOFF_DONE", now: Date.now() })}
-          >
-            I’m {you?.name}
-          </Button>
-        </div>
+      {handingOff && (
+        <HandOffOverlay name={you?.name ?? ""} avatarId={you?.avatarId} note={handOffNote(state)} onDone={handOff} />
       )}
 
       {cosmic && (
-        <div hidden={exploring && !showingReveal}>
+        <div hidden={exploring && !showingReveal} inert={handingOff}>
           <Suspense fallback={null}>
             <CosmicRuler
+              key={seatKey}
               guess={you?.guess}
               onGuess={onGuess}
               disabled={!canGuess}
@@ -2661,7 +2682,7 @@ export function MatchApp({
       )}
 
       {(loc || scene) && !cosmic && (
-        <div hidden={exploring && !showingReveal}>
+        <div hidden={exploring && !showingReveal} inert={handingOff}>
           <GuessMap
             // The map paints its palette once; a new look draws a new map.
             key={theme}
@@ -2784,6 +2805,7 @@ export function MatchApp({
           timedOut={state.phase === "round_expired"}
           reducedMotion={settings.reducedMotion}
           markSelf={duelKind !== "hotseat"}
+          whose={duelKind === "hotseat" ? you.name : undefined}
           streak={you && !state.streak ? scoreStreak(state.roundHistory, you.id) : 0}
           ruleNote={ruleNote}
           onContinue={continueRound}

@@ -1,8 +1,8 @@
 import {
   ACCURACY_MAX,
   BADGE_COPY,
-  feedbackHeadline,
   formatMiss,
+  revealHeadline,
   type PlayerState,
   type RoundScore,
 } from "@/lib/game";
@@ -29,12 +29,18 @@ export function RevealOverlay({
   timedOut,
   reducedMotion,
   markSelf,
+  whose,
   streak = 0,
   ruleNote,
   board,
   countdown,
   waitNote,
 }: {
+  /**
+   * Pass and play: the name of the player whose result the card shows. The
+   * headline names them, and each row below gives its own distance.
+   */
+  whose?: string;
   /** Party rooms: the standings, in place of the head-to-head verdict. */
   board?: React.ReactNode;
   /** Party rooms: seconds until the room moves on by itself. */
@@ -66,11 +72,7 @@ export function RevealOverlay({
   // The wait note's sentence goes into its live region once the region is there.
   const said = useSaidLater();
   const hasPin = Number.isFinite(score.distanceKm);
-  const headline = !hasPin
-    ? "TIME’S UP"
-    : timedOut
-      ? `${feedbackHeadline(score)} · TIMED OUT`
-      : feedbackHeadline(score);
+  const headline = revealHeadline(score, { timedOut, name: whose });
   const shownKm = useCountUp(hasPin ? score.distanceKm : 0, 900, Boolean(reducedMotion));
   const shownRound = useCountUp(score.roundScore, 900, Boolean(reducedMotion));
   // Scores from before the clock tiers carry no factor: read it off the totals.
@@ -204,6 +206,7 @@ export function RevealOverlay({
               players={opponent ? [you, opponent] : [you]}
               selfId={you.id}
               markSelf={markSelf}
+              showMiss={Boolean(whose)}
               reducedMotion={reducedMotion}
             />
           )}
