@@ -69,6 +69,7 @@ import { useRevealOnScroll } from "@/components/motion/use-reveal";
 import { usePointerTilt } from "@/components/motion/use-pointer-tilt";
 import { DotGlobe } from "@/components/motion/dot-globe";
 import { globeForAtlas } from "@/components/motion/globe-presets";
+import { warmMap } from "@/lib/map/warm";
 
 /** The party tile's crowd: six bots from the builder, one of each shape. */
 const PARTY_CROWD = [
@@ -95,6 +96,9 @@ export function HomeScreen() {
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
   const [stats, setStats] = useState(EMPTY_STATS);
   const [loaded, setLoaded] = useState(false);
+  // The map's files arrive while the player is still here, so the first
+  // round's map is ready when it opens.
+  useEffect(() => warmMap(), []);
   useEffect(() => {
     setSettings(loadSettings());
     setStats(loadStats());

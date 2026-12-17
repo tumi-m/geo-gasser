@@ -52,8 +52,30 @@ const DETAIL_CODES = new Set(DETAIL.countries.features.map((f) => f.properties.c
 type PinKind = "you" | "truth" | "opp";
 /** A standing pin with a tip, or the small dot (the answer, unnamed party pins). */
 type PinShape = "pin" | "dot";
-type MapStatus = "loading" | "ready" | "error";
+type MapStatus = "loading" | "ready";
 type Region = "ZA" | "NL" | "world";
+
+/**
+ * Reload the page once for a map whose files keep failing to arrive while
+ * the site itself answers: a browser that keeps a failed script failed, or
+ * files a new release has replaced. Never without the site in reach (that
+ * reload would show the browser's own error page instead of the game), and
+ * at most once in ten minutes, so the map otherwise keeps trying quietly.
+ */
+async function reloadForMap(): Promise<boolean> {
+  try {
+    const key = "atlas-map-reload";
+    const last = Number(sessionStorage.getItem(key) || 0);
+    if (Date.now() - last < 10 * 60_000) return false;
+    const site = await fetch("/", { method: "HEAD", cache: "no-store" });
+    if (!site.ok) return false;
+    sessionStorage.setItem(key, String(Date.now()));
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
 
 /** How each region is framed: the same box and zoom cap for a fly and a re-fit. */
 const REGION_FIT: Record<Region, { bounds: [[number, number], [number, number]]; maxZoom: number }> = {
@@ -318,6 +340,17 @@ export function GuessMap({
   const wasPeek = useRef(peek);
   const [status, setStatus] = useState<MapStatus>("loading");
   const [epoch, setEpoch] = useState(0);
+  // The map heals itself: a load that fails is tried again on a fresh host,
+  // quietly, sooner at first and then every few seconds, and at once when
+  // the connection comes back. The player only ever sees it loading.
+  const failures = useRef(0);
+  const retryTimer = useRef(0);
+  const retryNow = () => {
+    window.clearTimeout(retryTimer.current);
+    retryTimer.current = 0;
+    pendingFocus.current = regionRef.current ?? "world";
+    setEpoch((n) => n + 1);
+  };
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -370,9 +403,13 @@ export function GuessMap({
         check();
       });
 
+    // Which part failed decides the cure: files that did not arrive, or the
+    // map's own setup.
+    let stage: "files" | "setup" = "files";
     void (async () => {
       try {
         const [leaflet, placeModule] = await Promise.all([import("leaflet"), import("@/lib/map/places")]);
+        stage = "setup";
         LRef.current = leaflet;
         if (!cancelled) setPlaces(placeModule);
         await waitForBox();
@@ -470,6 +507,7 @@ export function GuessMap({
 
         map.whenReady(() => {
           if (cancelled) return;
+          failures.current = 0;
           setStatus("ready");
           kickSize();
           if (guessRef.current) placePin("you", guessRef.current);
@@ -485,8 +523,23 @@ export function GuessMap({
         window.visualViewport?.addEventListener("resize", onViewport);
         viewportKickRef.current = onViewport;
         kickSize();
-      } catch {
-        if (!cancelled) setStatus("error");
+      } catch (err) {
+        if (cancelled) return;
+        failures.current += 1;
+        console.error(`The map ${stage === "files" ? "could not load its files" : "failed to start"}; trying again.`, err);
+        const later = () => {
+          if (cancelled) return;
+          const wait = Math.min(6000, 250 * 2 ** (failures.current - 1));
+          window.clearTimeout(retryTimer.current);
+          retryTimer.current = window.setTimeout(retryNow, wait);
+        };
+        // Some browsers keep a script that failed to arrive failed until the
+        // page reloads. The match is saved, so a reload carries on with it.
+        if (stage === "files" && failures.current >= 4) {
+          void reloadForMap().then((reloading) => {
+            if (!reloading) later();
+          });
+        } else later();
       }
     })();
 
@@ -507,6 +560,17 @@ export function GuessMap({
     };
      
   }, [epoch]);
+
+  useEffect(() => {
+    const back = () => {
+      if (failures.current > 0) retryNow();
+    };
+    window.addEventListener("online", back);
+    return () => {
+      window.removeEventListener("online", back);
+      window.clearTimeout(retryTimer.current);
+    };
+  }, []);
 
   function placePin(key: string, point: LatLng, kind: PinKind = "you", label?: string, shape: PinShape = "pin") {
     const map = mapRef.current;
@@ -1219,6 +1283,9 @@ export function GuessMap({
 
       <div className="map-dock-map relative z-0 min-h-0 flex-1">
         <div
+          // A fresh element for every try, so a map that half-started on the
+          // last one cannot block the next ("container already initialized").
+          key={epoch}
           ref={hostRef}
           className="absolute inset-0"
           role="application"
@@ -1256,21 +1323,7 @@ export function GuessMap({
 
         {status !== "ready" && (
           <div className="pointer-events-none absolute inset-0 z-[701] flex items-center justify-center bg-bg-elevated/80">
-            {status === "loading" ? (
-              <p className="text-xs uppercase tracking-wider text-muted">Loading map</p>
-            ) : (
-              <button
-                type="button"
-                className="pointer-events-auto h-11 rounded-[var(--radius-sm)] border border-border bg-bg px-4 text-xs font-medium uppercase tracking-wider"
-                onClick={() => {
-                  setStatus("loading");
-                  pendingFocus.current = "world";
-                  setEpoch((n) => n + 1);
-                }}
-              >
-                Retry map
-              </button>
-            )}
+            <p className="text-xs uppercase tracking-wider text-muted">Loading map</p>
           </div>
         )}
 

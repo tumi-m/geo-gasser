@@ -136,6 +136,7 @@ import { MatchMeta, QuestionMark, RoundPips, TimerRing } from "./timer-ring";
 import { ScoreTally } from "./score-tally";
 import { FinalResults } from "./final-results";
 import { cn } from "@/lib/utils";
+import { warmMap } from "@/lib/map/warm";
 import { applyTheme, useTheme } from "@/lib/theme";
 
 // three.js and the reconstruction scene load only when a round needs them, so
@@ -178,6 +179,8 @@ export function MatchApp({
   const hudChip = mono ? "bg-bg" : "rounded-full bg-bg/75";
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [showSettings, setShowSettings] = useState(false);
+  // A room link skips the home page: the map's files arrive in the room.
+  useEffect(() => warmMap(), []);
   const [state, setState] = useState<MatchState>(() => createLobbyState());
   const [remaining, setRemaining] = useState(ROUND_DURATION_SEC);
   const [expanded, setExpanded] = useState(false);
