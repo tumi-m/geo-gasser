@@ -277,6 +277,12 @@ test("a room sends its key with every request, and nobody else can speak as its 
     return r;
   };
   const poll = (r: P2PRoom) => (r as unknown as { pollOnce(): Promise<void> }).pollOnce();
+  /** Wait for the relay to have answered `count` requests of a kind, not for a guessed time. */
+  const answered = async (what: string, count = 1) => {
+    for (let i = 0; i < 500 && sent.filter((s) => s.what === what).length < count; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+  };
   const hostKey = newPeerKey();
   const guestKey = newPeerKey();
   const host = make("p-host", hostKey);
@@ -290,17 +296,18 @@ test("a room sends its key with every request, and nobody else can speak as its 
     "ice",
     { candidate: "" },
   );
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await answered("mail");
   await poll(host);
   assert.deepEqual(heard, [["p-guest", { t: "hello", peerId: "p-guest" }]]);
   await guest.leaveForGood();
   host.close();
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await answered("leave", 2);
   const keyOf = (what: string) => (what.endsWith("p-host") ? hostKey : what.endsWith("p-guest") ? guestKey : null);
-  assert.deepEqual(
-    sent.map((s) => s.what),
-    ["poll p-host", "poll p-guest", "mail", "signal", "poll p-host", "leave", "leave"],
-  );
+  const order = sent.map((s) => s.what);
+  assert.deepEqual(order.slice(0, 2), ["poll p-host", "poll p-guest"]);
+  // The hello and the signal go out together, so either may be answered first.
+  assert.deepEqual(order.slice(2, 4).sort(), ["mail", "signal"]);
+  assert.deepEqual(order.slice(4), ["poll p-host", "leave", "leave"]);
   assert.ok(sent.every((s) => s.status === 200), "the relay took every request");
   assert.ok(
     sent.every((s) => s.key === hostKey || s.key === guestKey),
