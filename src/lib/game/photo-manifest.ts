@@ -21,6 +21,10 @@ export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
     "attribution": "Photo: Mike Peel (www.mikepeel.net), Wikimedia Commons, CC BY-SA 4.0. Wikipedia: Sandton City.",
     "source": "https://commons.wikimedia.org/wiki/File:At_Wiki_Indaba_2024_175.jpg"
   },
+  "loc_05": {
+    "attribution": "Photo: South African Tourism from South Africa, Wikimedia Commons, CC BY 2.0. Wikipedia: North Beach, Durban.",
+    "source": "https://commons.wikimedia.org/wiki/File:Addington_Beach,_Durban,_KwaZulu-Natal,_South_Africa_(19892672743).jpg"
+  },
   "loc_11": {
     "attribution": "Photo: Diego Delso, Wikimedia Commons, CC BY-SA 4.0. Wikipedia: Cape Point.",
     "source": "https://commons.wikimedia.org/wiki/File:Cape_Point,_Sud%C3%A1frica,_2018-07-23,_DD_101.jpg"
@@ -32,6 +36,10 @@ export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
   "loc_17": {
     "attribution": "Photo: Fred Romero from Paris, France, Wikimedia Commons, CC BY 2.0. Wikipedia: Erasmusbrug.",
     "source": "https://commons.wikimedia.org/wiki/File:Erasmusbrug_%26_De_Rotterdam.jpg"
+  },
+  "loc_20": {
+    "attribution": "Photo: S. Perquin, Wikimedia Commons, CC BY-SA 4.0. Wikipedia: Eindhoven.",
+    "source": "https://commons.wikimedia.org/wiki/File:Emmasingel,_Eindhoven_(2024).jpg"
   },
   "loc_21": {
     "attribution": "Photo: Wutsje, Wikimedia Commons, CC BY-SA 3.0. Wikipedia: Grote Markt (Groningen).",
@@ -65,6 +73,10 @@ export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
     "attribution": "Photo: Ymblanter, Wikimedia Commons, CC BY-SA 4.0.",
     "source": "https://commons.wikimedia.org/wiki/File:Pretoria_Voortrekker_Monument_seen_from_the_bottom_of_the_stairs.jpg"
   },
+  "loc_56": {
+    "attribution": "Photo: Bybbisch94, Christian Gebhardt, Wikimedia Commons, CC BY-SA 4.0. Wikipedia: Rijksmuseum.",
+    "source": "https://commons.wikimedia.org/wiki/File:20220525.Rijksmuseum_Amsterdam.-011.jpg"
+  },
   "loc_57": {
     "attribution": "Photo: C messier, Wikimedia Commons, CC BY-SA 4.0.",
     "source": "https://commons.wikimedia.org/wiki/File:Magere_Brug_2044.jpg"
@@ -76,6 +88,10 @@ export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
   "loc_59": {
     "attribution": "Photo: Dennis G. Jarvis, Wikimedia Commons, CC BY-SA 2.0.",
     "source": "https://commons.wikimedia.org/wiki/File:Netherlands-4372_-_Harbour_View_(11994984823).jpg"
+  },
+  "loc_61": {
+    "attribution": "Photo: Jan dijkstra, Wikimedia Commons, CC BY-SA 4.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Gouda%27s_trots..jpg"
   },
   "loc_62": {
     "attribution": "Photo: Ralf Roletschek, Wikimedia Commons, CC BY 3.0.",
@@ -97,6 +113,10 @@ export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
     "attribution": "Photo: Gouwenaar, Wikimedia Commons, CC BY-SA 4.0.",
     "source": "https://commons.wikimedia.org/wiki/File:20200922_Oldehove_Leeuwarden.jpg"
   },
+  "loc_74": {
+    "attribution": "Photo: Celso FLORES, Wikimedia Commons, CC BY 2.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:FIFA_World_Cup_2010_Mexico_VS_South_Africa.jpg"
+  },
   "loc_76": {
     "attribution": "Photo: Ymblanter, Wikimedia Commons, CC BY-SA 4.0.",
     "source": "https://commons.wikimedia.org/wiki/File:Upington_Scott_Street_seen_from_Kort_Street_to_the_northeast.jpg"
@@ -104,6 +124,10 @@ export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
   "loc_79": {
     "attribution": "Photo: JR Ferrer Paris from San Antonio de los Altos, Venezuela, Wikimedia Commons, CC BY-SA 2.0.",
     "source": "https://commons.wikimedia.org/wiki/File:Invierno_en_Hluhluwe_(4687414530).jpg"
+  },
+  "loc_84": {
+    "attribution": "Photo: South African Tourism from South Africa, Wikimedia Commons, CC BY 2.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Mafikeng,_North_West,_South_Africa_(19912600993).jpg"
   },
   "loc_93": {
     "attribution": "Photo: Anthony Ruijtenbeek, Wikimedia Commons, CC BY 4.0.",
@@ -152,6 +176,10 @@ export const PHOTO_EXTRAS: Record<string, Partial<PhotoCredit>> = {
   "loc_145": {
     "attribution": "Photo: Diego Delso, Wikimedia Commons, CC BY-SA 4.0.",
     "source": "https://commons.wikimedia.org/wiki/File:G%C3%B6reme,_Capadocia,_Turqu%C3%ADa,_2024-10-01,_DD_30.jpg"
+  },
+  "loc_146": {
+    "attribution": "Photo: Moonik, Wikimedia Commons, CC BY-SA 3.0.",
+    "source": "https://commons.wikimedia.org/wiki/File:Exterior_of_Sultan_Ahmed_I_Mosque_in_Istanbul,_Turkey_002.jpg"
   },
   "loc_147": {
     "attribution": "Photo: A.Savin, Wikimedia Commons, CC BY-SA 3.0.",

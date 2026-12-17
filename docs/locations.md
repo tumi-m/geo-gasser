@@ -39,7 +39,7 @@ Matches shuffle this pool. Standard match: **15 ZA + 15 NL stills**, then **10 r
 | loc_17 | Erasmusbrug | Rotterdam | 51.909167 | 4.486667 | Wikipedia |
 | loc_18 | Binnenhof | The Hague | 52.079631 | 4.313035 | Wikipedia |
 | loc_19 | Dom Tower | Utrecht | 52.09065 | 5.1214 | Wikipedia |
-| loc_20 | Lichttoren, Strijp-S | Eindhoven | 51.4474 | 5.4563 | Reconstruction plate |
+| loc_20 | Lichttoren | Eindhoven | 51.4409 | 5.4755 | Commons photo geotags; moved from Strijp-S on 17 December 2026, Commons photo |
 | loc_21 | Grote Markt | Groningen | 53.2186 | 6.5676 | Reconstruction plate |
 | loc_22 | Vrijthof | Maastricht | 50.849172 | 5.688419 | Wikipedia |
 | loc_23 | Delft historic centre | Delft | 52.011667 | 4.359167 | Wikipedia |

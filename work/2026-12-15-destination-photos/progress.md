@@ -57,7 +57,11 @@ The picks and their credits are committed with the photos
   in its title, which stands near the city centre. Settle the pin and the
   title together when its photo is replaced.
 
+- The third search gave seven more real photographs (see checks.md). The
+  Lichttoren's pin and title were settled with its photo. God's Window and
+  Vilakazi Street remain benched.
+
 ## Next action
 
-Review the targeted third search (the six benched places, the Rijksmuseum
-still, FNB Stadium and the Sultan Ahmed Mosque).
+None open for the photos. God's Window and Vilakazi Street could return if
+a good photograph of either appears on Commons.
