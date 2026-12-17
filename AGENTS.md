@@ -391,3 +391,8 @@ Rules this repo has already paid for:
 - **When rows can change order, colour them by player, not by index.** Pass
   and play put the rival's row first, and the winner wore the other player's
   colour.
+- **A screen that can fail to load heals itself; it does not hand the player
+  a Retry button.** A player saw a blank map with Retry map mid-round. The
+  map now retries quietly on a fresh element, and reloads the page once
+  only if the site answers and its files still fail. A `catch` that
+  swallows the error also hides the cause, so log it.
