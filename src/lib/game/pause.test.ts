@@ -7,6 +7,19 @@ import type { MatchState } from "./types.ts";
 
 const now = 5_000_000;
 
+/**
+ * A seed whose Street View solo opens on a Street View-only place. The list
+ * of such places shrinks as places get photographs, so search for one
+ * rather than pin a seed that may stop opening on one.
+ */
+function streetViewSeed(): number {
+  for (let seed = 1; seed < 500; seed++) {
+    const s = reduce(createLobbyState(), { type: "CREATE_SOLO", playerId: "p1", name: "Ada", seed, now, matchLength: "escape", streetView: true });
+    if (needsStreetView(getLocation(s.locationIds[0])!)) return seed;
+  }
+  throw new Error("no seed opens on a Street View-only place");
+}
+
 function soloRound(): MatchState {
   const s = reduce(createLobbyState(), { type: "CREATE_SOLO", playerId: "p1", name: "Ada", seed: 3, now });
   return reduce(s, { type: "INTRO_DONE", now: now + 1 });
@@ -74,16 +87,17 @@ describe("pause", () => {
 
   it("keeps the pause when a Street View place is swapped while paused", () => {
     // A solo round on a Street View-only place, paused (Esc, or the tab hidden).
+    const seed = streetViewSeed();
     let s = reduce(createLobbyState(), {
       type: "CREATE_SOLO",
       playerId: "p1",
       name: "Ada",
-      seed: 1,
+      seed,
       now,
       matchLength: "escape",
       streetView: true,
     });
-    assert.ok(needsStreetView(getLocation(s.locationIds[0])!), "seed 1 opens on a Street View-only place");
+    assert.ok(needsStreetView(getLocation(s.locationIds[0])!), `seed ${seed} opens on a Street View-only place`);
     s = reduce(s, { type: "INTRO_DONE", now: now + 8_000 });
     s = reduce(s, { type: "PAUSE", now: now + 9_000 });
     // Its panorama search then finds nothing, and a photo place stands in.
@@ -98,7 +112,7 @@ describe("pause", () => {
     assert.equal(s.pausedAtMs, undefined);
     assert.equal(s.roundStartedAtMs, now + 300_000);
     // A swap with no pause starts the clock at once, as before.
-    let live = reduce(createLobbyState(), { type: "CREATE_SOLO", playerId: "p1", name: "Ada", seed: 1, now, matchLength: "escape", streetView: true });
+    let live = reduce(createLobbyState(), { type: "CREATE_SOLO", playerId: "p1", name: "Ada", seed, now, matchLength: "escape", streetView: true });
     live = reduce(live, { type: "INTRO_DONE", now: now + 8_000 });
     live = reduce(live, { type: "SWAP_PLACE", now: now + 9_000 });
     assert.equal(live.pausedAtMs, undefined);
