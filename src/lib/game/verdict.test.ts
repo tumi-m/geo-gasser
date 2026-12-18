@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { PlayerState, RoundScore } from "./types.ts";
+import type { MatchState, PlayerState, RoundScore } from "./types.ts";
 import { createLobbyState, reduce } from "./machine.ts";
-import { revealHeadline, roundVerdict, verdictFirstId } from "./verdict.ts";
+import { ranOutOfTime, revealHeadline, roundVerdict, verdictFirstId } from "./verdict.ts";
 
 const score = (roundScore: number) => ({ roundScore }) as RoundScore;
 const player = (id: string, name: string, total: number, round?: number): PlayerState => ({
@@ -126,5 +126,38 @@ describe("pass and play reveal", () => {
     // Everyone else's card reads as before.
     assert.doesNotMatch(revealHeadline(bob), /BOB/);
     assert.equal(revealHeadline({ ...bob, distanceKm: Number.POSITIVE_INFINITY }), "TIME’S UP");
+  });
+});
+
+describe("ran out of time", () => {
+  /** An online duel's first place: the host locks in time, the guest only pins. */
+  function oneLocked(): MatchState {
+    const t = 1_000;
+    let s = reduce(createLobbyState(), { type: "CREATE_DUEL", playerId: "h", name: "Host", roomCode: "ABC123", seed: 3, now: t });
+    s = reduce(s, { type: "PLAYER_JOIN", playerId: "g", name: "Guest", now: t + 1 });
+    s = reduce(s, { type: "START_MATCH", now: t + 2 });
+    s = reduce(s, { type: "INTRO_DONE", now: t + 3 });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "h", guess: { latitude: 85, longitude: 0 }, now: t + 1_000 });
+    s = reduce(s, { type: "LOCK", playerId: "h", now: t + 1_000 });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "g", guess: { latitude: 85, longitude: 0 }, now: t + 2_000 });
+    return reduce(s, { type: "TIMEOUT", now: s.roundStartedAtMs! + s.durationSec * 1000 });
+  }
+
+  it("is said only to the player who never locked, not to the rival who did", () => {
+    const s = oneLocked();
+    assert.equal(s.phase, "round_expired");
+    const host = s.players.find((p) => p.id === "h")!;
+    const guest = s.players.find((p) => p.id === "g")!;
+    assert.equal(ranOutOfTime(s, host), false);
+    assert.equal(ranOutOfTime(s, guest), true);
+    // The host's card reads its own verdict; the guest's says time ran out.
+    assert.doesNotMatch(revealHeadline(host.roundScore!, { timedOut: ranOutOfTime(s, host) }), /TIMED OUT/);
+    assert.equal(revealHeadline(guest.roundScore!, { timedOut: ranOutOfTime(s, guest) }), "TIME’S UP");
+  });
+
+  it("is never said when every player locked before the bell", () => {
+    const s = { phase: "round_reveal" as const };
+    assert.equal(ranOutOfTime(s, { locked: true }), false);
+    assert.equal(ranOutOfTime({ phase: "round_results" }, { locked: false }), false);
   });
 });

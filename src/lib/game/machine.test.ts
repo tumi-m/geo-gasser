@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { canSwapPlace, createLobbyState, isRound4, reduce, sceneInfoFor, toPublicSnapshot } from "./machine.ts";
 import { getLocation, needsStreetView } from "./locations.ts";
+import { mergeHostSnapshot } from "../multiplayer/sync.ts";
 
 const now = 1_000_000;
 
@@ -521,5 +522,131 @@ describe("forty-question match", () => {
       const photo = reduce(createLobbyState(), { type: "CREATE_SOLO", playerId: "p1", name: "Ada", seed: 7, now });
       assert.equal(canSwapPlace(photo), false);
     });
+  });
+});
+
+describe("a pin left unlocked when the clock runs out", () => {
+  const off = (s: { truth?: { latitude: number; longitude: number } }) => ({
+    latitude: Math.min(80, s.truth!.latitude + 20),
+    longitude: s.truth!.longitude,
+  });
+  const bell = (s: ReturnType<typeof createLobbyState>) => s.roundStartedAtMs! + s.durationSec * 1000;
+
+  it("scores nothing and leaves the board in solo and Country Streak", () => {
+    for (const streak of [false, true]) {
+      let s = reduce(createLobbyState(), { type: "CREATE_SOLO", playerId: "p1", name: "Ada", seed: 7, now, streak });
+      s = reduce(s, { type: "INTRO_DONE", now });
+      // On the answer itself: only the missing lock can score it nothing.
+      s = reduce(s, { type: "PLACE_PIN", playerId: "p1", guess: s.truth!, now: now + 1_000 });
+      s = reduce(s, { type: "TIMEOUT", now: bell(s) });
+      assert.equal(s.phase, "round_expired");
+      assert.equal(s.players[0].guess, undefined, "the reveal would draw the unlocked pin");
+      assert.equal(s.players[0].roundScore?.distanceKm, Number.POSITIVE_INFINITY);
+      assert.equal(s.roundHistory[0].guesses.p1.guess, null);
+      if (streak) assert.deepEqual(s.roundHistory[0].streak, { correct: false, guessed: undefined });
+    }
+  });
+
+  it("is taken off a bot duel's board, and the bot's locked pin stays", () => {
+    let s = reduce(createLobbyState(), {
+      type: "CREATE_LOCAL_DUEL",
+      seed: 5,
+      now,
+      matchLength: "escape",
+      seats: [
+        { id: "me", name: "Me" },
+        { id: "grok", name: "Grok", kind: "bot" },
+      ],
+    });
+    s = reduce(s, { type: "INTRO_DONE", now });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "grok", guess: s.truth!, now: now + 1_000 });
+    s = reduce(s, { type: "LOCK", playerId: "grok", now: now + 1_000 });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "me", guess: off(s), now: now + 2_000 });
+    s = reduce(s, { type: "TIMEOUT", now: bell(s) });
+    assert.equal(s.players.find((p) => p.id === "me")!.guess, undefined);
+    assert.deepEqual(s.players.find((p) => p.id === "grok")!.guess, s.truth);
+  });
+
+  it("never reaches the rival in an online duel, on the host's snapshot or the guest's page", () => {
+    let s = reduce(createLobbyState(), { type: "CREATE_DUEL", playerId: "h", name: "Host", roomCode: "ABC123", seed: 3, now });
+    s = reduce(s, { type: "PLAYER_JOIN", playerId: "g", name: "Guest", now: now + 1 });
+    s = reduce(s, { type: "START_MATCH", now: now + 2 });
+    s = reduce(s, { type: "INTRO_DONE", now: now + 3 });
+    // The host pins but never locks; the guest locks in time.
+    s = reduce(s, { type: "PLACE_PIN", playerId: "h", guess: off(s), now: now + 1_000 });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "g", guess: s.truth!, now: now + 2_000 });
+    s = reduce(s, { type: "LOCK", playerId: "g", now: now + 2_000 });
+    s = reduce(s, { type: "TIMEOUT", now: bell(s) });
+    assert.equal(s.phase, "round_expired");
+    assert.equal(s.players.find((p) => p.id === "h")!.guess, undefined);
+    const pub = toPublicSnapshot(s);
+    assert.equal(pub.players.find((p) => p.id === "h")!.guess, undefined);
+    assert.deepEqual(pub.players.find((p) => p.id === "g")!.guess, s.truth);
+  });
+
+  it("leaves a peer-to-peer guest's own unlocked pin out of its reveal", () => {
+    let s = reduce(createLobbyState(), { type: "CREATE_DUEL", playerId: "h", name: "Host", roomCode: "ABC123", seed: 3, now });
+    s = reduce(s, { type: "PLAYER_JOIN", playerId: "g", name: "Guest", now: now + 1 });
+    s = reduce(s, { type: "START_MATCH", now: now + 2 });
+    s = reduce(s, { type: "INTRO_DONE", now: now + 3 });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "h", guess: s.truth!, now: now + 1_000 });
+    s = reduce(s, { type: "LOCK", playerId: "h", now: now + 1_000 });
+    // The guest's page holds a pin the host never heard of (only a lock is sent).
+    const live = mergeHostSnapshot(createLobbyState(), toPublicSnapshot(s), "g");
+    const pinned = { ...live, players: live.players.map((p) => (p.id === "g" ? { ...p, guess: off(s) } : p)) };
+    s = reduce(s, { type: "TIMEOUT", now: bell(s) });
+    const shown = mergeHostSnapshot(pinned, toPublicSnapshot(s), "g");
+    assert.equal(shown.revealed, true);
+    assert.equal(shown.players.find((p) => p.id === "g")!.guess, undefined);
+    assert.equal(shown.players.find((p) => p.id === "g")!.roundScore?.distanceKm, Number.POSITIVE_INFINITY);
+    assert.deepEqual(shown.players.find((p) => p.id === "h")!.guess, s.truth);
+  });
+
+  it("is taken off a party's board while the locked pins stay", () => {
+    let s = reduce(createLobbyState(), {
+      type: "CREATE_DUEL",
+      playerId: "p1",
+      name: "Host",
+      roomCode: "PARTY1",
+      seed: 7,
+      now,
+      matchLength: "escape",
+      party: true,
+    });
+    s = reduce(s, { type: "PLAYER_JOIN", playerId: "p2", name: "Two", now: now + 1 });
+    s = reduce(s, { type: "PLAYER_JOIN", playerId: "p3", name: "Three", now: now + 2 });
+    s = reduce(s, { type: "START_MATCH", now: now + 3 });
+    s = reduce(s, { type: "INTRO_DONE", now: now + 4 });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "p1", guess: off(s), now: now + 1_000 });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "p2", guess: s.truth!, now: now + 1_000 });
+    s = reduce(s, { type: "LOCK", playerId: "p2", now: now + 1_000 });
+    s = reduce(s, { type: "TIMEOUT", now: bell(s) });
+    const pub = toPublicSnapshot(s);
+    assert.equal(pub.players.find((p) => p.id === "p1")!.guess, undefined);
+    assert.deepEqual(pub.players.find((p) => p.id === "p2")!.guess, s.truth);
+    assert.equal(pub.players.find((p) => p.id === "p3")!.guess, undefined);
+  });
+
+  it("is still dropped for the seat that ran out in pass and play", () => {
+    let s = reduce(createLobbyState(), {
+      type: "CREATE_LOCAL_DUEL",
+      hotseat: true,
+      seed: 3,
+      now,
+      matchLength: "escape",
+      seats: [
+        { id: "a", name: "Alice" },
+        { id: "b", name: "Bob" },
+      ],
+    });
+    s = reduce(s, { type: "INTRO_DONE", now });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "a", guess: s.truth!, now: now + 500 });
+    s = reduce(s, { type: "LOCK", playerId: "a", now: now + 500 });
+    s = reduce(s, { type: "HANDOFF_DONE", now: now + 1_000 });
+    s = reduce(s, { type: "PLACE_PIN", playerId: "b", guess: off(s), now: now + 1_500 });
+    s = reduce(s, { type: "TIMEOUT", now: bell(s) });
+    assert.equal(s.phase, "round_expired");
+    assert.equal(s.players.find((p) => p.id === "b")!.guess, undefined);
+    assert.deepEqual(s.players.find((p) => p.id === "a")!.guess, s.truth);
   });
 });

@@ -101,6 +101,18 @@ export function revealHeadline(
 }
 
 /**
+ * Whether a reveal card tells its player they ran out of time: only a player
+ * who never locked. A round the clock ended is not enough on its own, or the
+ * player who locked in time read "TIMED OUT" because their rival had not.
+ */
+export function ranOutOfTime(
+  state: Pick<MatchState, "phase">,
+  player: Pick<PlayerState, "locked"> | undefined,
+): boolean {
+  return state.phase === "round_expired" && !player?.locked;
+}
+
+/**
  * The results line for a duel won by forfeit, or null when nobody left. The
  * usual line ("won by 406 points") read as a points win even when the winner
  * trailed by 406.

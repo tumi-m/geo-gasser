@@ -76,6 +76,22 @@ describe("server-authoritative room", () => {
     assert.equal(s.players.find((p) => p.id === "host")?.roundScore?.roundScore, 0);
   });
 
+  it("shows nobody a live pin that was never locked when the clock runs out", () => {
+    let s = hostRoom();
+    s = applyRoomCommand(s, cmd({ t: "join", playerId: "guest", name: "Guest" }));
+    s = applyRoomCommand(s, cmd({ t: "intro", playerId: "host" }));
+    const truth = s.truth!;
+    // The guest's live pin reaches the server, but no lock follows it.
+    s = applyRoomCommand(s, cmd({ t: "pin", playerId: "guest", guess: truth, now: now + 1_000 }));
+    s = applyRoomCommand(s, cmd({ t: "lock", playerId: "host", guess: truth, now: now + 2_000 }));
+    s = applyRoomCommand(s, cmd({ t: "timeout", now: roundDeadlineMs(s)! }));
+    assert.equal(s.phase, "round_expired");
+    const snap = roomSnapshot(s);
+    assert.equal(snap.players.find((p) => p.id === "guest")?.guess, undefined);
+    assert.equal(snap.players.find((p) => p.id === "guest")?.roundScore?.roundScore, 0);
+    assert.deepEqual(snap.players.find((p) => p.id === "host")?.guess, truth);
+  });
+
   it("ends the match when a player leaves mid-round", () => {
     let s = hostRoom();
     s = applyRoomCommand(s, cmd({ t: "join", playerId: "guest", name: "Guest" }));

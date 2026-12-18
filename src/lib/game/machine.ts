@@ -697,7 +697,12 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
         if (next) return {...bump({...state,players},"waiting_for_opponent",event.now),activeSeatId:next.id};
         return applyScores({...state,players,phase:"round_expired"},event.now);
       }
-      return applyScores({ ...state, phase: "round_expired" }, event.now);
+      // A pin left unlocked at the bell scores nothing (the tutorial says so),
+      // so it is taken off the board too. Left in place, the reveal drew it
+      // with a line and a distance under a card that said "No pin", and the
+      // host's snapshot showed it to the rival as a guess.
+      const players = state.players.map((p) => (p.locked ? p : { ...p, guess: undefined }));
+      return applyScores({ ...state, players, phase: "round_expired" }, event.now);
     }
     case "PAUSE": {
       if (state.mode !== "solo" || state.phase !== "round_active") return state;

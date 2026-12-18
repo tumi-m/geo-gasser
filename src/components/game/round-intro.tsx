@@ -3,13 +3,15 @@ import { WordRise } from "@/components/motion/motion";
 import { DotGlobe } from "@/components/motion/dot-globe";
 import { globeForAtlas } from "@/components/motion/globe-presets";
 import type { AtlasSpec } from "@/lib/game";
+import { introHint } from "@/lib/game/stage-cues";
 import { cn } from "@/lib/utils";
 
 /**
  * The title card before each round: a compass draws itself and its needle
  * swings to north, the round number rolls up, the brief rises in, and a ring
  * around the compass fills for as long as the card will hold before the round
- * starts on its own. Tap or Enter starts it at once.
+ * starts on its own. Tap or Enter starts it at once, for a player whose tap
+ * counts (`canStart`).
  */
 export function RoundIntro({
   round,
@@ -26,6 +28,7 @@ export function RoundIntro({
   leaving,
   reducedMotion,
   onStart,
+  canStart = true,
   atlas,
   cosmos,
   kicker: kickerText,
@@ -64,6 +67,12 @@ export function RoundIntro({
   leaving?: boolean;
   reducedMotion?: boolean;
   onStart: () => void;
+  /**
+   * False for a player whose tap would not start the round (a peer-to-peer
+   * guest waits for the host's clock): the card is not a button for them and
+   * says the round is about to start instead of offering a tap.
+   */
+  canStart?: boolean;
 }) {
   const bigNumber = question ?? round;
   const kicker =
@@ -74,18 +83,23 @@ export function RoundIntro({
       className={cn(
         "round-intro",
         cosmos && "is-cosmos",
+        !canStart && "is-passive",
         reducedMotion && "is-reduced",
         held && "is-held",
         leaving && "is-leaving",
       )}
-      onClick={leaving ? undefined : onStart}
-      onKeyDown={(e) => {
-        if (!leaving && (e.key === "Enter" || e.key === " ")) onStart();
-      }}
-      role="button"
-      tabIndex={leaving ? -1 : 0}
+      onClick={leaving || !canStart ? undefined : onStart}
+      onKeyDown={
+        canStart
+          ? (e) => {
+              if (!leaving && (e.key === "Enter" || e.key === " ")) onStart();
+            }
+          : undefined
+      }
+      role={canStart ? "button" : undefined}
+      tabIndex={canStart ? (leaving ? -1 : 0) : undefined}
       aria-hidden={leaving || undefined}
-      aria-label={`${kicker}. Start round`}
+      aria-label={canStart ? `${kicker}. Start round` : undefined}
       style={{ "--hold": `${holdMs}ms` } as React.CSSProperties}
     >
       {cosmos ? (
@@ -144,9 +158,7 @@ export function RoundIntro({
             );
           })}
         </ul>
-        <p className="round-intro-hint">
-          {waiting ? "Getting the place ready… or tap to start now" : "Tap or press Enter to start"}
-        </p>
+        <p className="round-intro-hint">{introHint({ canStart, waiting: Boolean(waiting) })}</p>
       </div>
     </div>
   );

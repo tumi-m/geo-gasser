@@ -916,6 +916,12 @@ export function GuessMap({
     unwatchLabel.current = null;
 
     if (guessKey && currentGuess) placePin("you", currentGuess, "you", selfNameRef.current || "You");
+    else if (pins.current.you) {
+      // No pin counted (the clock ran out before a lock): the one this map
+      // still holds from the round goes, as the card says "No pin".
+      pins.current.you.remove();
+      delete pins.current.you;
+    }
     placePin("truth", currentTruth, "truth", "Answer", "dot");
     if (opponentKey && currentOpponent) placePin("opp", currentOpponent.guess, "opp", currentOpponent.name);
     // A party's other pins land one after another (classic.css: .atlas-pin-party).

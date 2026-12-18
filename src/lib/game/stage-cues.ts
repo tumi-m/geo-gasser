@@ -1,4 +1,4 @@
-import type { MatchPhase } from "./types.ts";
+import type { MatchPhase, MatchState } from "./types.ts";
 
 /**
  * The opening of a round as one movement: the title card leaves by flying
@@ -38,4 +38,53 @@ export function stageCues(prev: MatchPhase, next: MatchPhase): StageCues {
 
 export function introExitMs(reducedMotion: boolean): number {
   return reducedMotion ? INTRO_EXIT_REDUCED_MS : INTRO_EXIT_MS;
+}
+
+/** Who the title card's tap or Enter would start the round for. */
+export interface IntroRoom {
+  /** An online duel or party (not solo, a bot or pass and play). */
+  online: boolean;
+  /** Run by the match server rather than peer to peer. */
+  server: boolean;
+  /** This page runs a peer-to-peer match (its host). */
+  hosting: boolean;
+  party: boolean;
+  /** This player is the party's host. */
+  partyHost: boolean;
+}
+
+/**
+ * Whether this player's tap or Enter starts the round from its title card.
+ * Peer to peer only the host's reducer can start it, so a guest's card waits
+ * for the host's clock. The match server counts either player's card in a
+ * duel, but takes a party's start from its host alone (room.ts).
+ */
+export function canStartIntro(room: IntroRoom): boolean {
+  if (!room.online) return true;
+  if (room.server) return !room.party || room.partyHost;
+  return room.hosting;
+}
+
+/**
+ * The line at the foot of the title card. It offers a tap only to a player
+ * whose tap starts the round: a guest was promised "Tap or press Enter to
+ * start" and nothing happened.
+ */
+export function introHint({ canStart, waiting }: { canStart: boolean; waiting: boolean }): string {
+  if (!canStart) return waiting ? "Getting the place ready…" : "Starting in a moment…";
+  return waiting ? "Getting the place ready… or tap to start now" : "Tap or press Enter to start";
+}
+
+/**
+ * Changes when a new place, the next player's turn in pass and play, or the
+ * next match begins: the map docks again then. A map expanded on the reveal
+ * otherwise covered the next photo on a phone while its clock ran. The round's
+ * start time is left out on purpose: resuming a paused solo round moves it,
+ * and the map stays as the player left it.
+ */
+export function dockKey(
+  state: Pick<MatchState, "questionIndex" | "activeSeatId" | "phase">,
+): string {
+  const results = state.phase === "final_reveal" || state.phase === "match_complete";
+  return `${state.questionIndex}:${state.activeSeatId ?? ""}:${results ? "results" : "play"}`;
 }

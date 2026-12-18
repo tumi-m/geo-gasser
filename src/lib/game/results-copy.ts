@@ -3,7 +3,7 @@ import { roundStars } from "./round-summary.ts";
 import { ROUND_MAX } from "./scoring.ts";
 import { QUESTIONS_PER_ROUND } from "./selection.ts";
 import { isHealthDuel, START_HEALTH } from "./rules.ts";
-import type { MatchState, RoundRecord } from "./types.ts";
+import type { MatchState, PlayerState, RoundRecord } from "./types.ts";
 import { forfeitNote } from "./verdict.ts";
 
 /**
@@ -156,8 +156,9 @@ export function resultFanfare({ crowned, youWin, hotseat, beatBest, reducedMotio
  * picture alike. What decided the match decides the words: a rival who left
  * hands it over whatever the points say; a health duel is won on health; a
  * points duel by its margin, and when the points are level, by the closer
- * guesses and then the quicker ones (as rankPlayers ranks them). Nothing for
- * a shared win.
+ * guesses and then the quicker ones (as rankPlayers ranks them). A health
+ * duel that ends level on health is settled the same way (finalWinners), and
+ * says so. Nothing for a shared win.
  */
 export function duelOutcomeLine(
   state: Pick<MatchState, "players" | "winnerIds" | "roundHistory"> &
@@ -170,15 +171,35 @@ export function duelOutcomeLine(
   const other = state.players.find((p) => p.id !== state.winnerIds[0]);
   if (!winner || !other) return null;
   if (isHealthDuel({ mode: state.mode ?? "duel", duelRule: state.duelRule })) {
-    const left = (winner.health ?? START_HEALTH).toLocaleString();
+    const health = winner.health ?? START_HEALTH;
+    // Level on health: health did not decide it, so the line must not say so.
+    if (health === (other.health ?? START_HEALTH)) return tieBreakLine(winner, other, "health");
+    const left = health.toLocaleString();
     const knockedOut = state.players.some((p) => (p.health ?? START_HEALTH) <= 0);
     return knockedOut
       ? `${winner.name} won with ${left} health left, in ${state.roundHistory.length} rounds`
       : `${winner.name} won on health: ${left} left when the places ran out`;
   }
+  return tieBreakLine(winner, other);
+}
+
+/**
+ * How rankPlayers split two players: the points, then the closer guesses,
+ * then the quicker ones. `level` names what was already level before the
+ * points (a health duel's health).
+ */
+function tieBreakLine(
+  winner: Pick<PlayerState, "name" | "totalScore" | "totalDistanceKm">,
+  other: Pick<PlayerState, "totalScore" | "totalDistanceKm">,
+  level?: string,
+): string {
   const delta = winner.totalScore - other.totalScore;
-  if (delta > 0) return `${winner.name} won by ${delta.toLocaleString()} ${delta === 1 ? "point" : "points"}`;
+  if (delta > 0) {
+    const margin = `${winner.name} won by ${delta.toLocaleString()} ${delta === 1 ? "point" : "points"}`;
+    return level ? `Level on ${level} · ${margin}` : margin;
+  }
+  const even = level ? `Level on ${level} and points` : "Level on points";
   return winner.totalDistanceKm !== other.totalDistanceKm
-    ? `Level on points · ${winner.name}’s guesses were closer`
-    : `Level on points · ${winner.name} was quicker`;
+    ? `${even} · ${winner.name}’s guesses were closer`
+    : `${even} · ${winner.name} was quicker`;
 }

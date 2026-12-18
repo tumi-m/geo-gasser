@@ -1328,6 +1328,8 @@ html.reduce-motion::view-transition-old(root),html.reduce-motion::view-transitio
 
 /* ───────────────────────── Round intro title card ───────────────────────── */
 .round-intro {position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;text-align:center;background:radial-gradient(ellipse at 50% 42%,#2a2a2a 0%,var(--color-bg) 62%)}
+/* A guest's card is not a button: its tap would not start the round. */
+.round-intro.is-passive {cursor:default}
 .round-intro-grid {position:absolute;inset:-10%;width:120%;height:120%;opacity:.16;animation:grid-drift 14s linear infinite}
 .round-intro-grid ellipse,.round-intro-grid line {fill:none;stroke:var(--color-muted);stroke-width:1}
 @keyframes grid-drift {from{transform:rotate(0) scale(1)}to{transform:rotate(8deg) scale(1.08)}}

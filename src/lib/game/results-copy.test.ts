@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { bestLine, headToHeadShare, nextGoal, placesWon, resultFanfare, soloRating } from "./results-copy.ts";
-import type { RoundRecord, RoundScore } from "./types.ts";
+import { createLobbyState, matchOver, reduce } from "./machine.ts";
+import { bestLine, duelOutcomeLine, headToHeadShare, nextGoal, placesWon, resultFanfare, soloRating } from "./results-copy.ts";
+import { START_HEALTH } from "./rules.ts";
+import { shareImageModel } from "./share-card.ts";
+import type { MatchState, RoundRecord, RoundScore } from "./types.ts";
 
 const n = (v: number) => v.toLocaleString();
 
@@ -130,5 +133,76 @@ describe("resultFanfare", () => {
   });
   it("stays still with reduced motion", () => {
     assert.equal(resultFanfare({ ...base, reducedMotion: true }), false);
+  });
+});
+
+describe("duel outcome line, a health duel level on health", () => {
+  const base = { roundHistory: [], winnerIds: ["a"], forfeitBy: undefined, duelRule: "health" as const, mode: "duel" as const };
+  const p = (id: string, name: string, health: number, points: number, km: number) => ({
+    id,
+    name,
+    health,
+    totalScore: points,
+    totalDistanceKm: km,
+    totalResponseMs: 50_000,
+  });
+  const line = (a: ReturnType<typeof p>, b: ReturnType<typeof p>, winnerIds = ["a"]) =>
+    duelOutcomeLine({ ...base, winnerIds, players: [a, b] } as unknown as MatchState);
+
+  it("names the points when the points split them", () => {
+    assert.equal(line(p("a", "Ann", 6_000, 9_000, 900), p("b", "Bob", 6_000, 8_000, 100)), `Level on health · Ann won by ${n(1_000)} points`);
+    assert.equal(line(p("a", "Ann", 4_200, 9_001, 900), p("b", "Bob", 4_200, 9_000, 100)), "Level on health · Ann won by 1 point");
+  });
+
+  it("then the closer guesses, then the quicker ones", () => {
+    assert.equal(line(p("a", "Ann", 6_000, 0, 120), p("b", "Bob", 6_000, 0, 480)), "Level on health and points · Ann’s guesses were closer");
+    assert.equal(line(p("a", "Ann", 6_000, 0, 120), p("b", "Bob", 6_000, 0, 120)), "Level on health and points · Ann was quicker");
+  });
+
+  it("says nothing for a full draw, and still credits health when health decided it", () => {
+    assert.equal(line(p("a", "Ann", 6_000, 0, 120), p("b", "Bob", 6_000, 0, 120), ["a", "b"]), null);
+    assert.equal(
+      line(p("a", "Ann", 4_200, 8_000, 900), p("b", "Bob", 3_100, 9_000, 100)),
+      `Ann won on health: ${n(4_200)} left when the places ran out`,
+    );
+    assert.match(line(p("a", "Ann", 1_500, 8_000, 900), p("b", "Bob", 0, 9_000, 100)) ?? "", /^Ann won with 1,500 health left/);
+  });
+
+  it("agrees with the winner the match crowned, on the results and the share picture", () => {
+    // Both players lock the same pin every place, so no place does damage;
+    // the guest is a second quicker each time.
+    let t = 1_000_000;
+    let s = reduce(createLobbyState(), {
+      type: "CREATE_DUEL",
+      playerId: "host",
+      name: "Hosty",
+      roomCode: "ABCDEF",
+      seed: 7,
+      now: t,
+      matchLength: "quick",
+      duelRule: "health",
+    });
+    s = reduce(s, { type: "PLAYER_JOIN", playerId: "guest", name: "Guesty", now: (t += 10) });
+    s = reduce(s, { type: "START_MATCH", now: (t += 10) });
+    const pin = { latitude: 70, longitude: -150 };
+    for (;;) {
+      s = reduce(s, { type: "INTRO_DONE", now: (t += 100) });
+      const start = s.roundStartedAtMs!;
+      s = reduce(s, { type: "PLACE_PIN", playerId: "guest", guess: pin, now: start + 1_000 });
+      s = reduce(s, { type: "LOCK", playerId: "guest", now: start + 1_000 });
+      s = reduce(s, { type: "PLACE_PIN", playerId: "host", guess: pin, now: start + 2_000 });
+      s = reduce(s, { type: "LOCK", playerId: "host", now: start + 2_000 });
+      if (matchOver(s)) break;
+      s = reduce(s, { type: "CONTINUE", now: (t = start + 10_000) });
+    }
+    s = reduce(s, { type: "CONTINUE", now: (t += 10_000) });
+    assert.equal(s.phase, "final_reveal");
+    const [host, guest] = ["host", "guest"].map((id) => s.players.find((p) => p.id === id)!);
+    assert.equal(host.health, START_HEALTH);
+    assert.equal(guest.health, START_HEALTH);
+    assert.equal(host.totalScore, guest.totalScore);
+    assert.deepEqual(s.winnerIds, ["guest"]);
+    assert.equal(duelOutcomeLine(s), "Level on health and points · Guesty was quicker");
+    assert.equal(shareImageModel(s, "host").duel?.line, duelOutcomeLine(s));
   });
 });

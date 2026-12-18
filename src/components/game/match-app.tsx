@@ -87,6 +87,9 @@ import {
   clockShare,
   introExitMs,
   KICKOFF_MS,
+  canStartIntro,
+  dockKey,
+  ranOutOfTime,
 } from "@/lib/game";
 import { mergeHostSnapshot, matchesQuestion, missesHistory, slimSnapshot } from "@/lib/multiplayer/sync";
 import { forgetFollowedHost, loadFollowedHost, saveFollowedHost, tabStorage } from "@/lib/multiplayer/follow";
@@ -1179,6 +1182,15 @@ export function MatchApp({
   );
   const partyLocks = lockedCount(state.players);
   const partyHost = partyOn && Boolean(state.hostId) && state.hostId === selfId;
+  // Whether this player's tap or Enter on the title card starts the round
+  // (finishIntro does nothing for a peer-to-peer guest).
+  const introStartable = canStartIntro({
+    online: mode === "duel" && duelKind === "online",
+    server: serverMode,
+    hosting: hostRef.current,
+    party: partyOn,
+    partyHost,
+  });
   // A duel opens with the two players facing off, once per match, over the
   // first round's title card (whose clock waits for it).
   const [faceoffDone, setFaceoffDone] = useState<number | null>(null);
@@ -1453,6 +1465,13 @@ export function MatchApp({
     setPendingLock(null);
     setExploring(false);
   }, [state.questionIndex, state.roundStartedAtMs]);
+  // A new place, the next seat in pass and play, or a new match opens with
+  // the map docked, on phones too: a map expanded on the reveal covered the
+  // next photo while its clock ran. A solo resume keeps the map as it was.
+  const mapDock = dockKey(state);
+  useEffect(() => {
+    setExpanded(false);
+  }, [mapDock]);
   // Entering or leaving Explore view can remove the very button that was
   // pressed (the photo's toggle, the bar's Map button). Focus that fell to
   // the page goes to the counterpart instead: the bar's Map button, or the map.
@@ -1815,6 +1834,8 @@ export function MatchApp({
       }
       if (typing || showSettings) return;
       if ((e.key === "Enter" || e.key === " ") && state.phase === "round_intro") {
+        // A guest's card waits for the host: their key starts nothing.
+        if (!introStartable) return;
         // Started from the keyboard: the map takes focus when the round
         // opens, instead of fifteen Tabs away behind the header buttons.
         keyboardStart.current = true;
@@ -1871,6 +1892,7 @@ export function MatchApp({
     leaveExplore,
     handingOff,
     handOff,
+    introStartable,
   ]);
 
   // Both transports report trouble the same way: the P2P room through its
@@ -2269,6 +2291,7 @@ export function MatchApp({
           waiting={!sceneReady}
           reducedMotion={settings.reducedMotion}
           onStart={finishIntro}
+          canStart={introStartable}
           atlas={state.atlas}
           kicker={
             state.streak
@@ -2905,7 +2928,7 @@ export function MatchApp({
           roundLabel={roundLabel}
           lastRound={lastRound}
           expanded={expanded}
-          timedOut={state.phase === "round_expired"}
+          timedOut={ranOutOfTime(state, you)}
           reducedMotion={settings.reducedMotion}
           markSelf={duelKind !== "hotseat"}
           whose={duelKind === "hotseat" ? you.name : undefined}
