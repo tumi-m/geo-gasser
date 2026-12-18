@@ -1,4 +1,5 @@
 import { HIRES_PLATES } from "./hires-plates.ts";
+import { PHONE_PLATES } from "./phone-plates.ts";
 import type { GeoLocation } from "./types.ts";
 
 const UA = "AtlasDuel/1.0 (https://geo-gasser.vercel.app)";
@@ -99,10 +100,33 @@ export function hiresScenePath(src: string): string | undefined {
   return id && HIRES_PLATES[id] ? `/locations/hires/${id}.jpg` : undefined;
 }
 
-/** Keep the lightweight plate on phones; allow large displays to request the original. */
+/**
+ * How wide a plate is drawn, for the browser's pick from
+ * responsiveSceneSrcSet. A phone is told 360 px, a little under the width it
+ * really draws the photo at, so that a 3x screen still takes the 1080 px copy
+ * (at about 2.8 device pixels per pixel it reads as sharp). The full plate,
+ * three to five times the bytes, reached a slow phone 7 to 19 s into a 30 s
+ * round. Zooming in still brings the full plate (scene-explorer.tsx).
+ */
+export const SCENE_SIZES = "(max-width: 640px) 360px, 100vw";
+
+/**
+ * Every size a bundled plate ships in: its phone copy, the plate itself and
+ * its hires companion, each that exists. Phones take the small copy, large
+ * displays may take the original.
+ */
 export function responsiveSceneSrcSet(src: string): string | undefined {
   const id = /^\/locations\/([A-Za-z0-9_-]+)\.jpg$/.exec(src)?.[1];
-  const plate = id ? HIRES_PLATES[id] : undefined;
-  if (!plate) return undefined;
-  return `/locations/${id}.jpg ${plate.base}w, /locations/hires/${id}.jpg ${plate.hires}w`;
+  if (!id) return undefined;
+  const phone = PHONE_PLATES[id];
+  const plate = HIRES_PLATES[id];
+  const base = plate?.base ?? phone?.base;
+  if (!base) return undefined;
+  return [
+    phone && `/locations/${id}-${phone.phone}.jpg ${phone.phone}w`,
+    `/locations/${id}.jpg ${base}w`,
+    plate && `/locations/hires/${id}.jpg ${plate.hires}w`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }

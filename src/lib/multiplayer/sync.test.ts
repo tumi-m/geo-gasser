@@ -79,3 +79,52 @@ test('wire protocol knows beats and slim snapshots',()=>{
  assert.equal(isWireMessage({t:'snapshot',sentAt:1,...slim}),true);
  assert.equal(isWireMessage({t:'snapshot',sentAt:1,state:slim.state,historyBase:-2}),false);
 });
+import {awaitsLateLock, CLOCK_WINDOW_MS, LATE_LOCK_GRACE_MS, lockTime, readHostClock, scenesPending} from './sync.ts';
+test('a guest lock is timed by when it was pressed, kept within the round so far',()=>{
+ // Pressed 6.7 s in, heard 22.4 s in (a frozen host tab): 6.7 s counts.
+ assert.equal(lockTime(1000,7700,23400),7700);
+ // Never before the clock started, never after the host heard it.
+ assert.equal(lockTime(1000,400,23400),1000);
+ assert.equal(lockTime(1000,99_000,23400),23400);
+ // A lock that says nothing, or nonsense, is timed by its arrival.
+ for(const bad of [undefined,null,NaN,Infinity,'7700']) assert.equal(lockTime(1000,bad,23400),23400);
+ // No round under way: arrival, as before (the machine refuses it anyway).
+ assert.equal(lockTime(undefined,7700,23400),23400);
+});
+test('the host holds time while someone still in the room has not locked',()=>{
+ const p=(id:string,o:Partial<{kind:'human'|'bot';connected:boolean;locked:boolean}>={})=>({id,kind:'human' as const,connected:true,locked:false,...o});
+ assert.equal(awaitsLateLock({players:[p('host'),p('g')]},'host'),true);
+ assert.equal(awaitsLateLock({players:[p('host'),p('g',{connected:false})]},'host'),false);
+ assert.equal(awaitsLateLock({players:[p('host',{locked:true}),p('grok',{kind:'bot'})]},'host'),false);
+ // The host's own missing lock is not in flight.
+ assert.equal(awaitsLateLock({players:[p('host'),p('g',{locked:true})]},'host'),false);
+ assert.ok(LATE_LOCK_GRACE_MS>=1000&&LATE_LOCK_GRACE_MS<=2000);
+});
+test('the title card waits for every guest still here whose scene is not on screen',()=>{
+ const players=[{id:'host',kind:'human' as const,connected:true},{id:'a',kind:'human' as const,connected:true},{id:'b',kind:'human' as const,connected:true},{id:'gone',kind:'human' as const,connected:false}];
+ assert.deepEqual(scenesPending(players,'host',[]),['a','b']);
+ assert.deepEqual(scenesPending(players,'host',['b']),['a']);
+ assert.deepEqual(scenesPending(players,'host',['a','b']),[]);
+});
+test('wire protocol carries a lock time and a scene-ready word',()=>{
+ assert.equal(isWireMessage({t:'lock',lat:0,lng:0,questionIndex:0,lockedAt:5}),true);
+ assert.equal(isWireMessage({t:'lock',lat:0,lng:0,questionIndex:0}),true);
+ assert.equal(isWireMessage({t:'lock',lat:0,lng:0,questionIndex:0,lockedAt:'5'}),false);
+ assert.equal(isWireMessage({t:'scene-ready',questionIndex:2,src:'/locations/loc_42.jpg'}),true);
+ assert.equal(isWireMessage({t:'scene-ready',questionIndex:2}),false);
+ assert.equal(isWireMessage({t:'scene-ready',src:'/locations/loc_42.jpg'}),false);
+});
+test('a guest reads the host clock from the quickest recent trip',()=>{
+ // The host's clock is 5 s ahead; trips of 1.8 s, 0.1 s and 1.2 s.
+ let r=readHostClock([],1000+5000-1800,1000);
+ assert.equal(r.offset,3200);
+ r=readHostClock(r.readings,3500+5000-100,3500);
+ assert.equal(r.offset,4900);
+ r=readHostClock(r.readings,6000+5000-1200,6000);
+ assert.equal(r.offset,4900);
+ // Old readings go, so a host whose clock is set back 3 s is followed.
+ const later=6000+CLOCK_WINDOW_MS;
+ r=readHostClock(r.readings,later+2000-300,later);
+ assert.equal(r.offset,1700);
+ assert.equal(r.readings.length,1);
+});

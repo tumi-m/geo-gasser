@@ -16,6 +16,7 @@ import {
   PITCH_SPAN,
   resolveWikiImage,
   responsiveSceneSrcSet,
+  SCENE_SIZES,
   sceneOffset,
   sceneOverhang,
   fitScale,
@@ -190,6 +191,8 @@ export function SceneExplorer({
   maxZoomRef.current = maxZoom;
   const hiresRef = useRef(hires);
   hiresRef.current = hires;
+  const currentRef = useRef(current);
+  currentRef.current = current;
   // A magnifier: hold still on the photo (or switch it on) to read a sign.
   const [loupe, setLoupe] = useState<{
     x: number;
@@ -301,7 +304,11 @@ export function SceneExplorer({
     wantSharp.current = false;
   }, [current]);
   const loadSharp = () => {
-    const url = hiresRef.current;
+    // The hires companion, or else the full plate when the browser took the
+    // phone copy (scene.ts): a phone zooming in on a sign gets every pixel.
+    const shown = imgRef.current?.currentSrc ?? "";
+    const plate = currentRef.current;
+    const url = hiresRef.current ?? (plate.startsWith("/") && shown && !shown.endsWith(plate) ? plate : undefined);
     if (!url || wantSharp.current) return;
     wantSharp.current = true;
     const img = new Image();
@@ -549,6 +556,8 @@ export function SceneExplorer({
       if (s.pointers.size >= 2 && s.pinch0 > 0) {
         const d = pinchDist();
         s.zoom = Math.max(ZOOM_MIN, Math.min(maxZoomRef.current, s.zoom0 * (d / s.pinch0)));
+        // A phone draws the small copy: a pinch brings the sharper plate.
+        if (s.zoom > HIRES_AT) loadSharpRef.current();
         return;
       }
       if (!s.dragging) {
@@ -741,14 +750,23 @@ export function SceneExplorer({
         {ready && !failed && <span key={current} className="scene-sheen" aria-hidden />}
         {viewIndex > 0 && <span key={`walk-${viewIndex}`} className="scene-walk" aria-hidden />}
         {shown === "contain" && !failed && (
-          <img src={current} alt="" aria-hidden className="scene-backdrop" draggable={false} />
+          // The same choice of file as the photo, so a phone fetches one copy.
+          <img
+            src={current}
+            srcSet={responsiveSceneSrcSet(current)}
+            sizes={SCENE_SIZES}
+            alt=""
+            aria-hidden
+            className="scene-backdrop"
+            draggable={false}
+          />
         )}
         <img
           key={`${retry}:${viewIndex}`}
           ref={imgRef}
           src={sharp ?? current}
           srcSet={sharp ? undefined : responsiveSceneSrcSet(current)}
-          sizes="100vw"
+          sizes={SCENE_SIZES}
           alt={alt}
           draggable={false}
           referrerPolicy="no-referrer"

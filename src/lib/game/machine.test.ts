@@ -148,6 +148,40 @@ describe("match state machine", () => {
     assert.ok((s.players.find((p) => p.id === "h")?.roundScore?.roundScore ?? 0) > 0);
     assert.equal(s.players.find((p) => p.id === "g")?.roundScore?.roundScore, 0);
   });
+
+  it("times a guest's lock by when it was pressed, and its reveal by when it arrived", () => {
+    let s = reduce(createLobbyState(), {
+      type: "CREATE_DUEL",
+      playerId: "h",
+      name: "Host",
+      roomCode: "ABC123",
+      seed: 3,
+      now,
+    });
+    s = reduce(s, { type: "PLAYER_JOIN", playerId: "g", name: "Guest", now: now + 1 });
+    s = reduce(s, { type: "START_MATCH", now: now + 2 });
+    s = reduce(s, { type: "INTRO_DONE", now: now + 3 });
+    const start = s.roundStartedAtMs!;
+    const end = start + s.durationSec * 1000;
+    s = reduce(s, { type: "PLACE_PIN", playerId: "h", guess: s.truth!, now: start + 2_000 });
+    s = reduce(s, { type: "LOCK", playerId: "h", now: start + 2_000 });
+    // Pressed 6.7 s in; the host's tab was frozen and heard it after the end.
+    const heard = end + 2_500;
+    const pressed = start + 6_700;
+    const pinned = reduce(s, { type: "PLACE_PIN", playerId: "g", guess: s.truth!, now: pressed });
+    const locked = reduce(pinned, { type: "LOCK", playerId: "g", now: heard, lockedAt: pressed });
+    const guest = locked.players.find((p) => p.id === "g")!;
+    assert.equal(locked.phase, "round_reveal");
+    assert.equal(guest.responseMs, 6_700);
+    assert.equal(guest.lockedAtMs, pressed);
+    assert.ok((guest.roundScore?.roundScore ?? 0) > 0);
+    // The reveal starts when the host heard it, so a party's reveal is not cut short.
+    assert.equal(locked.revealedAtMs, heard);
+    // Stamped on arrival, the same lock was too late and scored nothing.
+    assert.equal(reduce(pinned, { type: "LOCK", playerId: "g", now: heard }).phase, "waiting_for_opponent");
+    // A lock pressed after the end is still too late.
+    assert.equal(reduce(pinned, { type: "LOCK", playerId: "g", now: heard, lockedAt: end }).phase, "waiting_for_opponent");
+  });
 });
 
 describe("public snapshot answer hygiene", () => {
