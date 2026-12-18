@@ -13,6 +13,7 @@ import {
   loadStats,
   localScenePath,
   nextGoal,
+  noContest,
   ordinal,
   partyStandings,
   locationCountryLabel,
@@ -123,9 +124,14 @@ export function FinalResults({
   const pointsDuel = duel && !health && Boolean(you) && Boolean(other);
   const hotseat = state.duelKind === "hotseat";
   const faceoffHead = pointsDuel && !hotseat;
+  // A rival gone before the first place leaves no result: no "Victory", no
+  // crown and no confetti for a match nobody played (nor is it recorded).
+  const noResult = duel && noContest(state);
   const headline = soloDial
     ? rating.text
-    : faceoffHead
+    : noResult
+      ? "No contest"
+      : faceoffHead
       ? shared
         ? "Draw"
         : youWin
@@ -143,7 +149,7 @@ export function FinalResults({
   // The kicker names what the headline is: the headline shows the winner, so
   // it reads "Champion" either way (it used to say "Runner up" above the
   // winner's name when you lost, as if they had come second).
-  const kicker = faceoffHead
+  const kicker = faceoffHead || noResult
     ? `Duel vs ${other?.name ?? "your rival"}`
     : streak
       ? "Country Streak"
@@ -157,7 +163,7 @@ export function FinalResults({
   // What decided the duel, in words the share picture uses too.
   const outcomeLine = duelOutcomeLine(state);
   // A duel's winner wears the crown, whoever it is.
-  const crowned = (duel || party) && !shared;
+  const crowned = (duel || party) && !shared && !noResult;
   // Confetti for a win or a new best, never over a lost duel or party.
   const fanfare = resultFanfare({
     crowned,
@@ -287,12 +293,12 @@ export function FinalResults({
           >
             <span className="result-burst result-avatar-pop">
               <PlayerAvatar
-                id={(party ? (partyWinner ?? you) : youWin || state.mode === "solo" ? you : other)?.avatarId}
+                id={(party ? (partyWinner ?? you) : youWin || state.mode === "solo" || noResult ? you : other)?.avatarId}
                 size={56}
                 live
-                mood={shared ? "neutral" : "happy"}
+                mood={shared || noResult ? "neutral" : "happy"}
               />
-              {!reducedMotion && !shared && <Sparks count={20} spread={130} />}
+              {!reducedMotion && !shared && !noResult && <Sparks count={20} spread={130} />}
               {crowned && <CrownDrop />}
             </span>
             {/* A champion's name can be 24 letters: it steps down and wraps rather than widen the page. */}
@@ -332,7 +338,7 @@ export function FinalResults({
               you={you}
               rival={other}
               history={state.roundHistory}
-              winnerIds={state.winnerIds}
+              winnerIds={noResult ? [] : state.winnerIds}
               markSelf={!hotseat}
               reduced={Boolean(reducedMotion)}
             />

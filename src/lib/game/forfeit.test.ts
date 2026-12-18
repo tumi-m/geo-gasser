@@ -4,7 +4,7 @@ import { createLobbyState, matchOver, reduce, toPublicSnapshot } from "./machine
 import type { MatchState } from "./types.ts";
 import { duelOutcomeLine } from "./results-copy.ts";
 import { shareImageAlt, shareImageModel } from "./share-card.ts";
-import { forfeitNote } from "./verdict.ts";
+import { forfeitNote, noContest } from "./verdict.ts";
 import { mergeHostSnapshot } from "../multiplayer/sync.ts";
 
 const far = { latitude: 70, longitude: -150 };
@@ -164,6 +164,46 @@ describe("a duel won by forfeit", () => {
     early = reduce(early, { type: "PLAYER_JOIN", playerId: "guest", name: "Guesty", now: 1_020_000 });
     const again = reduce(early, { type: "REMATCH", seed: 8, now: 1_030_000 });
     assert.equal(again.forfeitBy, undefined);
+  });
+
+  it("says a rival whose connection dropped for good lost connection, not that they left", () => {
+    let t = 1_000_000;
+    const s = play(duel("points", t), (t += 100));
+    const dropped = reduce(s, { type: "PLAYER_LEAVE", playerId: "guest", now: t + 150_000, cause: "dropped" });
+    assert.deepEqual(dropped.winnerIds, ["host"]);
+    assert.equal(dropped.forfeitCause, "dropped");
+    const line = "Guesty lost connection · Hosty wins by forfeit";
+    assert.equal(forfeitNote(dropped), line);
+    assert.equal(duelOutcomeLine(dropped), line);
+    assert.equal(shareImageModel(dropped, "host").duel?.line, line);
+    // The guest's page reads it from the snapshot when it wakes up.
+    const guestPage = mergeHostSnapshot(createLobbyState(), toPublicSnapshot(dropped), "guest");
+    assert.equal(duelOutcomeLine(guestPage), line);
+    // A goodbye keeps today's words, and a rematch forgets the cause.
+    const left = reduce(s, { type: "PLAYER_LEAVE", playerId: "guest", now: t + 9_000 });
+    assert.equal(left.forfeitCause, "left");
+    assert.equal(forfeitNote(left), "Guesty left the match · Hosty wins by forfeit");
+    const back = reduce(dropped, { type: "PLAYER_JOIN", playerId: "guest", name: "Guesty", now: t + 160_000 });
+    const again = reduce(back, { type: "REMATCH", seed: 8, now: t + 170_000 });
+    assert.equal(again.forfeitCause, undefined);
+    assert.equal(reduce(again, { type: "START_MATCH", now: t + 180_000 }).forfeitCause, undefined);
+  });
+
+  it("names no winner when the rival went before the first place was played", () => {
+    const s = duel("points", 1_000_000);
+    const left = reduce(s, { type: "PLAYER_LEAVE", playerId: "guest", now: 1_000_500 });
+    assert.equal(left.phase, "match_complete");
+    assert.equal(noContest(left), true);
+    assert.equal(duelOutcomeLine(left), "Guesty left before the first place was played");
+    const picture = shareImageModel(left, "host");
+    assert.equal(picture.duel?.winner, null);
+    assert.doesNotMatch(shareImageAlt(picture), /won|wins/);
+    const dropped = reduce(s, { type: "PLAYER_LEAVE", playerId: "guest", now: 1_000_500, cause: "dropped" });
+    assert.equal(duelOutcomeLine(dropped), "Guesty lost connection before the first place was played");
+    // One place played is a match with a result.
+    const played = reduce(play(s, 1_000_100), { type: "PLAYER_LEAVE", playerId: "guest", now: 1_010_000 });
+    assert.equal(noContest(played), false);
+    assert.equal(shareImageModel(played, "host").duel?.winner, "you");
   });
 
   it("names nobody in a party, which ranks a table instead", () => {

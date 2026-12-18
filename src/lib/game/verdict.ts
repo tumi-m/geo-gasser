@@ -101,13 +101,28 @@ export function revealHeadline(
 }
 
 /**
+ * A duel forfeited before its first place was played. Nobody won it: the
+ * results show no winner, and nothing is recorded (match-record.ts).
+ */
+export function noContest(state: Pick<MatchState, "forfeitBy"> & Partial<Pick<MatchState, "roundHistory">>): boolean {
+  return Boolean(state.forfeitBy) && (state.roundHistory?.length ?? 0) === 0;
+}
+
+/**
  * The results line for a duel won by forfeit, or null when nobody left. The
  * usual line ("won by 406 points") read as a points win even when the winner
- * trailed by 406.
+ * trailed by 406. A rival whose connection dropped and never came back is
+ * not said to have left: they did not choose to.
  */
-export function forfeitNote(state: Pick<MatchState, "forfeitBy" | "players" | "winnerIds">): string | null {
+export function forfeitNote(
+  state: Pick<MatchState, "forfeitBy" | "players" | "winnerIds"> &
+    Partial<Pick<MatchState, "forfeitCause" | "roundHistory">>,
+): string | null {
   if (!state.forfeitBy) return null;
   const leaver = state.players.find((p) => p.id === state.forfeitBy)?.name ?? "Your rival";
+  const went = state.forfeitCause === "dropped" ? `${leaver} lost connection` : `${leaver} left`;
+  if (state.roundHistory && noContest(state)) return `${went} before the first place was played`;
   const winner = state.players.find((p) => p.id === state.winnerIds[0])?.name;
-  return winner ? `${leaver} left the match · ${winner} wins by forfeit` : `${leaver} left the match`;
+  if (state.forfeitCause === "dropped") return winner ? `${went} · ${winner} wins by forfeit` : went;
+  return winner ? `${went} the match · ${winner} wins by forfeit` : `${went} the match`;
 }
