@@ -220,7 +220,7 @@ test("a host's goodbye takes everything else it said with it, to the whole room 
   assert.deepEqual(guest.signals, []);
 });
 
-test("a page's first poll skips the room's old snapshots; a goodbye, mail for it and fresh news still reach it", async (t) => {
+test("a page's first poll skips old snapshots; a goodbye, the rest of its mail and fresh news still reach it", async (t) => {
   let now = 140_000_000;
   t.mock.method(Date, "now", () => now);
   const room = `first-${crypto.randomUUID()}`;
@@ -229,14 +229,21 @@ test("a page's first poll skips the room's old snapshots; a goodbye, mail for it
   await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot", state: { seq: 1 } } });
   await post({ op: "mail", room, from: "host", to: "*", payload: { t: "beat", seq: 1 } });
   await post({ op: "mail", room, from: "old-guest", to: "*", payload: { t: "bye" } });
-  await post({ op: "mail", room, from: "host", to: "late", payload: { t: "snapshot", state: { seq: 2 } } });
+  // The answer to this guest's first hello, read before the guest reloaded.
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 2 } } });
+  // A guest's lock, sent while the host was reloading.
+  await post({ op: "mail", room, from: "guest", to: "host", payload: { t: "lock" } });
   now += 20_000;
   await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot", state: { seq: 3 } } });
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 4 } } });
   now += 4_000;
   const said = (r: { mail: Array<{ payload: { t: string; seq?: number; state?: { seq: number } } }> }) =>
     r.mail.map((m) => `${m.payload.t}${m.payload.state?.seq ?? m.payload.seq ?? ""}`);
   // A fresh page reads the room as it is, not as it was twenty seconds ago.
-  assert.deepEqual(said(await poll(room, "late")), ["beat1", "bye", "snapshot2", "snapshot3"]);
+  assert.deepEqual(said(await poll(room, "late")), ["beat1", "bye", "snapshot3"]);
+  assert.deepEqual(said(await poll(room, "guest")), ["beat1", "bye", "snapshot3", "snapshot4"]);
+  // A refresh still gets what was sent while it was away.
+  assert.deepEqual(said(await poll(room, "host")), ["bye", "lock"]);
   // A page that has polled before reads everything after its cursor, in order.
   const first = (await poll(room, "watcher", 1)) as Parameters<typeof said>[0];
   assert.deepEqual(said(first), ["snapshot1", "beat1", "bye", "snapshot3"]);

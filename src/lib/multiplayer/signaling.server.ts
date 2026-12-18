@@ -109,19 +109,21 @@ function sweptOnLeave(sig: MemSignal, room: string, peer: string): boolean {
 }
 
 /**
- * How old a snapshot to the whole room may be and still reach a page on its
- * first poll (MAILBOX_PAGE_SQL in Postgres). A host alone in its room tells
- * nobody in particular where it stands, every few seconds, and that mail
- * waits a minute. A page opening the room later read the room as it was
- * then (only the host seated, nothing started) and showed it until the
- * host's answer came. The last few seconds of it are still news, and a
- * goodbye is always news. A page that has polled before reads everything.
+ * How old a snapshot may be and still reach a page on its first poll
+ * (MAILBOX_PAGE_SQL in Postgres). A snapshot is where the room stood when it
+ * was sent, and the mailbox keeps a minute of them: what a host alone in its
+ * room told nobody in particular, and the answers to a guest's first hellos,
+ * which the page had read already if it is reloading. A late joiner or a
+ * reloaded guest showed that waiting room until the host's answer came. A
+ * fresh page asks the host where the room stands straight away, so only the
+ * last few seconds of snapshots are news to it. Every other kind of mail
+ * still reaches it (a lock, a hello, a goodbye), so a refresh loses nothing
+ * sent while it was away. A page that has polled before reads everything.
  */
 const FIRST_POLL_SNAPSHOT_MS = 5_000;
 function staleOnFirstPoll(sig: MemSignal, now: number): boolean {
   return (
     sig.kind === "mail" &&
-    sig.to === "*" &&
     mailKind(sig.payload) === "snapshot" &&
     now - sig.createdAt > FIRST_POLL_SNAPSHOT_MS
   );

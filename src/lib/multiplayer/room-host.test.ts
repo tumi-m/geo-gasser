@@ -128,7 +128,7 @@ test("Postgres: a deliberate goodbye sweeps all the leaver's mail but keeps its 
   }
 });
 
-test("Postgres: a page's first poll skips the room's old snapshots; a goodbye, mail for it and fresh news still reach it", async () => {
+test("Postgres: a page's first poll skips old snapshots; a goodbye, the rest of its mail and fresh news still reach it", async () => {
   const db = new PGlite();
   try {
     await db.exec(SIGNAL_TABLE_SQL);
@@ -147,10 +147,12 @@ test("Postgres: a page's first poll skips the room's old snapshots; a goodbye, m
     await add("old-guest", "*", { t: "bye" }, 20);
     await add("host", "*", "not an object", 20);
     await add("host", "late", { t: "snapshot", seq: 2 }, 20);
+    await add("host", "late", { t: "lock" }, 20);
     await add("host", "late", { candidate: "" }, 20, "ice");
     await add("host", "other", { t: "snapshot", seq: 2 }, 20);
     await add("late", "*", { t: "hello" }, 20);
     await add("host", "*", { t: "snapshot", seq: 3 }, 4);
+    await add("host", "late", { t: "snapshot", seq: 4 }, 4);
     const page = async (since: number) =>
       (
         await db.query<{ kind: string; payload: { t?: string; seq?: number } | string }>(MAILBOX_PAGE_SQL, [
@@ -162,9 +164,19 @@ test("Postgres: a page's first poll skips the room's old snapshots; a goodbye, m
         r.kind !== "mail" ? r.kind : typeof r.payload === "string" ? r.payload : `${r.payload.t}${r.payload.seq ?? ""}`,
       );
     // A fresh page reads the room as it is, not as it was twenty seconds ago.
-    assert.deepEqual(await page(0), ["beat1", "bye", "not an object", "snapshot2", "ice", "snapshot3"]);
+    assert.deepEqual(await page(0), ["beat1", "bye", "not an object", "lock", "ice", "snapshot3", "snapshot4"]);
     // A page that has polled before reads everything after its cursor, in order.
-    assert.deepEqual(await page(1), ["snapshot1", "beat1", "bye", "not an object", "snapshot2", "ice", "snapshot3"]);
+    assert.deepEqual(await page(1), [
+      "snapshot1",
+      "beat1",
+      "bye",
+      "not an object",
+      "snapshot2",
+      "lock",
+      "ice",
+      "snapshot3",
+      "snapshot4",
+    ]);
   } finally {
     await db.close();
   }
