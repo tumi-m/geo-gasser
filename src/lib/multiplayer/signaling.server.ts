@@ -6,6 +6,7 @@ import {
   CURRENT_HOST_SQL,
   DROP_LEAVER_MAIL_SQL,
   HOST_TABLE_SQL,
+  MAILBOX_PAGE_SQL,
   PEER_KEY_HELD_SQL,
   PEER_KEY_TABLE_SQL,
   SIGNAL_TABLE_SQL,
@@ -31,9 +32,12 @@ const signalSchema = z.object({
  * party would otherwise seat the old guests in their next room. A refresh
  * keeps its mail, so nothing sent during the reload is lost.
  *
- * What the leaver said to the whole room goes too: a host alone in its room
- * says it to nobody in particular, and the next visitor read that room and
- * waited in it for a host who had gone. Its goodbye stays, addressed or not.
+ * Everything else the leaver said goes too, to the whole room or to anyone
+ * in it. A host alone in its room says it to nobody in particular, and the
+ * next visitor read that room and waited in it for a host who had gone. A
+ * host with no direct link mails each guest its snapshots, and a guest who
+ * opened the invite again after that host came back to the same code read
+ * the old match first and stayed on it. Its goodbye stays, addressed or not.
  * A host whose guests were briefly off the relay (phones asleep) has no pair
  * to send it down, so it goes to the whole room, and a guest waking within
  * the minute must still hear it. A page that follows nobody ignores it.
@@ -92,13 +96,35 @@ function store() {
   return mem.__atlasRtc__;
 }
 
+/** The game message a piece of mail carries (`t`), if it carries one. */
+function mailKind(payload: unknown): unknown {
+  return typeof payload === "object" && payload !== null ? (payload as { t?: unknown }).t : undefined;
+}
+
 /** What a deliberate goodbye sweeps from the mailbox (DROP_LEAVER_MAIL_SQL in Postgres). */
 function sweptOnLeave(sig: MemSignal, room: string, peer: string): boolean {
   if (sig.room !== room) return false;
   if (sig.to === peer) return true;
-  const goodbye =
-    typeof sig.payload === "object" && sig.payload !== null && (sig.payload as { t?: unknown }).t === "bye";
-  return sig.from === peer && sig.to === "*" && !goodbye;
+  return sig.from === peer && mailKind(sig.payload) !== "bye";
+}
+
+/**
+ * How old a snapshot to the whole room may be and still reach a page on its
+ * first poll (MAILBOX_PAGE_SQL in Postgres). A host alone in its room tells
+ * nobody in particular where it stands, every few seconds, and that mail
+ * waits a minute. A page opening the room later read the room as it was
+ * then (only the host seated, nothing started) and showed it until the
+ * host's answer came. The last few seconds of it are still news, and a
+ * goodbye is always news. A page that has polled before reads everything.
+ */
+const FIRST_POLL_SNAPSHOT_MS = 5_000;
+function staleOnFirstPoll(sig: MemSignal, now: number): boolean {
+  return (
+    sig.kind === "mail" &&
+    sig.to === "*" &&
+    mailKind(sig.payload) === "snapshot" &&
+    now - sig.createdAt > FIRST_POLL_SNAPSHOT_MS
+  );
 }
 
 const roomHosts = globalThis as typeof globalThis & {
@@ -219,13 +245,15 @@ async function handleGet(url: URL, keyHash: string | undefined): Promise<Respons
     .slice(0, ROSTER_LIMIT)
     .map((p) => ({ id: p.id, name: p.name }));
   // One ordered page for both channels: separate limits can skip older mail.
+  const now = Date.now();
   const page = s.signals
     .filter(
       (sig) =>
         sig.room === room &&
         sig.id > since &&
         sig.from !== peer &&
-        (sig.to === peer || (sig.kind === "mail" && sig.to === "*")),
+        (sig.to === peer || (sig.kind === "mail" && sig.to === "*")) &&
+        !(since === 0 && staleOnFirstPoll(sig, now)),
     )
     .slice(0, 200);
   const signals = page
@@ -338,8 +366,7 @@ async function sqlGet(
     ? await sql.query<{ peer_id: string }>(CURRENT_HOST_SQL, [room])
     : await sql.query<{ peer_id: string }>(CLAIM_HOST_SQL, [room, peer]);
   const rows = await sql.query<{ id: number; from_peer: string; kind: string; payload: unknown }>(
-    `SELECT id, from_peer, kind, payload FROM webrtc_signals
-     WHERE room = $1 AND (to_peer = $2 OR (kind = 'mail' AND to_peer = '*')) AND from_peer <> $2 AND created_at > now() - interval '60 seconds' AND id > $3 ORDER BY id LIMIT 200`,
+    MAILBOX_PAGE_SQL,
     [room, peer, since],
   );
   const roster = await sql.query<{ peer_id: string; name: string }>(

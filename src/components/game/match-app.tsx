@@ -88,7 +88,14 @@ import {
   introExitMs,
   KICKOFF_MS,
 } from "@/lib/game";
-import { mergeHostSnapshot, matchesQuestion, missesHistory, slimSnapshot } from "@/lib/multiplayer/sync";
+import {
+  isNews,
+  mergeHostSnapshot,
+  matchesQuestion,
+  missesHistory,
+  slimSnapshot,
+  snapshotFor,
+} from "@/lib/multiplayer/sync";
 import { forgetFollowedHost, loadFollowedHost, saveFollowedHost, tabStorage } from "@/lib/multiplayer/follow";
 import {
   goodbyeEvent,
@@ -641,7 +648,7 @@ export function MatchApp({
         lastHostWord.current = Date.now();
         // A slim snapshot leaves out round records this guest should already
         // hold. If it does not, ask for a whole one instead of applying it.
-        if (msg.state.seq > stateRef.current.seq && missesHistory(stateRef.current, msg)) {
+        if (isNews(stateRef.current, msg.state) && missesHistory(stateRef.current, msg)) {
           askForSnapshot();
           return;
         }
@@ -684,7 +691,9 @@ export function MatchApp({
           avatarId: sanitizeAvatar(msg.avatarId),
           now,
         });
-        p2pSend({ t: "snapshot", state: toPublicSnapshot(stateRef.current), sentAt: now }, _from);
+        // A guest who reloads after locking gets its own pin back.
+        const reply = snapshotFor(toPublicSnapshot(stateRef.current), stateRef.current, _from);
+        p2pSend({ t: "snapshot", state: reply, sentAt: now }, _from);
         return;
       }
       const current = stateRef.current;

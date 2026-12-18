@@ -75,7 +75,7 @@ test("a deliberate goodbye drops the mail waiting for the leaver; a refresh keep
   await post({ op: "mail", room, from: "guest", to: "host", payload: hello });
   await post({ op: "leave", room, peer: "host", drop: true });
   assert.equal((await poll(room, "host")).mail.length, 0);
-  // Mail for everyone else is left alone.
+  // Its goodbye to someone else is left alone.
   await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "bye" } });
   await post({ op: "leave", room, peer: "host", drop: true });
   assert.equal((await poll(room, "guest")).mail.length, 1);
@@ -192,11 +192,14 @@ test("a host who leaves for good gives the room up at once; a refresh keeps it",
   assert.equal((await poll(room, "p-third")).hostId, "p-late");
 });
 
-test("a host's goodbye takes what it said to the whole room with it; what it said to someone stays", async () => {
+test("a host's goodbye takes everything else it said with it, to the whole room or to anyone", async () => {
   const room = `test-${crypto.randomUUID()}`;
   await poll(room, "host");
   // Alone in its room, the host's heartbeat goes to nobody in particular.
   await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot" } });
+  // With no direct link, the match goes to the guest by mail.
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 20 } } });
+  await post({ op: "signal", room, from: "host", to: "guest", kind: "ice", payload: { candidate: "" } });
   await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "bye" } });
   await post({ op: "mail", room, from: "guest", to: "*", payload: { t: "hello" } });
   await post({ op: "leave", room, peer: "host", drop: true });
@@ -206,12 +209,40 @@ test("a host's goodbye takes what it said to the whole room with it; what it sai
     late.mail.map((m: { from: string }) => m.from),
     ["guest"],
   );
-  // The guest it was meant for still hears the goodbye.
+  // The guest it was meant for hears the goodbye, and nothing of the old
+  // match: a host back at the same code would otherwise be followed into
+  // the old match's last round.
   const guest = await poll(room, "guest");
   assert.deepEqual(
     guest.mail.map((m: { payload: { t: string } }) => m.payload.t),
     ["bye"],
   );
+  assert.deepEqual(guest.signals, []);
+});
+
+test("a page's first poll skips the room's old snapshots; a goodbye, mail for it and fresh news still reach it", async (t) => {
+  let now = 140_000_000;
+  t.mock.method(Date, "now", () => now);
+  const room = `first-${crypto.randomUUID()}`;
+  await poll(room, "host");
+  // The host alone in its room, saying where it stands to nobody in particular.
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot", state: { seq: 1 } } });
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "beat", seq: 1 } });
+  await post({ op: "mail", room, from: "old-guest", to: "*", payload: { t: "bye" } });
+  await post({ op: "mail", room, from: "host", to: "late", payload: { t: "snapshot", state: { seq: 2 } } });
+  now += 20_000;
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot", state: { seq: 3 } } });
+  now += 4_000;
+  const said = (r: { mail: Array<{ payload: { t: string; seq?: number; state?: { seq: number } } }> }) =>
+    r.mail.map((m) => `${m.payload.t}${m.payload.state?.seq ?? m.payload.seq ?? ""}`);
+  // A fresh page reads the room as it is, not as it was twenty seconds ago.
+  assert.deepEqual(said(await poll(room, "late")), ["beat1", "bye", "snapshot2", "snapshot3"]);
+  // A page that has polled before reads everything after its cursor, in order.
+  const first = (await poll(room, "watcher", 1)) as Parameters<typeof said>[0];
+  assert.deepEqual(said(first), ["snapshot1", "beat1", "bye", "snapshot3"]);
+  // Five seconds on, the newest snapshot is old news to a fresh page too.
+  now += 2_000;
+  assert.deepEqual(said(await poll(room, "later")), ["beat1", "bye"]);
 });
 
 test("a leaver's goodbye to the whole room outlives its Leave; the rest of its room-wide mail does not", async () => {

@@ -89,7 +89,11 @@ interface PeerSlot {
   lastProgressAt: number;
   /** Watchdog recreations (dialer) / stall windows (receiver) so far. */
   recoveryAttempts: number;
-  /** Gave up after MAX_RECOVERY_ATTEMPTS — excluded from fast-poll pressure. */
+  /**
+   * Gave up after MAX_RECOVERY_ATTEMPTS — excluded from fast-poll pressure.
+   * Not for good: the pair is tried again when the network is back, and once
+   * a minute regardless (revivePairs, watchdog).
+   */
   terminal?: boolean;
   /** One-shot: pc was already recreated to absorb a failing remote offer. */
   recreatedForOffer?: boolean;
@@ -104,6 +108,8 @@ const STAR_GUEST_POLL_MS = 6000;
 const PING_INTERVAL_MS = 2000;
 const STALL_MS = 10_000;
 const MAX_RECOVERY_ATTEMPTS = 3;
+/** How often a pair given up on is tried again, when nothing says the network is back. */
+const TERMINAL_RETRY_MS = 60_000;
 const SIGNAL_RETRY_DELAYS_MS = [250, 750];
 
 export function defaultIceServers(): RTCIceServer[] {
@@ -160,6 +166,8 @@ export class P2PRoom {
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private closed = false;
   private everPolled = false;
+  /** The last poll failed: the next one that answers means the network is back. */
+  private pollFailed = false;
   /** The poll on the wire, if any (see leaveForGood). */
   private request: Promise<unknown> | null = null;
   private lastPeersFingerprint = "";
@@ -186,6 +194,7 @@ export class P2PRoom {
     try {
       await this.pollOnce();
     } catch (error) {
+      this.pollFailed = true;
       this.opts.onError?.(
         error instanceof RoomStorageUnavailable
           ? error.message
@@ -199,6 +208,31 @@ export class P2PRoom {
       this.pingAll();
       this.watchdog();
     }, PING_INTERVAL_MS);
+    if (typeof window !== "undefined") window.addEventListener("online", this.onOnline);
+  }
+
+  /** The browser says the network is back: every pair still down gets another go. */
+  private readonly onOnline = (): void => {
+    if (this.closed) return;
+    this.revivePairs();
+    this.schedulePoll(FAST_POLL_MS);
+  };
+
+  /**
+   * Give every pair that is not connected a fresh start: the dialer rebuilds
+   * it on the watchdog's next tick. A pair the watchdog gave up on during an
+   * outage was otherwise never dialled again: the side that dials had given
+   * up, and the other side only ever waits for an offer, so a guest played
+   * the rest of the match on slow relay mail.
+   */
+  private revivePairs(): void {
+    for (const slot of this.peers.values()) {
+      if (slot.pc.connectionState === "connected") continue;
+      slot.terminal = false;
+      slot.recoveryAttempts = 0;
+      slot.lastProgressAt = 0;
+      slot.recreatedForOffer = false;
+    }
   }
 
   /**
@@ -224,6 +258,7 @@ export class P2PRoom {
     this.closed = true;
     if (this.pollTimer) clearTimeout(this.pollTimer);
     if (this.pingTimer) clearInterval(this.pingTimer);
+    if (typeof window !== "undefined") window.removeEventListener("online", this.onOnline);
     for (const slot of this.peers.values()) slot.pc.close();
     this.peers.clear();
   }
@@ -356,6 +391,11 @@ export class P2PRoom {
     this.opts.onError?.(null);
     const body = (await res.json()) as RtcPollResponse;
     if (this.closed) return;
+    if (this.pollFailed) {
+      // The relay answers again after failing: so does the network, most likely.
+      this.pollFailed = false;
+      this.revivePairs();
+    }
     if (!this.everPolled) {
       this.everPolled = true;
       this.opts.onConnected?.();
@@ -383,6 +423,7 @@ export class P2PRoom {
     try {
       await this.pollOnce();
     } catch (error) {
+      this.pollFailed = true;
       this.opts.onError?.(
         error instanceof RoomStorageUnavailable
           ? error.message
@@ -703,7 +744,9 @@ export class P2PRoom {
    * made no progress for STALL_MS gets rebuilt by the dialer with a FRESH
    * RTCPeerConnection (new DTLS identity — fixes the suspend/resume
    * fingerprint wedge). After MAX_RECOVERY_ATTEMPTS the pair is terminal:
-   * visible to the app as its last connectionState, ignored by fast-poll.
+   * visible to the app as its last connectionState, ignored by fast-poll,
+   * and tried once more every TERMINAL_RETRY_MS (a network can come back
+   * without a failed poll or an online event to say so).
    */
   private watchdog(): void {
     if (this.closed) return;
@@ -719,7 +762,20 @@ export class P2PRoom {
         if (live === "connecting" || live === "connected") slot.lastProgressAt = now;
         this.emitPeers();
       }
-      if (slot.terminal || live === "connected") continue;
+      if (live === "connected") continue;
+      if (slot.terminal) {
+        if (now - slot.lastProgressAt <= TERMINAL_RETRY_MS) continue;
+        // One more try: the dialer rebuilds the pair, the receiver lets the
+        // dialer's fresh offer rebuild its side once more. The pair stays
+        // terminal until it connects, so the try never sets off fast polling.
+        slot.lastProgressAt = now;
+        slot.recreatedForOffer = false;
+        if (this.opts.selfId > peerId) {
+          const fresh = this.rebuild(peerId, slot, slot.recoveryAttempts);
+          if (fresh) fresh.terminal = true;
+        }
+        continue;
+      }
       if (now - slot.lastProgressAt <= STALL_MS) continue;
       if (slot.recoveryAttempts >= MAX_RECOVERY_ATTEMPTS) {
         slot.terminal = true;
@@ -728,19 +784,22 @@ export class P2PRoom {
       }
       slot.recoveryAttempts += 1;
       slot.lastProgressAt = now; // re-arm the stall window
-      if (this.opts.selfId > peerId) {
-        // We are the dialer: rebuild the pair from scratch.
-        const { name } = slot.info;
-        const attempts = slot.recoveryAttempts;
-        slot.pc.close();
-        this.peers.delete(peerId);
-        const fresh = this.connectTo(peerId, name, true);
-        if (fresh) fresh.recoveryAttempts = attempts;
-        this.schedulePoll(FAST_POLL_MS);
-      }
+      // We are the dialer: rebuild the pair from scratch.
+      if (this.opts.selfId > peerId) this.rebuild(peerId, slot, slot.recoveryAttempts);
       // Receiver side: count the stall window and wait for the dialer's
       // fresh offer (onSignal absorbs it, recreating our pc if needed).
     }
+  }
+
+  /** The dialer replaces a stuck pair with a fresh one, which sends a new offer. */
+  private rebuild(peerId: string, slot: PeerSlot, attempts: number): PeerSlot | null {
+    const { name } = slot.info;
+    slot.pc.close();
+    this.peers.delete(peerId);
+    const fresh = this.connectTo(peerId, name, true);
+    if (fresh) fresh.recoveryAttempts = attempts;
+    this.schedulePoll(FAST_POLL_MS);
+    return fresh;
   }
 
   private async readCandidateType(slot: PeerSlot): Promise<void> {

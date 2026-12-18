@@ -326,3 +326,150 @@ test("a room sends its key with every request, and nobody else can speak as its 
     [403, 403, 200],
   );
 });
+
+/**
+ * A host and a guest on the real relay with a clock the test moves. The host
+ * ("p-m…") dials the guest ("p-a…"): the larger id dials. Requests from a peer
+ * in `offline` fail, as they do while its network is down.
+ */
+function outageRooms(t: TestContext, start: number) {
+  const clock = { now: start };
+  t.mock.method(Date, "now", () => clock.now);
+  const g = globalThis as Record<string, unknown>;
+  const realPc = g.RTCPeerConnection;
+  g.RTCPeerConnection = FakePeerConnection;
+  const realFetch = globalThis.fetch;
+  const offline = new Set<string>();
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const request = new Request(new URL(String(input), "http://localhost"), init);
+    const peer =
+      request.method === "GET"
+        ? new URL(request.url).searchParams.get("peer")
+        : ((await request.clone().json()) as { from?: string; peer?: string }).from;
+    if (peer && offline.has(peer)) throw new TypeError("Failed to fetch");
+    return handleSignaling(request);
+  }) as typeof fetch;
+  const rooms: P2PRoom[] = [];
+  t.after(() => {
+    for (const r of rooms) (r as unknown as { stop(): void }).stop();
+    globalThis.fetch = realFetch;
+    g.RTCPeerConnection = realPc;
+  });
+  const room = `atlas-party-${crypto.randomUUID().slice(0, 8)}`;
+  type Inside = {
+    peers: Map<string, { pc: FakePeerConnection; terminal?: boolean; recoveryAttempts: number }>;
+    pollOnce(): Promise<void>;
+    poll(): Promise<void>;
+    watchdog(): void;
+    anyPairConnecting(): boolean;
+    schedulePoll(delay: number): void;
+  };
+  const make = (selfId: string) => {
+    const r = new P2PRoom({ room, selfId, name: selfId, star: true, iceServers: [] });
+    // The test runs each poll itself; none is left to fire on a timer.
+    (r as unknown as Inside).schedulePoll = () => {};
+    r.setHub("p-m-host");
+    rooms.push(r);
+    return r;
+  };
+  const inside = (r: P2PRoom) => r as unknown as Inside;
+  const host = make("p-m-host");
+  const guest = make("p-a-guest");
+  return {
+    clock,
+    offline,
+    host,
+    guest,
+    /** The host's pair with the guest. */
+    pair: () => inside(host).peers.get("p-a-guest")!,
+    pollOnce: (r: P2PRoom) => inside(r).pollOnce(),
+    /** A poll as the loop runs it: a failure is caught and remembered. */
+    poll: (r: P2PRoom) => inside(r).poll(),
+    watchdog: (r: P2PRoom) => inside(r).watchdog(),
+    fastPolling: (r: P2PRoom) => inside(r).anyPairConnecting(),
+  };
+}
+
+test("a pair given up on during an outage is dialled again once the relay answers", async (t) => {
+  const { clock, offline, host, guest, pair, pollOnce, poll, watchdog } = outageRooms(t, 150_000_000);
+  await pollOnce(host);
+  await pollOnce(guest);
+  await pollOnce(host);
+  const first = pair().pc;
+  // The host's network drops for 52 s; its link with the guest never comes up.
+  offline.add("p-m-host");
+  for (let i = 0; i < 26; i++) {
+    clock.now += 2_000;
+    await poll(host);
+    await pollOnce(guest);
+    watchdog(host);
+  }
+  assert.equal(pair().terminal, true, "the dialer has given up on the pair");
+  const givenUp = pair().pc;
+  assert.notEqual(givenUp, first, "it rebuilt the pair before giving up");
+  // The network is back and the relay answers: the pair gets a fresh start
+  // and the dialer rebuilds it at its next tick, not never.
+  offline.delete("p-m-host");
+  clock.now += 2_000;
+  await poll(host);
+  assert.equal(pair().terminal, false);
+  assert.equal(pair().recoveryAttempts, 0);
+  watchdog(host);
+  assert.notEqual(pair().pc, givenUp, "the dialer dials again");
+  assert.equal(givenUp.connectionState, "closed");
+  assert.equal(pair().recoveryAttempts, 1);
+});
+
+test("a pair given up on is tried again once a minute, without fast polling", async (t) => {
+  const { clock, host, guest, pair, pollOnce, watchdog, fastPolling } = outageRooms(t, 160_000_000);
+  await pollOnce(host);
+  await pollOnce(guest);
+  await pollOnce(host);
+  // Both pages stay online, but the link never comes up (a blocked network).
+  const tick = async (ms: number) => {
+    clock.now += ms;
+    await pollOnce(host);
+    await pollOnce(guest);
+    watchdog(host);
+    watchdog(guest);
+  };
+  for (let i = 0; i < 26; i++) await tick(2_000);
+  assert.equal(pair().terminal, true);
+  assert.equal(fastPolling(host), false, "a pair given up on does not hold the room at the fast poll");
+  const givenUp = pair().pc;
+  for (let i = 0; i < 10; i++) await tick(2_000);
+  assert.equal(pair().pc, givenUp, "not straight away");
+  for (let i = 0; i < 20; i++) await tick(2_000);
+  const retried = pair().pc;
+  assert.notEqual(retried, givenUp, "a minute on, the dialer tries the pair again");
+  assert.equal(pair().terminal, true, "quietly: it counts as given up until it connects");
+  assert.equal(fastPolling(host), false);
+  for (let i = 0; i < 10; i++) await tick(2_000);
+  assert.equal(pair().pc, retried, "and then waits another minute");
+});
+
+test("the browser saying the network is back gives every pair still down another go", async (t) => {
+  const g = globalThis as Record<string, unknown>;
+  const hadWindow = "window" in g;
+  const page = new EventTarget();
+  if (!hadWindow) g.window = page;
+  t.after(() => {
+    if (!hadWindow) delete g.window;
+  });
+  const { clock, host, guest, pair, pollOnce, watchdog } = outageRooms(t, 170_000_000);
+  await host.join();
+  await pollOnce(guest);
+  await pollOnce(host);
+  for (let i = 0; i < 26; i++) {
+    clock.now += 2_000;
+    await pollOnce(guest);
+    await pollOnce(host);
+    watchdog(host);
+  }
+  assert.equal(pair().terminal, true);
+  const givenUp = pair().pc;
+  (g.window as EventTarget).dispatchEvent(new Event("online"));
+  assert.equal(pair().terminal, false);
+  watchdog(host);
+  assert.notEqual(pair().pc, givenUp);
+});

@@ -7,6 +7,7 @@ import {
   CURRENT_HOST_SQL,
   DROP_LEAVER_MAIL_SQL,
   HOST_TABLE_SQL,
+  MAILBOX_PAGE_SQL,
   PEER_KEY_HELD_SQL,
   PEER_KEY_TABLE_SQL,
   SIGNAL_TABLE_SQL,
@@ -86,7 +87,7 @@ test("Postgres ties a peer id to the first key it hears, refuses any other, and 
   }
 });
 
-test("Postgres: a deliberate goodbye sweeps the leaver's mail but keeps its goodbye to the whole room", async () => {
+test("Postgres: a deliberate goodbye sweeps all the leaver's mail but keeps its goodbyes", async () => {
   const db = new PGlite();
   try {
     await db.exec(SIGNAL_TABLE_SQL);
@@ -104,6 +105,11 @@ test("Postgres: a deliberate goodbye sweeps the leaver's mail but keeps its good
     await mail("host", "guest", { t: "bye" });
     await mail("guest", "*", { t: "hello" });
     await mail("host", "*", { t: "snapshot" }, "ROOM30");
+    // With no direct link the match went to the guest by mail, and so did a signal.
+    await mail("host", "guest", { t: "snapshot" });
+    await db.query(
+      `INSERT INTO webrtc_signals (room, to_peer, from_peer, kind, payload) VALUES ('ROOM29','guest','host','ice','{"candidate":""}')`,
+    );
     await db.query(DROP_LEAVER_MAIL_SQL, ["ROOM29", "host"]);
     const left = await db.query<{ room: string; from_peer: string; to_peer: string; t: string | null }>(
       `SELECT room, from_peer, to_peer, payload->>'t' AS t FROM webrtc_signals ORDER BY id`,
@@ -117,6 +123,48 @@ test("Postgres: a deliberate goodbye sweeps the leaver's mail but keeps its good
         ["ROOM30", "host", "*", "snapshot"],
       ],
     );
+  } finally {
+    await db.close();
+  }
+});
+
+test("Postgres: a page's first poll skips the room's old snapshots; a goodbye, mail for it and fresh news still reach it", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(SIGNAL_TABLE_SQL);
+    const add = (from: string, to: string, payload: unknown, ageSec: number, kind = "mail") =>
+      db.query(
+        `INSERT INTO webrtc_signals (room, to_peer, from_peer, kind, payload, created_at)
+         VALUES ('ROOM31', $1, $2, $3, $4, now() - make_interval(secs => $5))`,
+        [to, from, kind, JSON.stringify(payload), ageSec],
+      );
+    await db.query(
+      `INSERT INTO webrtc_signals (room, to_peer, from_peer, kind, payload) VALUES ('ROOM32','*','x','mail','{}')`,
+    );
+    await add("host", "*", { t: "snapshot", seq: 0 }, 61);
+    await add("host", "*", { t: "snapshot", seq: 1 }, 20);
+    await add("host", "*", { t: "beat", seq: 1 }, 20);
+    await add("old-guest", "*", { t: "bye" }, 20);
+    await add("host", "*", "not an object", 20);
+    await add("host", "late", { t: "snapshot", seq: 2 }, 20);
+    await add("host", "late", { candidate: "" }, 20, "ice");
+    await add("host", "other", { t: "snapshot", seq: 2 }, 20);
+    await add("late", "*", { t: "hello" }, 20);
+    await add("host", "*", { t: "snapshot", seq: 3 }, 4);
+    const page = async (since: number) =>
+      (
+        await db.query<{ kind: string; payload: { t?: string; seq?: number } | string }>(MAILBOX_PAGE_SQL, [
+          "ROOM31",
+          "late",
+          since,
+        ])
+      ).rows.map((r) =>
+        r.kind !== "mail" ? r.kind : typeof r.payload === "string" ? r.payload : `${r.payload.t}${r.payload.seq ?? ""}`,
+      );
+    // A fresh page reads the room as it is, not as it was twenty seconds ago.
+    assert.deepEqual(await page(0), ["beat1", "bye", "not an object", "snapshot2", "ice", "snapshot3"]);
+    // A page that has polled before reads everything after its cursor, in order.
+    assert.deepEqual(await page(1), ["snapshot1", "beat1", "bye", "not an object", "snapshot2", "ice", "snapshot3"]);
   } finally {
     await db.close();
   }
