@@ -38,6 +38,11 @@ export interface RtcPollResponse {
   peers: PeerRow[];
   signals: SignalRow[];
   mail?: MailRow[];
+  /**
+   * The last mailbox id this poll looked at, delivered or not: a first poll
+   * skips old snapshots, and the next poll must start after them.
+   */
+  cursor?: number;
 }
 
 export interface PeerInfo {
@@ -416,6 +421,7 @@ export class P2PRoom {
       if (note.from === this.opts.selfId) continue;
       this.opts.onMessage?.(note.from, note.payload, "reliable");
     }
+    if (typeof body.cursor === "number") this.cursor = Math.max(this.cursor, body.cursor);
   }
 
   private async poll(): Promise<void> {

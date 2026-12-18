@@ -252,6 +252,33 @@ test("a page's first poll skips old snapshots; a goodbye, the rest of its mail a
   assert.deepEqual(said(await poll(room, "later")), ["beat1", "bye"]);
 });
 
+test("a page's next poll starts after the old snapshots its first poll skipped", async (t) => {
+  let now = 145_000_000;
+  t.mock.method(Date, "now", () => now);
+  const room = `cursor-${crypto.randomUUID()}`;
+  await poll(room, "host");
+  // Older mail that still counts, then the old match, all before the reload.
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "beat", seq: 50 } });
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 50 } } });
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 51 } } });
+  now += 20_000;
+  const first = await poll(room, "guest");
+  assert.deepEqual(
+    first.mail.map((m: { payload: { t: string } }) => m.payload.t),
+    ["beat"],
+  );
+  assert.ok(first.cursor > first.mail[0].id, "the cursor is past the skipped snapshots");
+  // From the cursor on, the old match never arrives; what comes next does.
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 52 } } });
+  const next = await poll(room, "guest", first.cursor);
+  assert.deepEqual(
+    next.mail.map((m: { payload: { state: { seq: number } } }) => m.payload.state.seq),
+    [52],
+  );
+  // Nothing skipped, nothing to move past: the cursor is the last row handed over.
+  assert.equal(next.cursor, next.mail[0].id);
+});
+
 test("a leaver's goodbye to the whole room outlives its Leave; the rest of its room-wide mail does not", async () => {
   const room = `test-${crypto.randomUUID()}`;
   await poll(room, "host");

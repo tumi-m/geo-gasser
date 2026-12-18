@@ -49,15 +49,17 @@ export const SIGNAL_TABLE_SQL = `CREATE TABLE IF NOT EXISTS webrtc_signals (
 
 /**
  * One poll's page of the mailbox, in `id` order: what waits for the peer, and
- * mail to the whole room, from the last minute. A first poll (`since` 0)
- * skips snapshots older than five seconds (signaling.server.ts,
- * FIRST_POLL_SNAPSHOT_MS, says why); every other kind of mail still comes.
+ * mail to the whole room, from the last minute. On a first poll (`since` 0)
+ * a snapshot older than five seconds is `stale`: the relay skips it but moves
+ * the page's cursor past it (signaling.server.ts, FIRST_POLL_SNAPSHOT_MS,
+ * says why). Every other kind of mail still comes.
  */
-export const MAILBOX_PAGE_SQL = `SELECT id, from_peer, kind, payload FROM webrtc_signals
+export const MAILBOX_PAGE_SQL = `SELECT id, from_peer, kind, payload,
+       ($3 = 0 AND kind = 'mail' AND payload->>'t' IS NOT DISTINCT FROM 'snapshot'
+         AND created_at <= now() - interval '5 seconds') AS stale
+     FROM webrtc_signals
      WHERE room = $1 AND (to_peer = $2 OR (kind = 'mail' AND to_peer = '*')) AND from_peer <> $2
        AND created_at > now() - interval '60 seconds' AND id > $3
-       AND ($3 > 0 OR kind <> 'mail' OR payload->>'t' IS DISTINCT FROM 'snapshot'
-         OR created_at > now() - interval '5 seconds')
      ORDER BY id LIMIT 200`;
 
 /**

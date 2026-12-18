@@ -153,16 +153,23 @@ test("Postgres: a page's first poll skips old snapshots; a goodbye, the rest of 
     await add("late", "*", { t: "hello" }, 20);
     await add("host", "*", { t: "snapshot", seq: 3 }, 4);
     await add("host", "late", { t: "snapshot", seq: 4 }, 4);
-    const page = async (since: number) =>
+    const rows = async (since: number) =>
       (
-        await db.query<{ kind: string; payload: { t?: string; seq?: number } | string }>(MAILBOX_PAGE_SQL, [
-          "ROOM31",
-          "late",
-          since,
-        ])
-      ).rows.map((r) =>
-        r.kind !== "mail" ? r.kind : typeof r.payload === "string" ? r.payload : `${r.payload.t}${r.payload.seq ?? ""}`,
-      );
+        await db.query<{ kind: string; payload: { t?: string; seq?: number } | string; stale: boolean }>(
+          MAILBOX_PAGE_SQL,
+          ["ROOM31", "late", since],
+        )
+      ).rows;
+    const name = (r: Awaited<ReturnType<typeof rows>>[number]) =>
+      r.kind !== "mail" ? r.kind : typeof r.payload === "string" ? r.payload : `${r.payload.t}${r.payload.seq ?? ""}`;
+    /** What the relay hands over: the page without its stale rows. */
+    const page = async (since: number) => (await rows(since)).filter((r) => !r.stale).map(name);
+    // The skipped rows are still on the page, flagged, so the cursor moves past them.
+    assert.deepEqual(
+      (await rows(0)).filter((r) => r.stale).map(name),
+      ["snapshot1", "snapshot2"],
+    );
+    assert.ok((await rows(1)).every((r) => r.stale === false));
     // A fresh page reads the room as it is, not as it was twenty seconds ago.
     assert.deepEqual(await page(0), ["beat1", "bye", "not an object", "lock", "ice", "snapshot3", "snapshot4"]);
     // A page that has polled before reads everything after its cursor, in order.

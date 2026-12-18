@@ -110,7 +110,7 @@ function sweptOnLeave(sig: MemSignal, room: string, peer: string): boolean {
 
 /**
  * How old a snapshot may be and still reach a page on its first poll
- * (MAILBOX_PAGE_SQL in Postgres). A snapshot is where the room stood when it
+ * (MAILBOX_PAGE_SQL in Postgres, `stale`). A snapshot is where the room stood when it
  * was sent, and the mailbox keeps a minute of them: what a host alone in its
  * room told nobody in particular, and the answers to a guest's first hellos,
  * which the page had read already if it is reloading. A late joiner or a
@@ -118,7 +118,9 @@ function sweptOnLeave(sig: MemSignal, room: string, peer: string): boolean {
  * fresh page asks the host where the room stands straight away, so only the
  * last few seconds of snapshots are news to it. Every other kind of mail
  * still reaches it (a lock, a hello, a goodbye), so a refresh loses nothing
- * sent while it was away. A page that has polled before reads everything.
+ * sent while it was away. A page that has polled before reads everything,
+ * after the poll's `cursor`: past what was skipped, or the next poll would
+ * hand over the old snapshots that came after the newest row delivered.
  */
 const FIRST_POLL_SNAPSHOT_MS = 5_000;
 function staleOnFirstPoll(sig: MemSignal, now: number): boolean {
@@ -254,11 +256,11 @@ async function handleGet(url: URL, keyHash: string | undefined): Promise<Respons
         sig.room === room &&
         sig.id > since &&
         sig.from !== peer &&
-        (sig.to === peer || (sig.kind === "mail" && sig.to === "*")) &&
-        !(since === 0 && staleOnFirstPoll(sig, now)),
+        (sig.to === peer || (sig.kind === "mail" && sig.to === "*")),
     )
     .slice(0, 200);
-  const signals = page
+  const delivered = since === 0 ? page.filter((sig) => !staleOnFirstPoll(sig, now)) : page;
+  const signals = delivered
     .filter((sig) => sig.kind !== "mail")
     .map((sig) => ({
       id: sig.id,
@@ -266,11 +268,11 @@ async function handleGet(url: URL, keyHash: string | undefined): Promise<Respons
       kind: sig.kind as SignalRow["kind"],
       payload: sig.payload,
     }));
-  const mail = page
+  const mail = delivered
     .filter((sig) => sig.kind === "mail")
     .map((sig) => ({ id: sig.id, from: sig.from, payload: sig.payload }));
   const hostId = guest ? memoryHost(room) : claimMemoryHost(room, peer);
-  const body: RtcPollResponse = { peers, signals, mail, hostId };
+  const body: RtcPollResponse = { peers, signals, mail, hostId, cursor: page.at(-1)?.id };
   return json(body);
 }
 
@@ -367,10 +369,11 @@ async function sqlGet(
   const hosts = guest
     ? await sql.query<{ peer_id: string }>(CURRENT_HOST_SQL, [room])
     : await sql.query<{ peer_id: string }>(CLAIM_HOST_SQL, [room, peer]);
-  const rows = await sql.query<{ id: number; from_peer: string; kind: string; payload: unknown }>(
+  const page = await sql.query<{ id: number; from_peer: string; kind: string; payload: unknown; stale: boolean }>(
     MAILBOX_PAGE_SQL,
     [room, peer, since],
   );
+  const rows = page.filter((r) => !r.stale);
   const roster = await sql.query<{ peer_id: string; name: string }>(
     `SELECT peer_id, name FROM webrtc_peers
      WHERE room = $1 AND last_seen > now() - make_interval(secs => 30)
@@ -379,6 +382,7 @@ async function sqlGet(
   );
   const body: RtcPollResponse = {
     hostId: hosts[0]?.peer_id,
+    cursor: page.at(-1)?.id,
     peers: roster.map((r) => ({ id: r.peer_id, name: r.name })),
     signals: rows
       .filter((r) => r.kind === "offer" || r.kind === "answer" || r.kind === "ice")

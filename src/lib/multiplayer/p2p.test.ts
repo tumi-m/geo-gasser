@@ -473,3 +473,28 @@ test("the browser saying the network is back gives every pair still down another
   watchdog(host);
   assert.notEqual(pair().pc, givenUp);
 });
+
+test("a reloaded page never hears the old snapshots its first poll skipped", async (t) => {
+  const { clock, roomName, make, poll } = relayRooms(t, 180_000_000);
+  const host = make("p-host");
+  await poll(host);
+  const mail = (payload: unknown) =>
+    handleSignaling(
+      new Request("http://localhost/api/rtc", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ op: "mail", room: roomName, from: "p-host", to: "p-guest", payload }),
+      }),
+    );
+  // Before the reload: a beat that still counts, then the old match by mail.
+  await mail({ t: "beat", seq: 50, sentAt: 1 });
+  await mail({ t: "snapshot", state: { seq: 50 }, sentAt: 1 });
+  await mail({ t: "snapshot", state: { seq: 51 }, sentAt: 1 });
+  clock.now += 20_000;
+  const heard: unknown[] = [];
+  const reloaded = make("p-guest", (_from, data) => heard.push(data));
+  await poll(reloaded);
+  await poll(reloaded);
+  await poll(reloaded);
+  assert.deepEqual(heard, [{ t: "beat", seq: 50, sentAt: 1 }]);
+});
