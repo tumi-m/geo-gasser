@@ -17,7 +17,15 @@ export type WireMessage =
   | { t: "beat"; seq: number; sentAt: number }
   /** A party player leaving on purpose (a guest), or its host closing the room. */
   | { t: "bye" }
-  | ({ t: "lock" | "pin"; lat: number; lng: number } & Question)
+  | ({ t: "pin"; lat: number; lng: number } & Question)
+  /**
+   * A guest's lock. `lockedAt` is when Lock was pressed, in the host's clock
+   * (the guest's own clock plus its offset): the host times the lock by it,
+   * not by when the message happened to arrive (sync.ts lockTime).
+   */
+  | ({ t: "lock"; lat: number; lng: number; lockedAt?: number } & Question)
+  /** A guest has this place's scene on screen; the host's title card waits for it. */
+  | ({ t: "scene-ready"; src: string } & Question)
   | ({ t: "continue" | "intro-done" | "reveal-done" | "start" | "handoff" } & Question)
   | ({ t: "rematch"; nextSeed: number } & Question);
 
@@ -41,7 +49,9 @@ export function isWireMessage(value: unknown): value is WireMessage {
       Array.isArray(s.roundHistory) && s.roundHistory.length <= 100 && Array.isArray(s.envIds) && Array.isArray(s.winnerIds) && record(s.atlas) && Array.isArray(s.atlas.nations);
   }
   if ((value.roundStartedAtMs !== undefined && !finite(value.roundStartedAtMs)) || !finite(value.questionIndex) || !Number.isInteger(value.questionIndex) || value.questionIndex < 0) return false;
+  if (value.t === "lock" && value.lockedAt !== undefined && !finite(value.lockedAt)) return false;
   if (value.t === "pin" || value.t === "lock") return finite(value.lat) && Math.abs(value.lat) <= 90 && finite(value.lng) && Math.abs(value.lng) <= 180;
+  if (value.t === "scene-ready") return typeof value.src === "string" && value.src.length <= 2048;
   if (value.t === "rematch") return finite(value.nextSeed) && Number.isInteger(value.nextSeed);
   return ["continue", "intro-done", "reveal-done", "start", "handoff"].includes(String(value.t));
 }

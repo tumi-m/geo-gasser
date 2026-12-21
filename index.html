@@ -53,17 +53,27 @@
     <meta property="x:game:image:height" content="264" />
     <!-- The hero's first photo: a crop for phones, a 1280px copy or the full
          frame for the rest. These match the hero's <picture> (HERO_SIZES in
-         src/lib/game/warmup.ts), so it is fetched once. -->
-    <link rel="preload" as="image" href="/locations/loc_78-phone.jpg" media="(max-width: 640px)" fetchpriority="high" />
-    <link
-      rel="preload"
-      as="image"
-      href="/locations/loc_78.jpg"
-      imagesrcset="/locations/loc_78-1280.jpg 1280w, /locations/loc_78.jpg 1920w"
-      imagesizes="(max-width: 1000px) 1600px, min(90vw, 1400px)"
-      media="(min-width: 641px)"
-      fetchpriority="high"
-    />
+         src/lib/game/warmup.ts), so it is fetched once. Only the home page
+         shows the hero: a template fetches nothing, and the script below
+         adds these on "/" alone. On a room link or /play the photo competed
+         with the game's own script on a slow phone. -->
+    <template id="hero-preload">
+      <link rel="preload" as="image" href="/locations/loc_78-phone.jpg" media="(max-width: 640px)" fetchpriority="high" />
+      <link
+        rel="preload"
+        as="image"
+        href="/locations/loc_78.jpg"
+        imagesrcset="/locations/loc_78-1280.jpg 1280w, /locations/loc_78.jpg 1920w"
+        imagesizes="(max-width: 1000px) 1600px, min(90vw, 1400px)"
+        media="(min-width: 641px)"
+        fetchpriority="high"
+      />
+    </template>
+    <script>
+      if (location.pathname === "/") {
+        document.head.appendChild(document.getElementById("hero-preload").content.cloneNode(true));
+      }
+    </script>
   </head>
   <body class="bg-bg text-fg antialiased">
     <div id="root"></div>

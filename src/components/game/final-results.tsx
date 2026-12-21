@@ -23,6 +23,7 @@ import {
   streakCount,
   placeCity,
   resultFanfare,
+  responsiveSceneSrcSet,
   type CareerAward,
   type GeoLocation,
   type MatchState,
@@ -624,8 +625,12 @@ function StopThumb({ loc, cosmos }: { loc?: GeoLocation; cosmos: boolean }) {
         : localScenePath(loc.id);
   if (!src || failed) return <span className="stop-tile" />;
   return (
+    // Drawn 56 px square: the smallest copy of the plate is plenty, where
+    // the whole plate cost a phone up to 2 MB a stop.
     <img
       src={src}
+      srcSet={responsiveSceneSrcSet(src)}
+      sizes="56px"
       alt=""
       width={56}
       height={56}

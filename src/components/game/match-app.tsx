@@ -76,6 +76,7 @@ import {
   remainingSeconds,
   responsiveSceneSrcSet,
   ROUND_DURATION_SEC,
+  SCENE_SIZES,
   saveSettings,
   sanitizeAvatar,
   toPublicSnapshot,
@@ -92,10 +93,16 @@ import {
   ranOutOfTime,
 } from "@/lib/game";
 import {
+  awaitsLateLock,
+  type ClockReading,
   isNews,
-  mergeHostSnapshot,
+  LATE_LOCK_GRACE_MS,
+  lockTime,
   matchesQuestion,
+  mergeHostSnapshot,
   missesHistory,
+  readHostClock,
+  scenesPending,
   slimSnapshot,
   snapshotFor,
 } from "@/lib/multiplayer/sync";
@@ -243,8 +250,12 @@ export function MatchApp({
     questionIndex: number;
     lat: number;
     lng: number;
+    /** When Lock was pressed, in the host's clock: said again with every resend. */
+    lockedAt?: number;
   } | null>(null);
   const clockOffset = useRef(0);
+  // A peer-to-peer guest's recent readings of its host's clock, and whose.
+  const hostClock = useRef<{ from: string; readings: ClockReading[] }>({ from: "", readings: [] });
   const statsRecorded = useRef(false);
   // A record beaten by the match that just ended, keyed by its seed so a
   // rematch's results never show the last match's news.
@@ -633,6 +644,19 @@ export function MatchApp({
     p2pSend({ t: "hello", peerId: selfId, name, avatarId }, stateRef.current.hostId || undefined);
   }, [p2pSend, selfId, name, avatarId]);
 
+  // The guest's clock follows the host's from the times its messages carry,
+  // the quickest recent trip counting most (sync.ts readHostClock).
+  const readClock = useCallback((from: string, sentAt: number) => {
+    const known = hostClock.current.from === from ? hostClock.current.readings : [];
+    const read = readHostClock(known, sentAt, Date.now());
+    hostClock.current = { from, readings: read.readings };
+    clockOffset.current = read.offset;
+  }, []);
+
+  // The host's record of whose scene is on screen for the place on its title
+  // card (`key` is the question and the scene's file): the card waits for them.
+  const [sceneAcks, setSceneAcks] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
+
   useEffect(() => {
     if (mode !== "duel" || serverMode) return;
     return p2pOnMessage((_from, data) => {
@@ -647,7 +671,7 @@ export function MatchApp({
         // is the one to listen to.
         const follows = stateRef.current.hostId || following;
         if (follows ? follows !== _from : p2pHostId && p2pHostId !== _from) return;
-        clockOffset.current = msg.sentAt - Date.now();
+        readClock(_from, msg.sentAt);
         lastHostWord.current = Date.now();
         // A slim snapshot leaves out round records this guest should already
         // hold. If it does not, ask for a whole one instead of applying it.
@@ -661,7 +685,7 @@ export function MatchApp({
       if (msg.t === "beat") {
         if (hostRef.current || hostGoneRef.current) return;
         if (stateRef.current.hostId !== _from) return;
-        clockOffset.current = msg.sentAt - Date.now();
+        readClock(_from, msg.sentAt);
         lastHostWord.current = Date.now();
         // The host has moved on past what this guest has seen: catch up.
         if (msg.seq > stateRef.current.seq) askForSnapshot();
@@ -702,13 +726,26 @@ export function MatchApp({
       const current = stateRef.current;
       if (!current.players.some((p) => p.id === _from) || !matchesQuestion(current, msg)) return;
       if (msg.t === "lock") {
+        // Timed by when the guest pressed Lock, not by when its message got
+        // here: relay mail and a frozen host tab were charged to the guest.
+        const at = lockTime(current.roundStartedAtMs, msg.lockedAt, now);
         dispatch({
           type: "PLACE_PIN",
           playerId: _from,
           guess: { latitude: msg.lat, longitude: msg.lng },
-          now,
+          now: at,
         });
-        dispatch({ type: "LOCK", playerId: _from, now });
+        dispatch({ type: "LOCK", playerId: _from, now, lockedAt: at });
+      }
+      // A guest's scene is on screen: the title card stops waiting for it,
+      // if it is the scene this place shows now (a swapped place starts over).
+      if (msg.t === "scene-ready") {
+        if (current.phase !== "round_intro" || msg.src !== (activeScene(current)?.src ?? "")) return;
+        const key = `${current.questionIndex}:${msg.src}`;
+        setSceneAcks((prev) =>
+          prev.key !== key ? { key, ids: [_from] } : prev.ids.includes(_from) ? prev : { key, ids: [...prev.ids, _from] },
+        );
+        return;
       }
       // In a party only the host moves the room on and calls a rematch.
       if (isParty(current)) return;
@@ -718,7 +755,7 @@ export function MatchApp({
       if (msg.t === "rematch" && ["final_reveal", "match_complete"].includes(current.phase))
         setRematchAsk(_from);
     });
-  }, [mode, serverMode, p2pOnMessage, p2pSend, dispatch, selfId, p2pHostId, following, hostLeft, askForSnapshot]);
+  }, [mode, serverMode, p2pOnMessage, p2pSend, dispatch, selfId, p2pHostId, following, hostLeft, askForSnapshot, readClock]);
 
   useEffect(() => {
     if (!serverMode) return;
@@ -1120,10 +1157,12 @@ export function MatchApp({
     if (!next) return;
     const src = next.panoUrl ?? next.sceneUrl;
     if (!src || !src.startsWith("/")) return;
+    // The same sizes as the photo viewer, so the file warmed is the one it
+    // will pick (a phone's small copy, not the full plate).
     const img = new Image();
     img.decoding = "async";
+    img.sizes = SCENE_SIZES;
     img.srcset = responsiveSceneSrcSet(src) ?? "";
-    img.sizes = "100vw";
     img.src = src;
     // `state` is read for the deck lookup; questionIndex/totalQuestions are
     // the only values that should re-run this effect.
@@ -1178,6 +1217,37 @@ export function MatchApp({
   const markSceneReady = useCallback(() => setReadyKey(sceneKeyRef.current), []);
   const sceneReady =
     readyKey === sceneKey || !scene || cosmic || (streetOnly && !streetAvailable) || (live3d && !scene3dFailed);
+  // Online, only the host's title card starts the clock, so it also waits for
+  // every guest's scene: a phone on a slow link was still loading the photo
+  // with most of the round gone. A guest says when its scene is on screen,
+  // and says it again each second of the card, as a message can be lost.
+  const p2pHost = mode === "duel" && duelKind === "online" && !serverMode && hostRef.current;
+  const ackKey = `${state.questionIndex}:${scene?.src ?? ""}`;
+  const guestsReady =
+    !p2pHost || scenesPending(state.players, selfId, sceneAcks.key === ackKey ? sceneAcks.ids : []).length === 0;
+  const tellsSceneReady =
+    mode === "duel" &&
+    duelKind === "online" &&
+    !serverMode &&
+    !hostRef.current &&
+    seated &&
+    state.phase === "round_intro" &&
+    sceneReady;
+  useEffect(() => {
+    if (!tellsSceneReady) return;
+    const word: WireMessage = {
+      t: "scene-ready",
+      questionIndex: state.questionIndex,
+      roundStartedAtMs: state.roundStartedAtMs,
+      src: scene?.src ?? "",
+    };
+    const say = () => {
+      if (!leaving.current) p2pSend(word, state.hostId || undefined);
+    };
+    say();
+    const id = window.setInterval(say, 1000);
+    return () => window.clearInterval(id);
+  }, [tellsSceneReady, state.questionIndex, state.roundStartedAtMs, scene?.src, state.hostId, p2pSend]);
   const you =
     duelKind === "hotseat"
       ? (state.players.find((p) => p.id === state.activeSeatId) ?? state.players[0])
@@ -1297,9 +1367,15 @@ export function MatchApp({
   const summarySplash =
     revealKey !== null && !questionSplash && summarySeen !== revealKey && endsRound(state);
   const splashing = questionSplash || summarySplash;
+  // Online, the round's clock has run out on this screen: nothing more can be
+  // pinned or locked while the host calls time (it may wait a moment for a
+  // rival's lock in flight). Keyed to the round, so the next one starts open.
+  const [clockOutFor, setClockOutFor] = useState<number | null>(null);
+  const clockOut = duelKind === "online" && state.roundStartedAtMs != null && clockOutFor === state.roundStartedAtMs;
   const canGuess =
     Boolean(you) &&
     !you?.locked &&
+    !clockOut &&
     !(pendingLock && matchesQuestion(state, pendingLock)) &&
     (state.phase === "round_active" ||
       state.phase === "waiting_for_opponent" ||
@@ -1363,10 +1439,10 @@ export function MatchApp({
   useEffect(() => {
     if (state.phase !== "round_intro" || showFaceoff) return;
     const elapsed = performance.now() - introStartedAt.current;
-    const wait = Math.max(0, (sceneReady ? introHoldMs : 8000) - elapsed);
+    const wait = Math.max(0, (sceneReady && guestsReady ? introHoldMs : 8000) - elapsed);
     const id = setTimeout(finishIntro, wait);
     return () => clearTimeout(id);
-  }, [state.phase, introHoldMs, finishIntro, sceneReady, showFaceoff]);
+  }, [state.phase, introHoldMs, finishIntro, sceneReady, guestsReady, showFaceoff]);
   const endFaceoff = useCallback(() => {
     // The title card's hold starts once the face-off has gone.
     introStartedAt.current = performance.now();
@@ -1386,15 +1462,45 @@ export function MatchApp({
         ? performance.now()
         : Date.now() + (serverMode || !hostRef.current ? clockOffset.current : 0);
     const duration = state.durationSec || ROUND_DURATION_SEC;
+    const online = mode === "duel" && duelKind === "online";
+    const startedAt = state.roundStartedAtMs!;
+    // A peer-to-peer host holds the round at zero for a moment while a rival
+    // has not locked: a lock pressed in time counts by when it was pressed,
+    // but only if it lands before time is called (relay mail waits for the
+    // next poll). The hold runs from when this page saw zero, so a host
+    // whose phone froze reads the mail that queued up meanwhile first.
+    const holds = online && !serverMode && hostRef.current;
+    let zeroSeenAt = 0;
+    let graceDue = 0;
+    let graceId = 0;
+    let rewound = false;
     const fire = () => {
       const now = clock();
-      const rem = remainingSeconds(state.roundStartedAtMs!, now, duration);
+      const rem = remainingSeconds(startedAt, now, duration);
       // Whole seconds, not every frame: the whole match screen re-rendered 60
       // times a second for a clock that shows whole seconds. Equal values skip
       // the render; the ring glides on to the next second in CSS.
       setRemaining(Math.ceil(rem));
       if (rem > 0) return false;
-      if (serverMode || (mode === "duel" && duelKind === "online" && !hostRef.current)) return true;
+      if (online) setClockOutFor(startedAt);
+      if (serverMode || (online && !hostRef.current)) return true;
+      if (holds && awaitsLateLock(stateRef.current, selfId)) {
+        const wall = Date.now();
+        // A grace timer that fires a second late slept through a freeze: the
+        // hold starts again from now, once (a throttled background timer
+        // must not hold the round for ever).
+        if (!zeroSeenAt) zeroSeenAt = wall;
+        else if (!rewound && wall - graceDue > 1000) {
+          rewound = true;
+          zeroSeenAt = wall;
+        }
+        if (wall - zeroSeenAt < LATE_LOCK_GRACE_MS) {
+          graceDue = zeroSeenAt + LATE_LOCK_GRACE_MS;
+          window.clearTimeout(graceId);
+          graceId = window.setTimeout(fire, graceDue - wall);
+          return true;
+        }
+      }
       dispatch({ type: "TIMEOUT", now });
       return true;
     };
@@ -1406,7 +1512,7 @@ export function MatchApp({
     raf = requestAnimationFrame(loop);
     // rAF stops in hidden tabs. A wall-clock timer plus a visibility catch-up
     // keeps the host's authoritative timeout firing while backgrounded.
-    const rem0 = remainingSeconds(state.roundStartedAtMs!, clock(), duration);
+    const rem0 = remainingSeconds(startedAt, clock(), duration);
     const timeoutId = window.setTimeout(fire, Math.max(0, rem0 * 1000) + 150);
     const onVisible = () => {
       if (document.visibilityState === "visible") fire();
@@ -1415,6 +1521,7 @@ export function MatchApp({
     return () => {
       cancelAnimationFrame(raf);
       window.clearTimeout(timeoutId);
+      window.clearTimeout(graceId);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [
@@ -1426,6 +1533,7 @@ export function MatchApp({
     duelKind,
     serverMode,
     dispatch,
+    selfId,
   ]);
 
   useEffect(() => {
@@ -1692,6 +1800,9 @@ export function MatchApp({
       questionIndex: current.questionIndex,
       lat: me.guess.latitude,
       lng: me.guess.longitude,
+      // The host times the lock by this, so a slow link or a sleeping host
+      // phone does not cost this player the time it took to get there.
+      lockedAt: Date.now() + clockOffset.current,
     };
     if (serverMode) {
       // Hold it pending here too: the lock is only real once the server says

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { runInNewContext } from "node:vm";
 import { nationLabel, nationOf, sanitizeAtlas } from "./atlas.ts";
 import { getLocation } from "./locations.ts";
 import {
@@ -51,6 +52,29 @@ describe("home warm-up guess", () => {
     assert.equal(phone && attr(phone, "href"), first.phoneSrc);
     assert.equal(wide && attr(wide, "imagesrcset"), heroSrcSet(first));
     assert.equal(wide && attr(wide, "imagesizes"), HERO_SIZES);
+  });
+
+  it("preloads the hero's photo on the home page only", () => {
+    const html = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
+    // In a template the links fetch nothing until a script adds them.
+    const template = html.match(/<template id="hero-preload">([\s\S]*?)<\/template>/)?.[1] ?? "";
+    assert.equal([...template.matchAll(/rel="preload"/g)].length, 2);
+    assert.equal([...html.replace(template, "").matchAll(/rel="preload"[^>]*as="image"/g)].length, 0);
+    const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes("hero-preload"));
+    assert.ok(script);
+    const added = (pathname: string) => {
+      const head: unknown[] = [];
+      runInNewContext(script, {
+        location: { pathname },
+        document: {
+          getElementById: (id: string) => (id === "hero-preload" ? { content: { cloneNode: () => "links" } } : null),
+          head: { appendChild: (node: unknown) => head.push(node) },
+        },
+      });
+      return head.length;
+    };
+    assert.equal(added("/"), 1);
+    for (const path of ["/party/K7QW3N", "/duel/K7QW3N", "/play", "/duel", "/career"]) assert.equal(added(path), 0, path);
   });
 
   it("marks a pick right only when it is the photo's country", () => {

@@ -44,6 +44,13 @@ export type MatchEvent =
        * the time it meant to take). Network locks never carry this.
        */
       responseMs?: number;
+      /**
+       * Online guests: when the player pressed Lock, in the host's clock,
+       * already kept within the round so far (sync.ts lockTime). The round's
+       * end and the response time are judged by it; `now`, when the host
+       * heard it, times what follows (the reveal it may start).
+       */
+      lockedAt?: number;
     }
   | { type: "HANDOFF_DONE"; now: number }
   /** The current place needs Street View and it could not load: deal a photo place instead. */
@@ -628,7 +635,8 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
     }
     case "LOCK": {
       if (state.pausedAtMs != null) return state;
-      if (state.roundStartedAtMs == null || event.now < state.roundStartedAtMs || remainingSeconds(state.roundStartedAtMs,event.now,state.durationSec)<=0) return state;
+      const at = event.lockedAt ?? event.now;
+      if (state.roundStartedAtMs == null || at < state.roundStartedAtMs || remainingSeconds(state.roundStartedAtMs,at,state.durationSec)<=0) return state;
       if (state.duelKind === "hotseat" && state.phase !== "round_active") return state;
 
       if (
@@ -648,14 +656,14 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
           ? {
               ...p,
               locked: true,
-              lockedAtMs: event.now,
+              lockedAtMs: at,
               responseMs:
                 event.responseMs != null
                   ? Math.min(
-                      Math.max(event.responseMs, event.now - state.roundStartedAtMs!, 0),
+                      Math.max(event.responseMs, at - state.roundStartedAtMs!, 0),
                       (state.durationSec || ROUND_DURATION_SEC) * 1000 - 1,
                     )
-                  : Math.max(0, event.now - state.roundStartedAtMs!),
+                  : Math.max(0, at - state.roundStartedAtMs!),
             }
           : p,
       );
