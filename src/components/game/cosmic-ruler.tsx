@@ -467,7 +467,7 @@ export function CosmicRuler({
     >
       <div className="map-dock-bar is-top">
         <Telescope className="ml-1.5 size-4 shrink-0 text-accent" aria-hidden />
-        <p className="min-w-0 flex-1 truncate text-xs font-medium uppercase tracking-wider text-muted">
+        <p className="min-w-0 flex-1 truncate text-xs font-medium label-case text-muted">
           {reveal ? "From the Sun" : "Where in the universe?"}
         </p>
         <button
@@ -550,7 +550,7 @@ export function CosmicRuler({
             {read ? (
               <span className="min-w-0 text-xs leading-tight">
                 <span className="map-readout block truncate font-medium text-fg">≈ {read.primary}</span>
-                <span className="block truncate text-[10px] uppercase tracking-wider text-muted">{read.secondary}</span>
+                <span className="block truncate text-xs label-case text-muted">{read.secondary}</span>
               </span>
             ) : (
               <span className="truncate text-xs text-muted">Tap the line to guess</span>

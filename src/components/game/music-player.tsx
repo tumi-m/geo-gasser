@@ -93,7 +93,7 @@ export function MusicPlayer() {
         <header className="music-header">
           <div>
             <p className="eyebrow">
-              <Music size={12} /> YOUR SOUNDTRACK
+              <Music size={12} /> Your soundtrack
             </p>
             <h2>Play your music.</h2>
           </div>

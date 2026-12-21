@@ -147,7 +147,7 @@ export function CareerPage() {
             <LevelBadge level={level.level} className="career-hero-badge" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className={mono ? "eyebrow" : "text-xs uppercase tracking-[0.28em] text-muted"}>Career</p>
+            <p className={mono ? "eyebrow" : "text-xs label-case text-muted"}>Career</p>
             <h1 id="career-name" className="mt-1 truncate font-display text-4xl leading-none tracking-tight sm:text-5xl">
               {name}
             </h1>

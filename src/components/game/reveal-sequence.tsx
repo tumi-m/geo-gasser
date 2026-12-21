@@ -117,7 +117,7 @@ export function RevealOverlay({
             {/* The splash has just said the verdict: here it is a chip, and the
                 place it was about takes the headline. */}
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-[10px] uppercase tracking-[0.2em] text-muted">{roundLabel}</span>
+              <span className="text-xs label-case text-muted">{roundLabel}</span>
               <span className={cn("verdict-chip reveal-pop", `is-${tone}`)}>{headline}</span>
               {streak >= 2 && (
                 <span className="streak-badge">
@@ -204,7 +204,7 @@ export function RevealOverlay({
               <span
                 key={b}
                 className={cn(
-                  "reveal-badge border border-border px-2 py-0.5 text-[10px] uppercase tracking-wider",
+                  "reveal-badge border border-border px-2 py-0.5 text-xs label-case",
                   !mono && "rounded-full",
                   b === "bullseye" && "is-bullseye",
                 )}

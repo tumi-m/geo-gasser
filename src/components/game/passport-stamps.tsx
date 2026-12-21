@@ -27,7 +27,7 @@ export function PassportStamps({ history }: { history: RoundRecord[] }) {
       data-reveal
       aria-label={`Countries visited: ${nations.map(nationLabel).join(", ")}`}
     >
-      <p className={mono ? "eyebrow" : "text-[11px] uppercase tracking-[0.2em] text-subtle"}>Passport</p>
+      <p className={mono ? "eyebrow" : "text-xs label-case text-subtle"}>Passport</p>
       <ul className="passport-stamps">
         {nations.map((n, i) => (
           <li key={n} className="passport-stamp" style={stampStyle(n, mono, i)}>

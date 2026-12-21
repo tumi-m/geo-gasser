@@ -82,7 +82,7 @@ export function PartyRoom({
         <p
           className={cn(
             "room-eyebrow",
-            mono ? "eyebrow" : "text-xs uppercase tracking-[0.28em] text-muted",
+            mono ? "eyebrow" : "text-xs label-case text-muted",
           )}
         >
           Party room
@@ -113,7 +113,7 @@ export function PartyRoom({
           <div className="room-seats-col">
             <div className="room-players-head flex items-baseline justify-between gap-3">
               <h2
-                className={mono ? "eyebrow" : "text-[11px] uppercase tracking-[0.2em] text-subtle"}
+                className={mono ? "eyebrow" : "text-xs label-case text-subtle"}
               >
                 Players
               </h2>
@@ -207,7 +207,7 @@ export function RoomRefused({
     <main className="relative min-h-dvh bg-bg px-5 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
       <MenuTopBar label="Home" onBack={onHome} className="mx-auto max-w-xl" />
       <div className="atlas-rise mx-auto mt-[12vh] max-w-sm text-center">
-        <p className={mono ? "eyebrow" : "text-xs uppercase tracking-[0.28em] text-muted"}>
+        <p className={mono ? "eyebrow" : "text-xs label-case text-muted"}>
           Room {roomCode}
         </p>
         <h1 className="mt-3 font-display text-4xl leading-tight tracking-tight">

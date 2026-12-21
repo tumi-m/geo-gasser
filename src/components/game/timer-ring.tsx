@@ -124,7 +124,7 @@ export function QuestionMark({ current, total = 10 }: { current: number; total?:
   return (
     // aria-label is not read on a paragraph; the spoken form sits beside the
     // visible shorthand instead.
-    <p className="text-[10px] uppercase tracking-[0.18em] text-muted">
+    <p className="text-xs label-case text-muted">
       <span aria-hidden>
         Q {current} / {total}
       </span>

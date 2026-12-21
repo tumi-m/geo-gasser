@@ -262,7 +262,7 @@ export function FinalResults({
                 {kicker}
               </p>
             ) : (
-              <p className="text-xs uppercase tracking-[0.28em] text-muted">{kicker}</p>
+              <p className="text-xs label-case text-muted">{kicker}</p>
             )}
             {/* Solo's headline is the rating now, so whose result it is moves up here. */}
             {soloDial && you && (
@@ -493,7 +493,7 @@ export function FinalResults({
         <section className="mt-10" aria-labelledby="result-breakdown">
           <h2
             id="result-breakdown"
-            className={mono ? "eyebrow" : "text-[11px] uppercase tracking-[0.2em] text-subtle"}
+            className={mono ? "eyebrow" : "text-xs label-case text-subtle"}
           >
             {escape ? "Your stops" : "Round by round"}
           </h2>

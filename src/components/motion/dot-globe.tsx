@@ -256,8 +256,8 @@ export function DotGlobe({
       } else {
         // Sphere body and atmosphere.
         const body = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
-        body.addColorStop(0, "rgba(52,52,52,0.55)");
-        body.addColorStop(1, "rgba(14,14,14,0.85)");
+        body.addColorStop(0, "rgba(28,104,124,0.9)");
+        body.addColorStop(1, "rgba(6,34,42,0.96)");
         ctx.fillStyle = body;
         ctx.beginPath();
         ctx.arc(cx, cy, R, 0, Math.PI * 2);
@@ -287,14 +287,14 @@ export function DotGlobe({
             const lon = dots[i + 1];
             const [x, y, z] = project(lat, lon);
             if (z <= 0.02) continue;
-            let color = "#d4d4d4";
+            let color = "#eedfbb";
             for (const hl of halos) {
               const c =
                 Math.sin(lat) * Math.sin(hl.lat) +
                 Math.cos(lat) * Math.cos(hl.lat) * Math.cos(lon - hl.lon);
               if (c > hl.r) color = hl.color;
             }
-            ctx.globalAlpha = 0.18 + 0.72 * z;
+            ctx.globalAlpha = 0.2 + 0.8 * z;
             ctx.fillStyle = color;
             ctx.beginPath();
             ctx.arc(x, y, dotR * (0.55 + 0.45 * z), 0, Math.PI * 2);

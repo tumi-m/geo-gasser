@@ -99,7 +99,7 @@ export function AtlasPicker({
       </div>
       {custom ? (
         <div className={mono ? "border border-rule bg-bg p-3" : "rounded-[var(--radius-md)] border border-border bg-bg/50 p-3"}>
-          <p className="text-[11px] uppercase tracking-wider text-subtle">Regions</p>
+          <p className="text-xs label-case text-subtle">Regions</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {Object.entries(REGION_NATIONS).map(([id, region]) => {
               const on = regionFullyOn(spec, id);
@@ -126,7 +126,7 @@ export function AtlasPicker({
             })}
           </div>
           {/* The numbers have a heading of their own: places a match can deal. */}
-          <p className="mt-3 flex justify-between text-[11px] uppercase tracking-wider text-subtle">
+          <p className="mt-3 flex justify-between text-xs label-case text-subtle">
             <span>Countries</span>
             <span aria-hidden="true">Places</span>
           </p>

@@ -121,9 +121,9 @@ export function SettingsPanel({
       <header className="settings-header">
         <div>
           <p className="eyebrow">
-            <SlidersHorizontal size={13} /> YOUR WAY TO PLAY
+            <SlidersHorizontal size={13} /> Your way to play
           </p>
-          <h2 id="settings-title">Make it your world.</h2>
+          <h2 id="settings-title">Make it your world</h2>
         </div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close settings">
           <X size={20} />

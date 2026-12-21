@@ -29,26 +29,26 @@ interface Look {
 const CLASSIC: Look = {
   bg: (ctx) => {
     const g = ctx.createRadialGradient(W * 0.5, H * 0.3, 0, W * 0.5, H * 0.3, H * 0.8);
-    g.addColorStop(0, "#282828");
-    g.addColorStop(1, "#141414");
-    ctx.fillStyle = "#151515";
+    g.addColorStop(0, "#14424e");
+    g.addColorStop(1, "#061d24");
+    ctx.fillStyle = "#08262e";
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   },
-  ink: "#f4f1e7",
-  muted: "#bdbab3",
-  subtle: "#9c9a95",
+  ink: "#fbf3df",
+  muted: "#c3d0cc",
+  subtle: "#9db3b4",
   accent: "#ff5500",
   rival: "#5aa9ff",
-  display: '"Syne", system-ui, sans-serif',
+  display: '"Overpass", system-ui, sans-serif',
   sans: '"Figtree", system-ui, sans-serif',
   star: { on: "#ffd166", off: "#ffffff40" },
   tier: {
     great: { fill: "#ffd166" },
     good: { fill: "#ff5500" },
     fair: { fill: "#c9c5bb" },
-    miss: { fill: "#3a3a3a" },
+    miss: { fill: "#265864" },
   },
   radius: 18,
 };
@@ -83,8 +83,8 @@ const STAR = new Path2D("M12 2.6l2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.3l-5.8 3.1 1.
 async function fontsReady(look: Look) {
   if (look !== CLASSIC || typeof document === "undefined" || !document.fonts) return;
   await Promise.all([
-    document.fonts.load("800 44px Syne"),
-    document.fonts.load("700 220px Syne"),
+    document.fonts.load("800 44px Overpass"),
+    document.fonts.load("700 220px Overpass"),
     document.fonts.load("500 30px Figtree"),
   ]).catch(() => {});
 }

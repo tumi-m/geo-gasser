@@ -70,7 +70,7 @@ export function PauseMenu({
           className={away ? undefined : "is-sleepy"}
         />
       </div>
-      <p className={mono ? "eyebrow" : "text-xs uppercase tracking-[0.28em] text-accent"}>Paused</p>
+      <p className={mono ? "eyebrow" : "text-xs label-case text-accent"}>Paused</p>
       <h2 id="pause-title" className="mt-2 font-display text-3xl leading-tight">
         {away ? "Welcome back" : "Take a breather"}
       </h2>

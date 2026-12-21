@@ -293,7 +293,7 @@ export function HomeScreen() {
     {
       id: "sa-nl",
       name: "South Africa × Netherlands",
-      subtitle: "THE ORIGINAL",
+      subtitle: "The original",
       // Both countries, split on a diagonal. Neither is a warm-up photo:
       // under this name one would answer the question above it.
       srcs: ["/generated/card-cape.jpg", "/generated/card-amsterdam.jpg"],
@@ -304,7 +304,7 @@ export function HomeScreen() {
     {
       id: "world",
       name: "World tour",
-      subtitle: "BEYOND THE FAMILIAR",
+      subtitle: "Beyond the familiar",
       srcs: ["/locations/loc_118-960.jpg"],
       ph: WARMUP_PLACES[1].ph,
       meta: packFacts.world,
@@ -313,7 +313,7 @@ export function HomeScreen() {
     {
       id: "custom",
       name: "Your own adventure",
-      subtitle: "COUNTRIES & CITIES",
+      subtitle: "Countries and cities",
       srcs: ["/locations/loc_105-960.jpg"],
       ph: WARMUP_PLACES[2].ph,
       meta: "Pick countries and cities",
@@ -413,21 +413,12 @@ export function HomeScreen() {
         <div className="journey-shade" />
         <FlightPath still={settings.reducedMotion} burst={burst} paused={panel !== null} />
         <div className="journey-copy">
-          <p className="eyebrow">
-            <span className="status-dot" /> THE WORLD IS YOUR PLAYGROUND
-          </p>
           <h1>
             <WordRise text="Go somewhere" delay={120} />
             <br />
-            <span className="serif-word">
-              <WordRise text="unexpected." delay={300} />
-              <BrushUnderline delay={750} />
-            </span>
+            <WordRise text="unexpected" delay={300} />
           </h1>
-          <p>
-            A little instinct. A few clues.
-            <br />A whole world to discover.
-          </p>
+          <p>Look around a real place, follow the clues, then drop your pin on the map.</p>
           <div ref={heroActionsRef} className="hero-actions">
             {/* Once the warm-up is done, the light sweeps across it straight away. */}
             <Button
@@ -620,7 +611,7 @@ export function HomeScreen() {
               paused={panel !== null}
               {...globeForAtlas(settings.atlas)}
             />
-            Choose your playground.
+            Choose your playground
           </h2>
           <button className="nav-link" onClick={() => setPanel("atlas")}>
             Explore maps <ArrowRight size={15} />
@@ -680,7 +671,7 @@ export function HomeScreen() {
       {/* Every other way in, each tile one control with a picture of what it is. */}
       <section className="mode-section" aria-labelledby="modes-title">
         <div className="section-heading mode-heading" data-reveal>
-          <h2 id="modes-title">More ways to play.</h2>
+          <h2 id="modes-title">More ways to play</h2>
         </div>
         <div className="mode-grid">
           <button

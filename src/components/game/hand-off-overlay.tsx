@@ -47,7 +47,7 @@ export function HandOffOverlay({
       )}
     >
       <PlayerAvatar id={avatarId} size={72} live track />
-      <p id={`${id}-kicker`} className="mt-5 text-xs uppercase tracking-[0.28em] text-muted">
+      <p id={`${id}-kicker`} className="mt-5 text-xs label-case text-muted">
         Pass the phone
       </p>
       <h2 id={`${id}-name`} className="font-display mt-2 max-w-full text-4xl [overflow-wrap:anywhere]">

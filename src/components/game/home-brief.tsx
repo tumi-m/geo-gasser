@@ -85,7 +85,7 @@ function HowItWorks({ onRules }: { onRules: () => void }) {
   return (
     <>
       <div className="section-heading brief-heading" data-reveal>
-        <h2 id="brief-title">How it works.</h2>
+        <h2 id="brief-title">How it works</h2>
         <button type="button" className="nav-link" onClick={onRules}>
           All the rules <ArrowRight size={15} aria-hidden />
         </button>

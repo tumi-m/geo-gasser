@@ -367,7 +367,7 @@ export function Round4Scene({
               className={
                 mono
                   ? "pointer-events-auto inline-flex h-9 items-center border border-fg bg-bg px-3 text-[11px] font-bold uppercase tracking-[0.1em] text-fg"
-                  : "pointer-events-auto inline-flex h-9 items-center rounded-full border border-border bg-bg/80 px-3 text-[11px] font-medium uppercase tracking-wider text-fg backdrop-blur-sm"
+                  : "pointer-events-auto inline-flex h-9 items-center rounded-full border border-border bg-bg/80 px-3 text-xs font-medium label-case text-fg backdrop-blur-sm"
               }
               onClick={() => setWalking((v) => !v)}
             >
@@ -378,7 +378,7 @@ export function Round4Scene({
             className={
               mono
                 ? "pointer-events-none ml-auto border border-border bg-bg px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-muted"
-                : "pointer-events-none ml-auto rounded-full border border-border bg-bg/70 px-3 py-1.5 text-[10px] uppercase tracking-wider text-muted backdrop-blur-sm"
+                : "pointer-events-none ml-auto rounded-full border border-border bg-bg/70 px-3 py-1.5 text-xs label-case text-muted backdrop-blur-sm"
             }
           >
             {walking ? "Drag to look · WASD / stick to move" : "Drag to orbit"}

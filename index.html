@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>ATLAS DUEL</title>
     <meta name="description" content="Look around. Follow the clues. Find your place in the world. Play solo or challenge a friend in Atlas Duel." />
-    <meta name="theme-color" content="#151515" />
+    <meta name="theme-color" content="#08262e" />
     <!-- The first paint takes the saved look's colour; the look's stylesheet
          arrives by script a moment later and removes this (src/lib/theme.ts).
          Without it a dark game opened on a white page. The body is named too:
          its bg-bg class paints Classic's dark until Mono's colours arrive. -->
-    <style id="boot-paint">html,body{background:#151515}</style>
+    <style id="boot-paint">html,body{background:#08262e}</style>
     <!-- The brand faces come from this site (src/styles.css), never a third
          party. Classic's two are preloaded; Mono draws in system faces and
          never uses them, so a Mono player does not fetch them. -->
@@ -24,7 +24,7 @@
           document.getElementById("boot-paint").textContent = "html,body{background:#fff}";
           return;
         }
-        ["syne", "figtree"].forEach(function (face) {
+        ["overpass", "figtree"].forEach(function (face) {
           var link = document.createElement("link");
           link.rel = "preload";
           link.as = "font";
@@ -64,7 +64,7 @@
         as="image"
         href="/locations/loc_78.jpg"
         imagesrcset="/locations/loc_78-1280.jpg 1280w, /locations/loc_78.jpg 1920w"
-        imagesizes="(max-width: 1000px) 1600px, min(90vw, 1400px)"
+        imagesizes="(max-width: 1000px) 1600px, 100vw"
         media="(min-width: 641px)"
         fetchpriority="high"
       />

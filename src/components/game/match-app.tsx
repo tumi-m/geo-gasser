@@ -2791,21 +2791,21 @@ export function MatchApp({
                   !byPlace && <QuestionMark current={qNum} />
                 )}
                 {reconstructionRound ? (
-                  <div className={cn("hud-chip w-fit border border-border px-2.5 py-1 text-[10px] uppercase tracking-wider text-muted", hudChip)}>
+                  <div className={cn("hud-chip w-fit border border-border px-2.5 py-1 text-xs label-case text-muted", hudChip)}>
                     {ROUND4_3D_LIVE ? "3D reconstruction" : "Reconstruction plates"}
                   </div>
                 ) : cosmic ? (
-                  <div className={cn("hud-chip is-accent w-fit border border-accent/40 px-2.5 py-1 text-[10px] uppercase tracking-wider text-accent", hudChip)}>
+                  <div className={cn("hud-chip is-accent w-fit border border-accent/40 px-2.5 py-1 text-xs label-case text-accent", hudChip)}>
                     Cosmos round
                   </div>
                 ) : finalRound ? (
-                  <div className={cn("hud-chip is-accent w-fit border border-accent/40 px-2.5 py-1 text-[10px] uppercase tracking-wider text-accent", hudChip)}>
+                  <div className={cn("hud-chip is-accent w-fit border border-accent/40 px-2.5 py-1 text-xs label-case text-accent", hudChip)}>
                     Final round
                   </div>
                 ) : null}
                 {movement !== "moving" && !cosmic && !showingReveal && (
                   <div
-                    className={cn("hud-chip hud-rule w-fit border border-border px-2.5 py-1 text-[10px] uppercase tracking-wider text-muted", hudChip)}
+                    className={cn("hud-chip hud-rule w-fit border border-border px-2.5 py-1 text-xs label-case text-muted", hudChip)}
                     title={movement === "no-move" ? "No move: look and zoom only" : "No move, no pan, no zoom"}
                   >
                     {MOVEMENT_NAME[movement]}
@@ -2874,7 +2874,7 @@ export function MatchApp({
                 }
               />
               <div className="text-right">
-                <div className="hud-score-label text-[10px] uppercase tracking-wider text-subtle">
+                <div className="hud-score-label text-xs label-case text-subtle">
                   {state.streak ? "Streak" : "Score"}
                 </div>
                 {state.streak && runSoFar > 0 && (
@@ -2947,7 +2947,7 @@ export function MatchApp({
       {/* The map's action bar says this on every other round; the cosmos
           ruler has no bar. */}
       {cosmic && waitingOn && (
-        <p className={cn("waiting-chip relative z-20 mx-4 mt-1 flex w-fit items-center gap-2 border border-border py-1 pl-1 pr-3 text-xs uppercase tracking-wider", mono ? "bg-bg" : "rounded-full bg-bg/80")}>
+        <p className={cn("waiting-chip relative z-20 mx-4 mt-1 flex w-fit items-center gap-2 border border-border py-1 pl-1 pr-3 text-xs label-case", mono ? "bg-bg" : "rounded-full bg-bg/80")}>
           {/* Whoever we wait on types three dots with their eyes. */}
           <PlayerAvatar
             id={(you?.locked && !partyOn ? opponent : you)?.avatarId}

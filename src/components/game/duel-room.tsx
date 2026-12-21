@@ -85,7 +85,7 @@ export function DuelRoom({
             Private room
           </p>
         ) : (
-          <p className="room-eyebrow text-xs uppercase tracking-[0.28em] text-muted">
+          <p className="room-eyebrow text-xs label-case text-muted">
             Private room
           </p>
         )}
@@ -103,7 +103,7 @@ export function DuelRoom({
           <div className="room-seats-col">
             <div className="room-players-head flex items-baseline justify-between gap-3">
               <h2
-                className={mono ? "eyebrow" : "text-[11px] uppercase tracking-[0.2em] text-subtle"}
+                className={mono ? "eyebrow" : "text-xs label-case text-subtle"}
               >
                 Players
               </h2>

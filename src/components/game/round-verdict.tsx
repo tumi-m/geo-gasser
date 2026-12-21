@@ -171,7 +171,7 @@ function Row({
       <div className="min-w-0">
         <p className="flex items-center gap-1.5 text-sm">
           <span className="truncate font-medium text-fg">{row.name}</span>
-          {you && <span className="text-[10px] uppercase tracking-wider text-subtle">you</span>}
+          {you && <span className="text-xs label-case text-subtle">you</span>}
           {miss && <span className="verdict-miss shrink-0 text-xs tabular text-muted">{miss}</span>}
           {winner && (
             <span className="verdict-crown" aria-hidden>

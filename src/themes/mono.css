@@ -7,6 +7,9 @@
  */
 
 :root {
+  --label-case: uppercase;
+  --label-face: var(--font-mono);
+  --label-track: 0.12em;
   --color-bg: #ffffff;
   --color-bg-elevated: #ffffff;
   --color-bg-subtle: #f4f4f4;
@@ -1181,3 +1184,19 @@ button.setup-card:hover .setup-card-change {color:var(--color-fg);text-decoratio
 /* The ink switch is 4px shorter, so the rival's toast sits 4px higher and
    still clears the dock on a 320 x 568 phone. */
 @media (max-width: 640px) {.rival-locked {top:calc(var(--atlas-hud-h,72px) + 52px)}}
+
+/* The header lies over the photo hero: white, like everything else on it. */
+.expedition-nav {color:#fff}
+.expedition-nav .nav-link,.expedition-nav .brand-lockup {color:#fff;text-shadow:none}
+.expedition-nav nav > button,.expedition-nav nav > * > button {color:#fff}
+.journey-copy .hero-actions > button {border-radius:0}
+
+/* Classic's sea does not reach Mono: these grounds go back to plain ink. */
+.duel-lobby,.round-intro {background-image:none}
+.round-intro {background-color:var(--color-bg)}
+.scene-viewport {background-color:#000}
+.scene-atmos::before {filter:grayscale(1)}
+.pack-shade {filter:grayscale(1)}
+.pack-card {border-color:#000}
+.tut-near {fill:#2f2f2f}
+.destination-switcher button {background-color:#000}

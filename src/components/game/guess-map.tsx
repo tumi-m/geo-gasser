@@ -945,6 +945,17 @@ export function GuessMap({
       onDone?: () => void,
       comet?: "you" | "opp",
     ) => {
+      // A dark casing under the line, as on a road map: it reads over the
+      // paper land and the sea alike.
+      const casing = paletteRef.current.arcCase
+        ? L.polyline(reduced ? pts : [], {
+            color: paletteRef.current.arcCase,
+            weight: (opts.weight ?? 2) + 2.5,
+            opacity: 0.75,
+            interactive: false,
+          }).addTo(map)
+        : null;
+      if (casing) revealLayers.current.push(casing);
       const line = L.polyline(reduced ? pts : [], { ...opts, interactive: false }).addTo(map);
       revealLayers.current.push(line);
       if (reduced || durationMs <= 0) {
@@ -967,6 +978,7 @@ export function GuessMap({
         const t = Math.min(1, (now - start) / durationMs);
         const eased = 1 - Math.pow(1 - t, 3);
         const n = Math.max(2, Math.round(eased * pts.length));
+        casing?.setLatLngs(pts.slice(0, n));
         line.setLatLngs(pts.slice(0, n));
         head?.setLatLng(pts[n - 1]);
         if (t < 1) revealRafs.current.push(requestAnimationFrame(step));
@@ -1120,7 +1132,7 @@ export function GuessMap({
       className={cn(
         mono
           ? "map-dock overflow-hidden border border-rule bg-[#f4f4f4] transition-[width,height,inset,opacity] duration-[180ms]"
-          : "map-dock overflow-hidden border border-border bg-[#243044] shadow-[var(--shadow-panel)] transition-[width,height,inset,border-radius,box-shadow,opacity] duration-300",
+          : "map-dock overflow-hidden border border-border bg-[#0f4a5a] shadow-[var(--shadow-panel)] transition-[width,height,inset,border-radius,box-shadow,opacity] duration-300",
         urgent && !reveal && "atlas-map-urgent",
         reveal && "is-reveal",
         peek && !reveal && "is-peek",
@@ -1202,11 +1214,11 @@ export function GuessMap({
                       >
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{place.name}</span>
-                          <span className="block text-[10px] uppercase tracking-wider text-muted">{place.region}</span>
+                          <span className="block text-xs label-case text-muted">{place.region}</span>
                         </span>
                         <span
                           className={cn(
-                            "shrink-0 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider",
+                            "shrink-0 px-2 py-0.5 text-xs font-medium label-case",
                             !mono && "rounded-full",
                             place.country === "ZA"
                               ? "bg-za text-fg"
@@ -1329,7 +1341,7 @@ export function GuessMap({
 
         {status !== "ready" && (
           <div className="pointer-events-none absolute inset-0 z-[701] flex items-center justify-center bg-bg-elevated/80">
-            <p className="text-xs uppercase tracking-wider text-muted">Loading map</p>
+            <p className="text-xs label-case text-muted">Loading map</p>
           </div>
         )}
 
@@ -1386,7 +1398,7 @@ export function GuessMap({
                     <WaitingNote note={lockedNote} />
                   ) : (
                     shownReadout.secondary && (
-                      <span className="block truncate text-[10px] uppercase tracking-wider text-muted">
+                      <span className="block truncate text-xs label-case text-muted">
                         {shownReadout.secondary}
                       </span>
                     )

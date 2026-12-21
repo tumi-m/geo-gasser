@@ -11,7 +11,7 @@ const boot = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
 /** Runs index.html's boot script against a saved setting, as a first visit would. */
 function firstPaint(saved: string | null | Error) {
   const links: Record<string, string>[] = [];
-  const paint = { textContent: "html,body{background:#151515}" };
+  const paint = { textContent: "html,body{background:#08262e}" };
   runInNewContext(boot, {
     JSON,
     localStorage: {
@@ -32,7 +32,7 @@ function firstPaint(saved: string | null | Error) {
 describe("index.html boot script", () => {
   it("preloads Classic's two faces for a Classic player, from the files the stylesheet names", () => {
     const { links, paint } = firstPaint(JSON.stringify({ theme: "classic" }));
-    assert.equal(paint, "html,body{background:#151515}");
+    assert.equal(paint, "html,body{background:#08262e}");
     assert.deepEqual(
       links.map((l) => [l.rel, l.as, l.type, l.crossOrigin]),
       [

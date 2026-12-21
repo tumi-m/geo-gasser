@@ -24,32 +24,35 @@ export interface MapPalette {
   graticule: string;
   arc: string;
   arcOpp: string;
+  /** A dark edge under both lines, where the land is light. */
+  arcCase?: string;
 }
 
 /**
- * One palette per look. Classic paints South Africa green and the
- * Netherlands orange on a blue-grey world. Mono is a technical drawing on
+ * One palette per look. Classic is a printed atlas at
+ * night: paper land on a deep sea, South Africa green, the Netherlands orange. Mono is a technical drawing on
  * paper: white land, an industrial-grey sea, black borders and an exposed
  * graticule; the countries in play get a heavier line, not a colour, and
  * your line to the answer is the one accent.
  */
 export const MAP_PALETTES: Record<ThemeId, MapPalette> = {
   classic: {
-    water: "#243044",
-    land: "#8b93a3",
-    neighbour: "#9aa3b3",
-    za: "#3f9a70",
-    nl: "#d96a32",
-    zaLine: "#0b1a14",
-    nlLine: "#241008",
-    border: "#10141c",
+    water: "#0f4a5a",
+    land: "#e2d3b0",
+    neighbour: "#eee1c4",
+    za: "#2f9468",
+    nl: "#e2642a",
+    zaLine: "#0b3324",
+    nlLine: "#54200a",
+    border: "#8d7a55",
     worldWeight: 0.6,
     homeWeight: 1.4,
     neighbourWeight: 0.7,
-    province: "rgba(9, 9, 11, 0.5)",
-    graticule: "rgba(244, 244, 240, 0.07)",
-    arc: "#f4f4f0",
-    arcOpp: "#5aa9ff",
+    province: "rgba(60, 46, 20, 0.45)",
+    graticule: "rgba(190, 232, 236, 0.13)",
+    arc: "#ff6a1f",
+    arcOpp: "#6db4ff",
+    arcCase: "#04181d",
   },
   mono: {
     water: "#f4f4f4",
@@ -281,7 +284,7 @@ export function regionLabels(L: Leaflet, gate: ZoomGate, countries: RegionCollec
   for (const f of countries.features) {
     const code = f.properties.c;
     const [lng, lat] = labelPoint(f);
-    const name = (COUNTRY_NAMES[code] ?? f.properties.n).toUpperCase();
+    const name = COUNTRY_NAMES[code] ?? f.properties.n;
     if (code === "ZA" || code === "NL") {
       const at: [number, number] = code === "ZA" ? [-29.6, 24.6] : [52.25, 5.3];
       gate.add({ marker: textMarker(L, at, name, "atlas-country-label atlas-country-focus"), minZoom: 0, maxZoom: 4.75 });

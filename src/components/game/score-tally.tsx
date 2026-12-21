@@ -63,7 +63,7 @@ export function ScoreTally({
               <div className="tally-name-line flex items-center gap-1.5">
                 <span className="truncate text-xs text-fg">{p.name}</span>
                 {p.locked && !winnerIds?.length ? (
-                  <span className="text-[10px] uppercase tracking-wider text-subtle">in</span>
+                  <span className="text-xs label-case text-subtle">in</span>
                 ) : null}
               </div>
               <div className="flex items-baseline gap-1.5">

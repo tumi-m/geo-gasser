@@ -126,7 +126,7 @@ export function DuelLobby() {
                 Two player
               </p>
             ) : (
-              <p className="atlas-rise mt-4 text-xs uppercase tracking-[0.28em] text-muted">
+              <p className="atlas-rise mt-4 text-xs label-case text-muted">
                 Two player
               </p>
             )}
@@ -195,7 +195,7 @@ export function DuelLobby() {
                 Choose your rival
               </p>
             ) : (
-              <p className="atlas-rise atlas-rise-2 mt-6 text-xs uppercase tracking-[0.2em] text-subtle">
+              <p className="atlas-rise atlas-rise-2 mt-6 text-xs label-case text-subtle">
                 Choose your rival
               </p>
             )}

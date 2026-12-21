@@ -126,7 +126,7 @@ export function ExpeditionRoute({ stops, className }: { stops: RouteStop[]; clas
         })}
       </svg>
       <figcaption className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs text-muted">
-        <span className="uppercase tracking-[0.2em] text-subtle">Your expedition</span>
+        <span className="label-case text-subtle">Your expedition</span>
         <span className="tabular">
           {stops.length} {stops.length === 1 ? "stop" : "stops"}
           {geo.km > 0 ? ` · ${formatDistance(geo.km)}` : ""}

@@ -329,9 +329,20 @@ Rules this repo has already paid for:
   too; otherwise the first request after a reload behaves like a stranger's.
 - **Stop the loop before saying goodbye.** A goodbye sent while a poll timer
   is armed, or a poll is on the wire, can be undone by that poll.
-- **Only a goodbye ends a match.** A guest that settled a duel by forfeit
-  when its host went quiet gave one duel two winners once the host's phone
-  woke. Silence earns a notice and a way out, never a result.
+- **On a guest's page, only a goodbye ends a match.** A guest that settled a
+  duel by forfeit when its host went quiet gave one duel two winners once the
+  host's phone woke. Silence earns a guest a notice and a way out, never a
+  result. The host alone settles a duel, after the same wait (about two and a
+  half minutes) that a guest gives its host.
+- **Time a lock by when it was pressed.** Stamped on arrival, a guest's lock
+  paid for the relay's poll and a frozen host tab. The guest says when, in the
+  host's clock; the host keeps it inside the round (`lockTime` in sync.ts).
+- **A first poll is not news.** Mail kept for a page that has gone can describe
+  a match that has ended. A fresh page skips snapshots a few seconds old and
+  asks the host for the room as it is now.
+- **Classic's colours reach Mono unless Mono says otherwise.** Mono is loaded
+  over Classic, so a tint written into a Classic rule shows up on Mono's white
+  page. Use a token, or scope the rule with `html:not(.theme-mono)`.
 - **A peer id is not a credential.** Ids are listed in every poll, so the
   relay ties each id to the first secret it hears, for as long as anyone may
   still follow it.

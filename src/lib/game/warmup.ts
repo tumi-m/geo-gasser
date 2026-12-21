@@ -81,7 +81,7 @@ export const WARMUP_PLACES: readonly WarmupPlace[] = [
  * index.html preloads the first photo with the same list and sizes, so it is
  * fetched once.
  */
-export const HERO_SIZES = "(max-width: 1000px) 1600px, min(90vw, 1400px)";
+export const HERO_SIZES = "(max-width: 1000px) 1600px, 100vw";
 
 /** The hero's srcset above phone width. */
 export function heroSrcSet(place: Pick<WarmupPlace, "midSrc" | "src">): string {

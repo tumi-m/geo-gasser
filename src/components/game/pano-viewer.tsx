@@ -296,7 +296,7 @@ export function PanoViewer({
       )}
       {!url && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-bg-subtle">
-          <p className="text-xs uppercase tracking-wider text-muted">Loading 360…</p>
+          <p className="text-xs label-case text-muted">Loading 360…</p>
         </div>
       )}
     </div>

@@ -11,7 +11,7 @@ import type { ThemeId } from "@/lib/game";
  * useTheme() once its stylesheet is in place.
  */
 
-const THEME_COLOR: Record<ThemeId, string> = { classic: "#151515", mono: "#ffffff" };
+const THEME_COLOR: Record<ThemeId, string> = { classic: "#08262e", mono: "#ffffff" };
 
 let current: ThemeId = "classic";
 let ticket = 0;

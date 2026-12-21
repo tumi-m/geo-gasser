@@ -94,7 +94,7 @@ export function PartyLobby({ invite, onJoin }: { invite?: string; onJoin?: () =>
                 "atlas-rise mt-4",
                 mono
                   ? "eyebrow"
-                  : "flex items-center gap-2 text-xs uppercase tracking-[0.28em] text-muted",
+                  : "flex items-center gap-2 text-xs label-case text-muted",
               )}
             >
               {!mono && <PartyPopper size={14} className="text-accent" aria-hidden />}
