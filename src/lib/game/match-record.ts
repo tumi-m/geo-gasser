@@ -72,3 +72,17 @@ export function statsSeatOf(state: Pick<MatchState, "duelKind" | "players">, sel
   if (state.duelKind === "hotseat") return null;
   return (state.players.find((p) => p.id === selfId) ?? state.players[0])?.id ?? selfId;
 }
+
+/**
+ * The fastest guess within 5 km, in milliseconds, or null for none. A round
+ * missed on the clock has no distance: Infinity on the host, but null once it
+ * has crossed the wire as JSON, and null is "less than" 5.
+ */
+export function fastestAccurate(
+  scores: readonly ({ distanceKm: number | null; responseMs: number } | undefined)[],
+): number | null {
+  const times = scores.flatMap((s) =>
+    s && typeof s.distanceKm === "number" && s.distanceKm <= 5 ? [s.responseMs] : [],
+  );
+  return times.length ? Math.min(...times) : null;
+}

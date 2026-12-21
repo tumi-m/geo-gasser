@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { describe, it, test } from "node:test";
 import { createLobbyState, reduce, toPublicSnapshot } from "./machine.ts";
-import { anyPlacePlayed, firstRecordOf, forfeited, matchRecordKey, statsSeatOf } from "./match-record.ts";
+import { anyPlacePlayed, firstRecordOf, forfeited, matchRecordKey, statsSeatOf, fastestAccurate } from "./match-record.ts";
 import type { MatchState } from "./types.ts";
 import { mergeHostSnapshot } from "../multiplayer/sync.ts";
 
@@ -164,4 +164,23 @@ test("every other duel keeps the device owner's own result", () => {
   assert.equal(statsSeatOf(match, "p-host"), "p-host");
   const guestCopy = mergeHostSnapshot(createLobbyState(), toPublicSnapshot(match), "p-guest");
   assert.equal(statsSeatOf(guestCopy, "p-guest"), "p-guest");
+});
+
+describe("fastestAccurate", () => {
+  it("takes the quickest guess within 5 km", () => {
+    assert.equal(
+      fastestAccurate([
+        { distanceKm: 3, responseMs: 9_000 },
+        { distanceKm: 4.9, responseMs: 7_000 },
+        { distanceKm: 800, responseMs: 1_000 },
+        undefined,
+      ]),
+      7_000,
+    );
+  });
+  it("never counts a missed round, on the host or after the wire", () => {
+    const missed = { distanceKm: Infinity, responseMs: 45_000 };
+    assert.equal(fastestAccurate([missed]), null);
+    assert.equal(fastestAccurate([JSON.parse(JSON.stringify(missed))]), null);
+  });
 });

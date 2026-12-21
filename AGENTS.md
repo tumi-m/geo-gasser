@@ -340,6 +340,11 @@ Rules this repo has already paid for:
 - **A first poll is not news.** Mail kept for a page that has gone can describe
   a match that has ended. A fresh page skips snapshots a few seconds old and
   asks the host for the room as it is now.
+- **`null <= 5` is true.** A missed round's distance is Infinity on the host and
+  null once it has crossed the wire as JSON. Check it is a number before
+  comparing it.
+- **A lazy file can be gone.** A release replaces the names an open tab knows.
+  Load scenes through `sceneFile` (new-release.ts), never a bare `lazy(import)`.
 - **Classic's colours reach Mono unless Mono says otherwise.** Mono is loaded
   over Classic, so a tint written into a Classic rule shows up on Mono's white
   page. Use a token, or scope the rule with `html:not(.theme-mono)`.

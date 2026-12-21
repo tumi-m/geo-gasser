@@ -69,3 +69,19 @@ describe("scoring version", () => {
     assert.equal(recordMatch(now, match(1000, "quick")).scoring, SCORING_VERSION);
   });
 });
+
+describe("damaged stats", () => {
+  it("keeps the good fields and drops the ones of the wrong kind", () => {
+    const stats = migrateStats({ scoring: 2, matchesPlayed: 9, xp: "a", nations: "ZA", medals: null, bests: 7, closestKm: "x" } as never);
+    assert.equal(stats.matchesPlayed, 9);
+    assert.equal(stats.xp, undefined);
+    assert.equal(stats.nations, undefined);
+    assert.equal(stats.medals, undefined);
+    assert.equal(stats.bests, undefined);
+    assert.equal(stats.closestKm, null);
+  });
+  it("leaves a sound save as it was", () => {
+    const saved = { ...EMPTY_STATS, xp: 40, nations: ["ZA"], medals: { "first-steps": 5 }, bests: { quick: 900 }, closestKm: 2 };
+    assert.deepEqual(migrateStats(saved), saved);
+  });
+});

@@ -62,8 +62,12 @@ writeFileSync(
           headers: { "cache-control": "public, max-age=31536000, immutable" },
           continue: true,
         },
+        { src: "/(.*)", headers: { "x-content-type-options": "nosniff" }, continue: true },
         { handle: "filesystem" },
         { src: "/api/(.*)", dest: "/api" },
+        // A build file that is gone (a tab from before a deploy asks for the
+        // old name) is a 404, not the home page kept for a year under its name.
+        { src: "/assets/(.*)", headers: { "cache-control": "no-store" }, status: 404 },
         { src: "/(.*)", dest: "/index.html" },
       ],
     },

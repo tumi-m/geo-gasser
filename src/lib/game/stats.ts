@@ -59,9 +59,25 @@ export const EMPTY_STATS: PlayerStats = {
   scoring: SCORING_VERSION,
 };
 
+/**
+ * Saved stats with anything of the wrong kind left out. One damaged field
+ * (a hand-edited save, an extension) used to take the career page down.
+ */
+function readable(saved: Partial<PlayerStats>): Partial<PlayerStats> {
+  const isNumbers = (v: unknown) =>
+    typeof v === "object" && v !== null && !Array.isArray(v) && Object.values(v).every(Number.isFinite);
+  return Object.fromEntries(
+    Object.entries(saved).filter(([key, v]) => {
+      if (key === "bests" || key === "medals") return isNumbers(v);
+      if (key === "nations") return Array.isArray(v) && v.every((n) => typeof n === "string");
+      return Number.isFinite(v) || (v === null && (key === "closestKm" || key === "fastestAccurateMs"));
+    }),
+  );
+}
+
 /** Stats as saved, brought up to the current scoring. */
 export function migrateStats(saved: Partial<PlayerStats>): PlayerStats {
-  const stats = { ...EMPTY_STATS, ...saved };
+  const stats = { ...EMPTY_STATS, ...readable(saved) };
   if (saved.scoring === SCORING_VERSION) return stats;
   return { ...stats, personalBest: 0, bests: undefined, scoring: SCORING_VERSION };
 }

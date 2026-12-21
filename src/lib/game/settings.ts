@@ -85,7 +85,14 @@ export function loadSettings(): GameSettings {
     const parsed = JSON.parse(raw) as Partial<GameSettings>;
     return {
       ...DEFAULT_SETTINGS,
-      ...parsed,
+      // Only fields of the kind this version expects: a volume saved as text
+      // or a name saved as a number would break the screen that reads it.
+      ...Object.fromEntries(
+        Object.entries(parsed).filter(([key, value]) => {
+          const usual = DEFAULT_SETTINGS[key as keyof GameSettings];
+          return usual === undefined || typeof value === typeof usual;
+        }),
+      ),
       photoFit: parsed.photoFitChosen && parsed.photoFit === "contain" ? "contain" : "cover",
       showHints: typeof parsed.showHints === "boolean" ? parsed.showHints : true,
       theme: isThemeId(parsed.theme) ? parsed.theme : DEFAULT_SETTINGS.theme,

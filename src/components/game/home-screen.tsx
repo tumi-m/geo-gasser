@@ -64,7 +64,7 @@ import { Input } from "@/components/ui/input";
 import { sanitizeName } from "@/lib/multiplayer";
 import { cn, plural } from "@/lib/utils";
 import { applyTheme } from "@/lib/theme";
-import { BrushUnderline, FlightPath, WordRise } from "@/components/motion/motion";
+import { FlightPath, WordRise } from "@/components/motion/motion";
 import { useRevealOnScroll } from "@/components/motion/use-reveal";
 import { usePointerTilt } from "@/components/motion/use-pointer-tilt";
 import { DotGlobe } from "@/components/motion/dot-globe";

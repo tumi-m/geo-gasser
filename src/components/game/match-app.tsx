@@ -124,7 +124,7 @@ import {
   waitsForGuest,
   yieldsRoomTo,
 } from "@/lib/multiplayer/room-life";
-import { anyPlacePlayed, firstRecordOf, forfeited, matchRecordKey, statsSeatOf } from "@/lib/game/match-record";
+import { anyPlacePlayed, fastestAccurate, firstRecordOf, forfeited, matchRecordKey, statsSeatOf } from "@/lib/game/match-record";
 import { handOffNote } from "@/lib/game/handoff";
 import {
   isWireMessage,
@@ -162,17 +162,20 @@ import { ScoreTally } from "./score-tally";
 import { FinalResults } from "./final-results";
 import { cn } from "@/lib/utils";
 import { warmMap } from "@/lib/map/warm";
+import { sceneFile } from "@/lib/new-release";
 import { applyTheme, useTheme } from "@/lib/theme";
 
 // three.js and the reconstruction scene load only when a round needs them, so
 // flat-photo matches (most of them) never download the 3D code.
-const PanoViewer = lazy(() => import("./pano-viewer").then((m) => ({ default: m.PanoViewer })));
-const Round4Scene = lazy(() => import("./round4-scene").then((m) => ({ default: m.Round4Scene })));
+const panoViewer = () => import("./pano-viewer");
+const round4Scene = () => import("./round4-scene");
 // The cosmos round (Voyage and Odyssey only) loads its painters on demand.
-const CosmosScene = lazy(() =>
-  import("@/components/motion/cosmos-scene").then((m) => ({ default: m.CosmosScene })),
-);
-const CosmicRuler = lazy(() => import("./cosmic-ruler").then((m) => ({ default: m.CosmicRuler })));
+const cosmosScene = () => import("@/components/motion/cosmos-scene");
+const cosmicRuler = () => import("./cosmic-ruler");
+const PanoViewer = lazy(() => sceneFile(panoViewer).then((m) => ({ default: m.PanoViewer })));
+const Round4Scene = lazy(() => sceneFile(round4Scene).then((m) => ({ default: m.Round4Scene })));
+const CosmosScene = lazy(() => sceneFile(cosmosScene).then((m) => ({ default: m.CosmosScene })));
+const CosmicRuler = lazy(() => sceneFile(cosmicRuler).then((m) => ({ default: m.CosmicRuler })));
 
 function applyDocumentSettings(settings: GameSettings) {
   document.documentElement.classList.toggle("hc", settings.highContrast);
@@ -207,6 +210,14 @@ export function MatchApp({
   // A room link skips the home page: the map's files arrive in the room.
   useEffect(() => warmMap(), []);
   const [state, setState] = useState<MatchState>(() => createLobbyState());
+  // The closing scenes' files are fetched as the match starts: a Voyage meets
+  // them an hour in, and a release in between would have taken them away.
+  const hasClosingScenes =
+    state.roundStartedAtMs != null && state.photoQuestions > 0 && state.totalQuestions > state.photoQuestions;
+  useEffect(() => {
+    if (!hasClosingScenes) return;
+    for (const load of [round4Scene, cosmosScene, cosmicRuler]) void load().catch(() => {});
+  }, [hasClosingScenes]);
   const [remaining, setRemaining] = useState(ROUND_DURATION_SEC);
   const [expanded, setExpanded] = useState(false);
   const [exploring, setExploring] = useState(false);
@@ -1726,10 +1737,7 @@ export function MatchApp({
       bucket.n += 1;
       if (g.score.countryCorrect) bucket.hits += 1;
     }
-    const fastest = earthRounds
-      .map((r) => r.guesses[statsId]?.score)
-      .filter((s) => s && s.distanceKm <= 5)
-      .map((s) => s!.responseMs);
+    const fastest = fastestAccurate(earthRounds.map((r) => r.guesses[statsId]?.score));
     const before = loadStats();
     const healthDuelMatch = isHealthDuel({ mode: state.mode, duelRule: state.duelRule });
     const run = state.streak ? streakCount({ roundHistory: state.roundHistory }) : 0;
@@ -1748,7 +1756,7 @@ export function MatchApp({
       closestKm: distances.filter((d) => Number.isFinite(d)).length
         ? Math.min(...distances.filter((d) => Number.isFinite(d)))
         : null,
-      fastestAccurateMs: fastest.length ? Math.min(...fastest) : null,
+      fastestAccurateMs: fastest,
       run: state.streak ? run : undefined,
       healthLeft: healthDuelMatch ? player?.health : undefined,
       party: isParty({ mode: state.mode, party: state.party })
@@ -1783,10 +1791,11 @@ export function MatchApp({
     const recorded = recordMatch(before, {
       score,
       length: noRecord ? undefined : state.matchLength,
-      won: state.mode === "duel" && state.winnerIds.includes(statsId),
+      // "Duels won": not a draw, and not a party (the career counts those apart).
+      won: summary.won && !summary.party,
       distances,
       countryHits: { ZA: za, NL: nl, WORLD: world },
-      fastestAccurateMs: fastest.length ? Math.min(...fastest) : null,
+      fastestAccurateMs: fastest,
     });
     award(recorded);
   }, [

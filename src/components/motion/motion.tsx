@@ -34,18 +34,6 @@ export function WordRise({
   );
 }
 
-/** A hand-drawn accent stroke that draws itself under a word. */
-export function BrushUnderline({ delay = 600 }: { delay?: number }) {
-  return (
-    <svg className="brush-underline" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden>
-      <path
-        d="M4 16 C 60 6, 120 20, 170 11 S 260 6, 296 13"
-        style={{ animationDelay: `${delay}ms` }}
-      />
-    </svg>
-  );
-}
-
 /**
  * A dashed flight path that draws itself across the hero, a pin that keeps
  * travelling it, and a pulsing marker where it lands.

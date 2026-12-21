@@ -46,3 +46,9 @@ onto `main`.
 | host hidden mid-round | pass | the match finishes and both screens agree |
 | night atlas, sizes | pass | 320, 390, 844x390, 1280 and 1920 px, Classic and Mono: no sideways overflow, no page errors |
 | night atlas, contrast | pass | axe WCAG AA on home, menus, a solo match and a bot duel; the only hits are text still fading in |
+| round 3: random matches through the engine | pass | 46,000 matches (solo, streak, bot and online duels, pass and play), random pins, locks, pauses and timeouts: none stuck, no answer leaked, totals equal the sum of rounds, clean rematches |
+| round 3: journeys in the browser | pass | keyboard and double lock, pause, reload, Back and Forward, streak, pass and play (keeps no stats), damaged saves, missing scene files, a broken link |
+| round 3: guest who misses every round online | fail, fixed | no fastest time recorded; one match and one win counted for the host |
+| round 4: tablet, high contrast, 20-letter names, double-size text | fail, fixed | axe WCAG 2.2 AA clean on eight screens in six setups; score over clock and hint under map fixed; focus stays in Settings and returns to its button |
+| round 5: relay | pass | wrong key, no key, wrong-key goodbye, malformed and oversized requests all refused |
+| round 5: dependencies | fail, fixed | 18 known vulnerabilities, now 0 |

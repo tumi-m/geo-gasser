@@ -55,3 +55,15 @@ test("How to play is unseen until a save says otherwise", () => {
     assert.equal(loadSettings().tutorialSeen, false);
   });
 });
+
+test("drops saved settings of the wrong kind and keeps the rest", () => {
+  const saved = { displayName: 42, avatarId: null, master: "loud", sfx: 0.2, muted: true };
+  withStorage({ [KEY]: JSON.stringify(saved) }, () => {
+    const settings = loadSettings();
+    assert.equal(settings.displayName, DEFAULT_SETTINGS.displayName);
+    assert.equal(settings.avatarId, DEFAULT_SETTINGS.avatarId);
+    assert.equal(settings.master, DEFAULT_SETTINGS.master);
+    assert.equal(settings.sfx, 0.2);
+    assert.equal(settings.muted, true);
+  });
+});
