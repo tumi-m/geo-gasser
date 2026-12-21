@@ -210,14 +210,17 @@ export function MatchApp({
   // A room link skips the home page: the map's files arrive in the room.
   useEffect(() => warmMap(), []);
   const [state, setState] = useState<MatchState>(() => createLobbyState());
-  // The closing scenes' files are fetched as the match starts: a Voyage meets
-  // them an hour in, and a release in between would have taken them away.
-  const hasClosingScenes =
-    state.roundStartedAtMs != null && state.photoQuestions > 0 && state.totalQuestions > state.photoQuestions;
+  // The cosmos rounds' files are fetched as the match starts: a Voyage or an
+  // Odyssey (MATCH_LENGTH) meets them long after, and a release in between
+  // would have taken them away.
+  const cosmosAhead =
+    state.roundStartedAtMs != null &&
+    !state.streak &&
+    (state.matchLength === "extended" || state.matchLength === "full");
   useEffect(() => {
-    if (!hasClosingScenes) return;
-    for (const load of [round4Scene, cosmosScene, cosmicRuler]) void load().catch(() => {});
-  }, [hasClosingScenes]);
+    if (!cosmosAhead) return;
+    for (const load of [cosmosScene, cosmicRuler]) void load().catch(() => {});
+  }, [cosmosAhead]);
   const [remaining, setRemaining] = useState(ROUND_DURATION_SEC);
   const [expanded, setExpanded] = useState(false);
   const [exploring, setExploring] = useState(false);
