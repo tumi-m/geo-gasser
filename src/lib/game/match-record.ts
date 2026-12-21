@@ -52,6 +52,17 @@ export function anyPlacePlayed(state: Pick<MatchState, "roundHistory">): boolean
 }
 
 /**
+ * The player who forfeited a duel keeps no record of it. The leave prompt
+ * tells a leaver the match will not count, yet one who came back by the room
+ * link was shown the forfeit and given the defeat, its XP and medals. A
+ * player whose connection dropped for good did not choose to go, and is not
+ * handed a defeat for it either. Whoever stayed keeps their result.
+ */
+export function forfeited(state: Pick<MatchState, "forfeitBy">, seatId: string): boolean {
+  return Boolean(state.forfeitBy) && state.forfeitBy === seatId;
+}
+
+/**
  * Whose result this device's stats keep, or null for none. Pass and play
  * shares one device between two people and sets no records. The seat on
  * screen at its end is always player two's, so recording that seat gave the

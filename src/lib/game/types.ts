@@ -32,6 +32,12 @@ export type MovementRule = "moving" | "no-move" | "nmpz";
 /** How a duel is won: the higher total, or the last one with health left. */
 export type DuelRule = "points" | "health";
 
+/**
+ * Why a duel was forfeited: the player said goodbye ("left"), or dropped off
+ * the room and did not come back within the wait ("dropped").
+ */
+export type ForfeitCause = "left" | "dropped";
+
 export type MatchPhase =
   | "lobby"
   | "waiting_for_players"
@@ -233,6 +239,8 @@ export interface MatchState {
   winnerIds: string[];
   /** A duel won by forfeit: who left before it was decided. */
   forfeitBy?: string;
+  /** Whether that player said goodbye or lost the connection for good. */
+  forfeitCause?: ForfeitCause;
   lastEventAt: number;
   duelKind?: "online" | "bot" | "hotseat";
   activeSeatId?: string;
@@ -284,6 +292,7 @@ export interface PublicSnapshot {
   roundHistory: RoundRecord[];
   winnerIds: string[];
   forfeitBy?: string;
+  forfeitCause?: ForfeitCause;
   movement?: MovementRule;
   duelRule?: DuelRule;
   streak?: boolean;

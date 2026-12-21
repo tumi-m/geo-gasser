@@ -3,7 +3,7 @@ import { isParty, PARTY_ADVANCE_SEC, PARTY_INTRO_MAX_SEC } from "../game/rules.t
 import { ROUND_DURATION_SEC } from "../game/timer.ts";
 import type { AtlasSpec } from "../game/atlas.ts";
 import type { MatchLengthId, TimeDifficulty } from "../game/timer.ts";
-import type { DuelRule, LatLng, MatchState, MovementRule, PublicSnapshot } from "../game/types.ts";
+import type { DuelRule, ForfeitCause, LatLng, MatchState, MovementRule, PublicSnapshot } from "../game/types.ts";
 
 /**
  * Server-authoritative room commands. The Durable Object (or a local test)
@@ -37,7 +37,8 @@ export type RoomCommand =
   | { t: "lock"; playerId: string; guess: LatLng; now: number; questionIndex?: number }
   | { t: "continue"; playerId: string; now: number; questionIndex?: number }
   | { t: "rematch"; playerId: string; seed: number; now: number }
-  | { t: "leave"; playerId: string; now: number }
+  /** A goodbye, or ("dropped") a seat whose socket did not come back in time. */
+  | { t: "leave"; playerId: string; now: number; cause?: ForfeitCause }
   | { t: "timeout"; now: number }
   /** The server's own clock moving a party on once its reveal has had its time. */
   | { t: "advance"; now: number };
@@ -134,7 +135,7 @@ export function applyRoomCommand(state: MatchState, cmd: RoomCommand): MatchStat
       if (!mayRun(state, cmd.playerId)) return state;
       return autoStart(reduce(state, { type: "REMATCH", seed: cmd.seed, now: cmd.now }), cmd.now);
     case "leave":
-      return reduce(state, { type: "PLAYER_LEAVE", playerId: cmd.playerId, now: cmd.now });
+      return reduce(state, { type: "PLAYER_LEAVE", playerId: cmd.playerId, now: cmd.now, cause: cmd.cause });
     case "timeout":
       return reduce(state, { type: "TIMEOUT", now: cmd.now });
   }

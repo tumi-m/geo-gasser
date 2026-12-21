@@ -162,9 +162,15 @@ export function resultFanfare({ crowned, youWin, hotseat, beatBest, reducedMotio
  */
 export function duelOutcomeLine(
   state: Pick<MatchState, "players" | "winnerIds" | "roundHistory"> &
-    Partial<Pick<MatchState, "forfeitBy" | "duelRule" | "mode">>,
+    Partial<Pick<MatchState, "forfeitBy" | "forfeitCause" | "duelRule" | "mode">>,
 ): string | null {
-  const forfeit = forfeitNote({ forfeitBy: state.forfeitBy, players: state.players, winnerIds: state.winnerIds });
+  const forfeit = forfeitNote({
+    forfeitBy: state.forfeitBy,
+    forfeitCause: state.forfeitCause,
+    players: state.players,
+    winnerIds: state.winnerIds,
+    roundHistory: state.roundHistory,
+  });
   if (forfeit) return forfeit;
   if (state.winnerIds.length !== 1) return null;
   const winner = state.players.find((p) => p.id === state.winnerIds[0]);

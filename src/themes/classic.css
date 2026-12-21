@@ -2026,6 +2026,11 @@ html.reduce-motion .final-count {opacity:.8;animation:calm-out .01s linear .8s f
 /* Your rival locks in while you are still thinking. */
 .rival-locked {position:absolute;right:16px;top:calc(var(--atlas-hud-h,72px) + 8px);z-index:22;display:flex;align-items:center;gap:8px;margin:0;padding:4px 14px 4px 4px;border-radius:999px;border:1px solid color-mix(in oklab,var(--color-rival) 60%,transparent);background:#151515f0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--color-fg);box-shadow:0 10px 24px #0008;pointer-events:none;animation:rival-in 2.4s cubic-bezier(.34,1.56,.64,1) forwards}
 .rival-locked strong {color:var(--color-rival);font-weight:700}
+/* A duel host waiting for a guest it lost touch with: a status line where the
+   rival's lock pops in, not the guest's card. Play goes on under it for up to
+   two minutes, so it takes no clicks (match-app.tsx hides it for reveals). */
+.rival-lost {position:absolute;right:16px;top:calc(var(--atlas-hud-h,72px) + 8px);z-index:22;width:max-content;max-width:min(380px,calc(100% - 32px));margin:0;padding:6px 14px;border-radius:999px;border:1px solid var(--color-danger);background:#140d10f2;font-size:12px;line-height:1.4;color:var(--color-fg);box-shadow:0 10px 24px #0008;pointer-events:none}
+.rival-lost[hidden] {display:none}
 @keyframes rival-in {0%{opacity:0;transform:translateX(40px) scale(.8)}12%{opacity:1;transform:none}85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
 @media (prefers-reduced-motion: reduce) {.rival-locked{animation:final-count-calm 2.4s linear forwards}}
 html.reduce-motion .rival-locked {animation:calm-out .01s linear 2.2s forwards}
@@ -3010,6 +3015,8 @@ button.setup-card:hover .setup-card-change {color:var(--color-accent)}
    View switch instead of on top of it, and in landscape clear of the map. */
 @media (max-width: 640px) {.rival-locked {left:12px;right:auto;top:calc(var(--atlas-hud-h,72px) + 56px);animation-name:rival-in-left}}
 @media (orientation: landscape) and (max-height: 520px) {.rival-locked {left:12px;right:auto;top:calc(var(--atlas-hud-h,72px) + 54px);animation-name:rival-in-left}}
+@media (max-width: 640px) {.rival-lost {left:12px;right:auto;top:calc(var(--atlas-hud-h,72px) + 56px);max-width:calc(100% - 24px);border-radius:12px}}
+@media (orientation: landscape) and (max-height: 520px) {.rival-lost {left:12px;right:auto;top:calc(var(--atlas-hud-h,72px) + 54px)}}
 @keyframes rival-in-left {0%{opacity:0;transform:translateX(-40px) scale(.8)}12%{opacity:1;transform:none}85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
 @media (prefers-reduced-motion: reduce) {.rival-locked {animation-name:final-count-calm}}
 html.reduce-motion .rival-locked {animation-name:calm-out}

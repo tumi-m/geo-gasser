@@ -335,7 +335,8 @@ export class MatchRoom extends DurableObject<Env> {
       // the object again for work that is already done.
       for (const playerId of due) delete leaves[playerId];
       await this.ctx.storage.put("pendingLeaves", leaves);
-      for (const playerId of due) await this.apply({ t: "leave", playerId, now });
+      // Their socket closed without a goodbye: the results say the connection was lost.
+      for (const playerId of due) await this.apply({ t: "leave", playerId, now, cause: "dropped" });
     }
 
     const state = await this.hydrate();

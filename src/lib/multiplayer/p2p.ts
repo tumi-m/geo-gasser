@@ -224,15 +224,17 @@ export class P2PRoom {
   };
 
   /**
-   * Give every pair that is not connected a fresh start: the dialer rebuilds
-   * it on the watchdog's next tick. A pair the watchdog gave up on during an
+   * Give every pair the watchdog gave up on a fresh start: the dialer rebuilds
+   * it on the next tick. Pairs still being tried are left alone, or a network
+   * that drops a poll now and then would never let one that cannot connect
+   * directly settle on the relay. A pair given up on during an
    * outage was otherwise never dialled again: the side that dials had given
    * up, and the other side only ever waits for an offer, so a guest played
    * the rest of the match on slow relay mail.
    */
   private revivePairs(): void {
     for (const slot of this.peers.values()) {
-      if (slot.pc.connectionState === "connected") continue;
+      if (!slot.terminal || slot.pc.connectionState === "connected") continue;
       slot.terminal = false;
       slot.recoveryAttempts = 0;
       slot.lastProgressAt = 0;

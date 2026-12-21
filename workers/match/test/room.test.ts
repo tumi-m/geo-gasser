@@ -85,6 +85,7 @@ describe("a visitor the room turned away", () => {
     // Bob goes; his seat is forfeited after the grace, and Ann calls a rematch.
     await say(room, b, { t: "leave" });
     assert.equal(a.state().phase, "match_complete");
+    assert.equal(a.state().forfeitCause, "left");
     await say(room, a, { t: "rematch" });
     assert.equal(a.state().phase, "rematch_pending");
     assert.deepEqual(a.state().players.map((p) => p.name), ["Alice"]);
@@ -119,5 +120,7 @@ describe("a dropped connection", () => {
     await ring(room);
     assert.equal(a.state().phase, "match_complete");
     assert.deepEqual(a.state().winnerIds, [a.selfId()]);
+    // The results say the connection was lost, not that Bob chose to leave.
+    assert.equal(a.state().forfeitCause, "dropped");
   });
 });

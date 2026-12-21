@@ -7,6 +7,7 @@ import { duelOutcomeLine } from "./results-copy.ts";
 import { ROUND_MAX } from "./scoring.ts";
 import { MATCH_LENGTH_NAME } from "./timer.ts";
 import type { MatchState } from "./types.ts";
+import { noContest } from "./verdict.ts";
 
 /**
  * A spoiler-free result to paste in a chat: one square per question, coloured
@@ -101,7 +102,7 @@ export interface ShareImageModel {
 
 export function shareImageModel(
   state: Pick<MatchState, "mode" | "atlas" | "players" | "roundHistory" | "winnerIds"> &
-    Partial<Pick<MatchState, "party" | "streak" | "matchLength" | "forfeitBy" | "duelRule">>,
+    Partial<Pick<MatchState, "party" | "streak" | "matchLength" | "forfeitBy" | "forfeitCause" | "duelRule">>,
   selfId: string,
 ): ShareImageModel {
   const you = state.players.find((p) => p.id === selfId);
@@ -128,7 +129,8 @@ export function shareImageModel(
     return { ...base, kind: "party", party: { place, of: state.players.length } };
   }
   if (state.mode === "duel" && other) {
-    const shared = state.winnerIds.length !== 1;
+    // A rival gone before the first place leaves nobody a winner.
+    const shared = state.winnerIds.length !== 1 || noContest(state);
     return {
       ...base,
       kind: "duel",

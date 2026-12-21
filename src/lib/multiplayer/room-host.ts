@@ -55,11 +55,11 @@ export const SIGNAL_TABLE_SQL = `CREATE TABLE IF NOT EXISTS webrtc_signals (
  * says why). Every other kind of mail still comes.
  */
 export const MAILBOX_PAGE_SQL = `SELECT id, from_peer, kind, payload,
-       ($3 = 0 AND kind = 'mail' AND payload->>'t' IS NOT DISTINCT FROM 'snapshot'
+       ($3::bigint = 0 AND kind = 'mail' AND payload->>'t' IS NOT DISTINCT FROM 'snapshot'
          AND created_at <= now() - interval '5 seconds') AS stale
      FROM webrtc_signals
      WHERE room = $1 AND (to_peer = $2 OR (kind = 'mail' AND to_peer = '*')) AND from_peer <> $2
-       AND created_at > now() - interval '60 seconds' AND id > $3
+       AND created_at > now() - interval '60 seconds' AND id > $3::bigint
      ORDER BY id LIMIT 200`;
 
 /**

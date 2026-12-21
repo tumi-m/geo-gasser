@@ -30,7 +30,8 @@ const signalSchema = z.object({
  * still waiting for the peer is for the page that left, and the same peer
  * coming back (Back, a new tab) must not read it as news: a host who ended a
  * party would otherwise seat the old guests in their next room. A refresh
- * keeps its mail, so nothing sent during the reload is lost.
+ * keeps its mail, except snapshots a few seconds old (FIRST_POLL_SNAPSHOT_MS):
+ * the host answers the new page's hello with the room as it is now.
  *
  * Everything else the leaver said goes too, to the whole room or to anyone
  * in it. A host alone in its room says it to nobody in particular, and the

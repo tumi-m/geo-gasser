@@ -9,7 +9,7 @@ import { countryAt, pinInNation } from "../map/country-at.ts";
 import { duelDamage, isHealthDuel, isParty, partyLength, placeByPlace, seatLimit, START_HEALTH } from "./rules.ts";
 import { currentEnvId, currentLocationId, isRound4Question, planHealthDuel, planMatch, planStreak, PHOTO_QUESTIONS, QUESTIONS_PER_ROUND, roundOf, TOTAL_QUESTIONS } from "./selection.ts";
 import { DIFFICULTY_SECONDS, MATCH_LENGTH, remainingSeconds, ROUND_DURATION_SEC, type MatchLengthId, type TimeDifficulty } from "./timer.ts";
-import type { DuelRule, LatLng, MatchPhase, MatchState, MovementRule, PlayerState, PublicSnapshot, RoundRecord, SceneInfo } from "./types.ts";
+import type { DuelRule, ForfeitCause, LatLng, MatchPhase, MatchState, MovementRule, PlayerState, PublicSnapshot, RoundRecord, SceneInfo } from "./types.ts";
 
 export { TOTAL_ROUNDS, TOTAL_QUESTIONS, QUESTIONS_PER_ROUND } from "./selection.ts";
 
@@ -30,7 +30,13 @@ export type MatchEvent =
       streetView?: boolean;
     } & Rules)
   | { type: "PLAYER_JOIN"; playerId: string; name: string; avatarId?: string; kind?: "human" | "bot"; now: number }
-  | { type: "PLAYER_LEAVE"; playerId: string; now: number }
+  | {
+      type: "PLAYER_LEAVE";
+      playerId: string;
+      now: number;
+      /** A goodbye ("left", the default) or a seat given up after the wait ("dropped"). */
+      cause?: ForfeitCause;
+    }
   | { type: "START_MATCH"; now: number }
   | { type: "INTRO_DONE"; now: number }
   | { type: "PLACE_PIN"; playerId: string; guess: LatLng; now: number }
@@ -61,7 +67,21 @@ export type MatchEvent =
   | { type: "RESUME"; now: number }
   | { type: "REVEAL_DONE"; now: number }
   | { type: "CONTINUE"; now: number }
-  | ({ type: "REMATCH"; seed: number; now: number; difficulty?: TimeDifficulty; matchLength?: MatchLengthId; atlas?: AtlasSpec; avoidLocationIds?: string[]; streetView?: boolean } & Rules)
+  | ({
+      type: "REMATCH";
+      seed: number;
+      now: number;
+      difficulty?: TimeDifficulty;
+      matchLength?: MatchLengthId;
+      atlas?: AtlasSpec;
+      avoidLocationIds?: string[];
+      streetView?: boolean;
+      /**
+       * The players who keep their seats (room-life.ts rematchSeats). The
+       * others take a seat again by saying hello. Absent: everyone here.
+       */
+      keep?: readonly string[];
+    } & Rules)
   | { type: "HOME"; now: number };
 
 /** Rule sets a match can be created with (rules.ts). Absent means the defaults. */
@@ -565,8 +585,9 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
             ...bump(state, "match_complete", event.now),
             hostId,
             ...settled({ ...state, players }, [remaining[0].id]),
-            // The results say who left: the points can show the winner behind.
+            // The results say who left, and how: the points can show the winner behind.
             forfeitBy: isParty(state) ? undefined : event.playerId,
+            forfeitCause: isParty(state) ? undefined : (event.cause ?? "left"),
           };
         }
         // A party plays on without the leaver: if everyone still here has
@@ -586,7 +607,7 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
       if (!["waiting_for_players", "match_starting", "rematch_pending"].includes(state.phase)) return state;
       // Only the players who are here take a seat: a rematch never deals in a ghost.
       const seated = isParty(state) ? state.players.filter((p) => p.connected) : state.players;
-      return beginRound({ ...state, roundIndex: 0, questionIndex: 0, roundHistory: [], winnerIds: [], forfeitBy: undefined, players: withHealth(seated.map((p) => ({
+      return beginRound({ ...state, roundIndex: 0, questionIndex: 0, roundHistory: [], winnerIds: [], forfeitBy: undefined, forfeitCause: undefined, players: withHealth(seated.map((p) => ({
         ...emptyPlayer(p.id, p.name, p.avatarId, p.kind),
       })), state) }, event.now);
     }
@@ -777,8 +798,11 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
       const opts = matchOptions(event.difficulty ?? state.timeDifficulty, length);
       // A rematch never resurrects an absent seat: disconnected players are
       // dropped so the room waits for a real opponent instead of a ghost.
+      // Nor one that has not answered, when the caller says who has.
       const players = withHealth(
-        state.players.filter((p) => p.connected).map((p) => emptyPlayer(p.id, p.name, p.avatarId, p.kind)),
+        state.players
+          .filter((p) => p.connected && (!event.keep || event.keep.includes(p.id)))
+          .map((p) => emptyPlayer(p.id, p.name, p.avatarId, p.kind)),
         { mode: state.mode, ...rules },
       );
       const next: MatchState = {
@@ -796,6 +820,7 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
         roundHistory: [],
         winnerIds: [],
         forfeitBy: undefined,
+        forfeitCause: undefined,
         truth: undefined,
         roundStartedAtMs: undefined,
         revealedAtMs: undefined,
@@ -888,6 +913,7 @@ export function toPublicSnapshot(state: MatchState): PublicSnapshot {
     roundHistory: state.roundHistory,
     winnerIds: state.winnerIds,
     forfeitBy: state.forfeitBy,
+    forfeitCause: state.forfeitCause,
     movement: state.movement,
     duelRule: state.duelRule,
     streak: state.streak,

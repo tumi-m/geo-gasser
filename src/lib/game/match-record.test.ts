@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLobbyState, reduce, toPublicSnapshot } from "./machine.ts";
-import { anyPlacePlayed, firstRecordOf, matchRecordKey, statsSeatOf } from "./match-record.ts";
+import { anyPlacePlayed, firstRecordOf, forfeited, matchRecordKey, statsSeatOf } from "./match-record.ts";
 import type { MatchState } from "./types.ts";
 import { mergeHostSnapshot } from "../multiplayer/sync.ts";
 
@@ -96,6 +96,27 @@ test("a duel forfeited before the first place was played has no result to record
   assert.deepEqual(s.winnerIds, ["p-host"], "the reducer still names a winner");
   assert.equal(anyPlacePlayed(s), false);
   assert.equal(anyPlacePlayed(finished(11)), true);
+});
+
+test("the player who forfeited a duel keeps no record of it; whoever stayed keeps theirs", () => {
+  let s = reduce(createLobbyState(), {
+    type: "CREATE_DUEL",
+    playerId: "p-host",
+    name: "Hosty",
+    roomCode: "ROOM01",
+    seed: 4,
+    now: 1,
+  });
+  s = reduce(s, { type: "PLAYER_JOIN", playerId: "p-guest", name: "Guesty", now: 2 });
+  s = reduce(s, { type: "START_MATCH", now: 3 });
+  // The leave prompt promised the leaver this match would not count.
+  const left = reduce(s, { type: "PLAYER_LEAVE", playerId: "p-guest", now: 4 });
+  assert.equal(forfeited(left, "p-guest"), true);
+  assert.equal(forfeited(left, "p-host"), false);
+  // Nor is a dropped connection held against the player who lost it.
+  const dropped = reduce(s, { type: "PLAYER_LEAVE", playerId: "p-guest", now: 4, cause: "dropped" });
+  assert.equal(forfeited(dropped, "p-guest"), true);
+  assert.equal(forfeited(finished(11), "p-guest"), false, "a match played out is everyone's");
 });
 
 /** A local duel played to its results: Alice pins the far north, the rival pins the answer. */
