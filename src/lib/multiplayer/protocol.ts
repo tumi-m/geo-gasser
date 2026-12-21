@@ -33,7 +33,7 @@ export function isWireMessage(value: unknown): value is WireMessage {
     const s = value.state;
     if (value.historyBase !== undefined && !(finite(value.historyBase) && Number.isInteger(value.historyBase) && value.historyBase >= 0)) return false;
     if (value.historyTail !== undefined && typeof value.historyTail !== "string") return false;
-    return finite(value.sentAt) && record(s) && finite(s.seq) && Number.isInteger(s.seq) && s.seq >= 0 &&
+    return finite(value.sentAt) && record(s) && finite(s.seq) && Number.isInteger(s.seq) && s.seq >= 0 && (s.epoch === undefined || finite(s.epoch)) &&
       typeof s.hostId === "string" && (s.seed === undefined || finite(s.seed)) && finite(s.questionIndex) && finite(s.roundIndex) &&
       typeof s.phase === "string" && phases.has(s.phase) && finite(s.durationSec) && s.durationSec > 0 &&
       finite(s.totalQuestions) && Array.isArray(s.locationIds) && s.locationIds.length <= 100 && s.locationIds.every(id => typeof id === "string") &&

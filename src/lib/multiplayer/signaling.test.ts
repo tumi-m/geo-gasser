@@ -75,7 +75,7 @@ test("a deliberate goodbye drops the mail waiting for the leaver; a refresh keep
   await post({ op: "mail", room, from: "guest", to: "host", payload: hello });
   await post({ op: "leave", room, peer: "host", drop: true });
   assert.equal((await poll(room, "host")).mail.length, 0);
-  // Mail for everyone else is left alone.
+  // Its goodbye to someone else is left alone.
   await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "bye" } });
   await post({ op: "leave", room, peer: "host", drop: true });
   assert.equal((await poll(room, "guest")).mail.length, 1);
@@ -192,11 +192,14 @@ test("a host who leaves for good gives the room up at once; a refresh keeps it",
   assert.equal((await poll(room, "p-third")).hostId, "p-late");
 });
 
-test("a host's goodbye takes what it said to the whole room with it; what it said to someone stays", async () => {
+test("a host's goodbye takes everything else it said with it, to the whole room or to anyone", async () => {
   const room = `test-${crypto.randomUUID()}`;
   await poll(room, "host");
   // Alone in its room, the host's heartbeat goes to nobody in particular.
   await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot" } });
+  // With no direct link, the match goes to the guest by mail.
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 20 } } });
+  await post({ op: "signal", room, from: "host", to: "guest", kind: "ice", payload: { candidate: "" } });
   await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "bye" } });
   await post({ op: "mail", room, from: "guest", to: "*", payload: { t: "hello" } });
   await post({ op: "leave", room, peer: "host", drop: true });
@@ -206,12 +209,74 @@ test("a host's goodbye takes what it said to the whole room with it; what it sai
     late.mail.map((m: { from: string }) => m.from),
     ["guest"],
   );
-  // The guest it was meant for still hears the goodbye.
+  // The guest it was meant for hears the goodbye, and nothing of the old
+  // match: a host back at the same code would otherwise be followed into
+  // the old match's last round.
   const guest = await poll(room, "guest");
   assert.deepEqual(
     guest.mail.map((m: { payload: { t: string } }) => m.payload.t),
     ["bye"],
   );
+  assert.deepEqual(guest.signals, []);
+});
+
+test("a page's first poll skips old snapshots; a goodbye, the rest of its mail and fresh news still reach it", async (t) => {
+  let now = 140_000_000;
+  t.mock.method(Date, "now", () => now);
+  const room = `first-${crypto.randomUUID()}`;
+  await poll(room, "host");
+  // The host alone in its room, saying where it stands to nobody in particular.
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot", state: { seq: 1 } } });
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "beat", seq: 1 } });
+  await post({ op: "mail", room, from: "old-guest", to: "*", payload: { t: "bye" } });
+  // The answer to this guest's first hello, read before the guest reloaded.
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 2 } } });
+  // A guest's lock, sent while the host was reloading.
+  await post({ op: "mail", room, from: "guest", to: "host", payload: { t: "lock" } });
+  now += 20_000;
+  await post({ op: "mail", room, from: "host", to: "*", payload: { t: "snapshot", state: { seq: 3 } } });
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 4 } } });
+  now += 4_000;
+  const said = (r: { mail: Array<{ payload: { t: string; seq?: number; state?: { seq: number } } }> }) =>
+    r.mail.map((m) => `${m.payload.t}${m.payload.state?.seq ?? m.payload.seq ?? ""}`);
+  // A fresh page reads the room as it is, not as it was twenty seconds ago.
+  assert.deepEqual(said(await poll(room, "late")), ["beat1", "bye", "snapshot3"]);
+  assert.deepEqual(said(await poll(room, "guest")), ["beat1", "bye", "snapshot3", "snapshot4"]);
+  // A refresh still gets what was sent while it was away.
+  assert.deepEqual(said(await poll(room, "host")), ["bye", "lock"]);
+  // A page that has polled before reads everything after its cursor, in order.
+  const first = (await poll(room, "watcher", 1)) as Parameters<typeof said>[0];
+  assert.deepEqual(said(first), ["snapshot1", "beat1", "bye", "snapshot3"]);
+  // Five seconds on, the newest snapshot is old news to a fresh page too.
+  now += 2_000;
+  assert.deepEqual(said(await poll(room, "later")), ["beat1", "bye"]);
+});
+
+test("a page's next poll starts after the old snapshots its first poll skipped", async (t) => {
+  let now = 145_000_000;
+  t.mock.method(Date, "now", () => now);
+  const room = `cursor-${crypto.randomUUID()}`;
+  await poll(room, "host");
+  // Older mail that still counts, then the old match, all before the reload.
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "beat", seq: 50 } });
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 50 } } });
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 51 } } });
+  now += 20_000;
+  const first = await poll(room, "guest");
+  assert.deepEqual(
+    first.mail.map((m: { payload: { t: string } }) => m.payload.t),
+    ["beat"],
+  );
+  assert.ok(first.cursor > first.mail[0].id, "the cursor is past the skipped snapshots");
+  // From the cursor on, the old match never arrives; what comes next does.
+  await post({ op: "mail", room, from: "host", to: "guest", payload: { t: "snapshot", state: { seq: 52 } } });
+  const next = await poll(room, "guest", first.cursor);
+  assert.deepEqual(
+    next.mail.map((m: { payload: { state: { seq: number } } }) => m.payload.state.seq),
+    [52],
+  );
+  // Nothing skipped, nothing to move past: the cursor is the last row handed over.
+  assert.equal(next.cursor, next.mail[0].id);
 });
 
 test("a leaver's goodbye to the whole room outlives its Leave; the rest of its room-wide mail does not", async () => {

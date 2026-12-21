@@ -194,6 +194,13 @@ export interface SceneInfo {
 
 export interface MatchState {
   seq: number;
+  /**
+   * Online rooms: when the host opened this room (ms on the host's clock). A
+   * reload and a rematch keep it. A host who opens a new room under the same
+   * id (Back to the same code) gets a later one, so a guest can tell the two
+   * rooms apart though `seq` starts again (sync.ts, roomOrder).
+   */
+  epoch?: number;
   phase: MatchPhase;
   mode: GameMode;
   roomCode?: string;
@@ -243,6 +250,7 @@ export interface MatchState {
 
 export interface PublicSnapshot {
   seq: number;
+  epoch?: number;
   phase: MatchPhase;
   mode: GameMode;
   roomCode?: string;

@@ -433,6 +433,7 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
       return {
         ...rules,
         seq: 1,
+        epoch: event.now,
         phase: "waiting_for_players",
         mode: "duel",
         roomCode: event.roomCode,
@@ -847,6 +848,7 @@ export function toPublicSnapshot(state: MatchState): PublicSnapshot {
   const hideAnswers = !state.revealed;
   return {
     seq: state.seq,
+    epoch: state.epoch,
     phase: state.phase,
     mode: state.mode,
     roomCode: state.roomCode,

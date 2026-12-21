@@ -48,9 +48,24 @@ export const SIGNAL_TABLE_SQL = `CREATE TABLE IF NOT EXISTS webrtc_signals (
        created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
 
 /**
+ * One poll's page of the mailbox, in `id` order: what waits for the peer, and
+ * mail to the whole room, from the last minute. On a first poll (`since` 0)
+ * a snapshot older than five seconds is `stale`: the relay skips it but moves
+ * the page's cursor past it (signaling.server.ts, FIRST_POLL_SNAPSHOT_MS,
+ * says why). Every other kind of mail still comes.
+ */
+export const MAILBOX_PAGE_SQL = `SELECT id, from_peer, kind, payload,
+       ($3 = 0 AND kind = 'mail' AND payload->>'t' IS NOT DISTINCT FROM 'snapshot'
+         AND created_at <= now() - interval '5 seconds') AS stale
+     FROM webrtc_signals
+     WHERE room = $1 AND (to_peer = $2 OR (kind = 'mail' AND to_peer = '*')) AND from_peer <> $2
+       AND created_at > now() - interval '60 seconds' AND id > $3
+     ORDER BY id LIMIT 200`;
+
+/**
  * What a deliberate goodbye sweeps from the mailbox (signaling.server.ts,
- * leaveSchema, says why): all that waits for the leaver, and all it said to
- * the whole room except the goodbye itself.
+ * leaveSchema, says why): all that waits for the leaver, and all it said,
+ * to the whole room or to anyone in it, except the goodbye itself.
  */
 export const DROP_LEAVER_MAIL_SQL = `DELETE FROM webrtc_signals WHERE room = $1 AND (to_peer = $2
-     OR (from_peer = $2 AND to_peer = '*' AND payload->>'t' IS DISTINCT FROM 'bye'))`;
+     OR (from_peer = $2 AND payload->>'t' IS DISTINCT FROM 'bye'))`;

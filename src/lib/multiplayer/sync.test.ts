@@ -79,3 +79,94 @@ test('wire protocol knows beats and slim snapshots',()=>{
  assert.equal(isWireMessage({t:'snapshot',sentAt:1,...slim}),true);
  assert.equal(isWireMessage({t:'snapshot',sentAt:1,state:slim.state,historyBase:-2}),false);
 });
+import {isNews, roomOrder, snapshotFor} from './sync.ts';
+function duelAt(now:number,seed=9){
+ let s=reduce(createLobbyState(),{type:'CREATE_DUEL',playerId:'host',name:'Host',seed,roomCode:'ABC234',matchLength:'escape',now});
+ s=reduce(s,{type:'PLAYER_JOIN',playerId:'guest',name:'Guest',now:now+1});
+ return s;
+}
+test('a room keeps its epoch through a rematch and a host reload; a new room under the same host gets a later one',()=>{
+ let host=duelAt(1_000);
+ assert.equal(host.epoch,1_000);assert.equal(toPublicSnapshot(host).epoch,1_000);
+ host=reduce(host,{type:'START_MATCH',now:1_010});host=reduce(host,{type:'INTRO_DONE',now:1_020});
+ for(const id of ['guest','host']){host=reduce(host,{type:'PLACE_PIN',playerId:id,guess:host.truth!,now:1_030});host=reduce(host,{type:'LOCK',playerId:id,now:1_031});}
+ while(!['final_reveal','match_complete'].includes(host.phase)){
+  host=reduce(host,{type:'CONTINUE',now:1_040});
+  if(host.phase==='round_intro')host=reduce(host,{type:'INTRO_DONE',now:1_041});
+  if(host.phase==='final_reveal'||host.phase==='match_complete')break;
+  for(const id of ['guest','host']){host=reduce(host,{type:'PLACE_PIN',playerId:id,guess:host.truth!,now:1_050});host=reduce(host,{type:'LOCK',playerId:id,now:1_051});}
+ }
+ const again=reduce(host,{type:'REMATCH',seed:10,now:2_000});
+ assert.equal(again.phase,'rematch_pending');assert.equal(again.epoch,1_000);
+ assert.equal(reduce(createLobbyState(),{type:'HYDRATE',state:JSON.parse(JSON.stringify(host))}).epoch,1_000);
+ assert.equal(duelAt(5_000).epoch,5_000);
+});
+test('a guest holding an old room takes the host\'s new room at once, and never goes back to the old one',()=>{
+ // The old room, well into its match: seq 20 or so.
+ let old=duelAt(1_000);old=reduce(old,{type:'START_MATCH',now:1_010});old=reduce(old,{type:'INTRO_DONE',now:1_020});
+ for(let i=0;i<6;i++)old={...old,seq:old.seq+3};
+ const guest=mergeHostSnapshot(createLobbyState(),toPublicSnapshot(old),'guest');
+ assert.equal(guest.seq,old.seq);assert.equal(guest.phase,'round_active');
+ // The host left, came back to the same code and opened a new room: seq starts again.
+ const fresh=duelAt(60_000);
+ assert.ok(fresh.seq<guest.seq);
+ assert.equal(roomOrder(guest,toPublicSnapshot(fresh)),1);assert.equal(isNews(guest,toPublicSnapshot(fresh)),true);
+ const moved=mergeHostSnapshot(guest,toPublicSnapshot(fresh),'guest');
+ assert.equal(moved.phase,'waiting_for_players');assert.equal(moved.seq,fresh.seq);assert.equal(moved.epoch,60_000);
+ // Old mail still on the relay is old news now, whatever its seq.
+ const late={...toPublicSnapshot(old),seq:old.seq+50};
+ assert.equal(roomOrder(moved,late),-1);assert.equal(isNews(moved,late),false);
+ assert.equal(mergeHostSnapshot(moved,late,'guest'),moved);
+ // Within the new room the usual order holds.
+ const started=reduce(fresh,{type:'START_MATCH',now:60_010});
+ const next=mergeHostSnapshot(moved,toPublicSnapshot(started),'guest');
+ assert.equal(next.phase,'round_intro');
+ assert.equal(mergeHostSnapshot(next,toPublicSnapshot(fresh),'guest'),next);
+ // A slim snapshot from a newer room cannot borrow this page's records: ask for a whole one.
+ assert.equal(missesHistory(guest,{historyBase:1,historyTail:'x',state:toPublicSnapshot(fresh)}),true);
+ assert.equal(mergeHostSnapshot(guest,toPublicSnapshot(fresh),'guest',1),guest);
+});
+test('a snapshot from before rooms had an epoch is ordered by seq alone',()=>{
+ const host=duelAt(1_000);
+ const guest=mergeHostSnapshot(createLobbyState(),{...toPublicSnapshot(host),epoch:undefined},'guest');
+ assert.equal(guest.epoch,undefined);
+ const newer={...toPublicSnapshot(host),seq:host.seq+1};
+ assert.equal(roomOrder(guest,newer),0);
+ assert.equal(mergeHostSnapshot(guest,newer,'guest').seq,host.seq+1);
+ assert.equal(mergeHostSnapshot(guest,{...newer,seq:host.seq},'guest'),guest);
+});
+test('the host\'s answer to a hello gives a reloaded guest its own locked pin, and nobody else\'s',()=>{
+ let host=room();
+ const pins={host:{latitude:10,longitude:20},guest:{latitude:-30,longitude:40}};
+ for(const id of ['guest','host'] as const){host=reduce(host,{type:'PLACE_PIN',playerId:id,guess:pins[id],now:5});}
+ host=reduce(host,{type:'LOCK',playerId:'guest',now:6});
+ const reply=snapshotFor(toPublicSnapshot(host),host,'guest');
+ assert.deepEqual(reply.players.find(p=>p.id==='guest')!.guess,pins.guest);
+ assert.equal(reply.players.find(p=>p.id==='host')!.guess,undefined);
+ assert.equal(toPublicSnapshot(host).players.find(p=>p.id==='guest')!.guess,undefined,'the room\'s broadcast still hides it');
+ // The reloaded guest starts with nothing, takes the answer, and keeps its pin on later news.
+ const back=mergeHostSnapshot(createLobbyState(),reply,'guest');
+ assert.deepEqual(back.players.find(p=>p.id==='guest')!.guess,pins.guest);
+ assert.equal(back.players.find(p=>p.id==='guest')!.locked,true);
+ const later=reduce(host,{type:'PLAYER_JOIN',playerId:'guest',name:'Guest',now:7});
+ assert.deepEqual(mergeHostSnapshot(back,toPublicSnapshot(later),'guest').players.find(p=>p.id==='guest')!.guess,pins.guest);
+ // The room's broadcast reached the reloaded page first: the answer, at the same seq, still brings the pin.
+ const first=mergeHostSnapshot(createLobbyState(),toPublicSnapshot(host),'guest');
+ assert.equal(first.players.find(p=>p.id==='guest')!.guess,undefined);
+ const fixed=mergeHostSnapshot(first,reply,'guest');
+ assert.deepEqual(fixed.players.find(p=>p.id==='guest')!.guess,pins.guest);
+ assert.equal(fixed.seq,first.seq);
+ // A pin of its own is never replaced, and an answer for another place changes nothing.
+ const own={...first,players:first.players.map(p=>p.id==='guest'?{...p,guess:{latitude:1,longitude:1}}:p)};
+ assert.equal(mergeHostSnapshot(own,reply,'guest'),own);
+ assert.equal(mergeHostSnapshot(first,{...reply,questionIndex:reply.questionIndex+1,seq:first.seq},'guest'),first);
+ // Nothing to add after the reveal: the snapshot already shows every pin.
+ const shown=snapshotFor(toPublicSnapshot({...host,revealed:true}),host,'guest');
+ assert.deepEqual(shown,toPublicSnapshot({...host,revealed:true}));
+});
+test('wire protocol takes a room epoch only as a number',()=>{
+ const snap=toPublicSnapshot(room());
+ assert.equal(isWireMessage({t:'snapshot',state:snap,sentAt:1}),true);
+ assert.equal(isWireMessage({t:'snapshot',state:{...snap,epoch:undefined},sentAt:1}),true);
+ assert.equal(isWireMessage({t:'snapshot',state:{...snap,epoch:'soon'},sentAt:1}),false);
+});
