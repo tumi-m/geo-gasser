@@ -253,6 +253,7 @@ input[type="range"],
 .win-confetti i,
 .win-banner .win-label,
 .rival-locked,
+.rival-lost,
 .points-fly-y,
 .streak-badge,
 .best-stamp,
@@ -835,6 +836,7 @@ button.setup-card:hover .setup-card-change {color:var(--color-fg);text-decoratio
 .final-count {padding:6px 22px 0;background:#000;border-top:6px solid var(--color-accent);font-family:var(--font-mono);font-weight:600;font-size:clamp(84px,24vw,150px);line-height:1;color:#fff;-webkit-text-stroke:0;letter-spacing:-.04em}
 .rival-locked {padding:4px 12px 4px 4px;background:#000;border:1px solid #fff;color:#fff;font-family:var(--font-mono);font-size:11px;letter-spacing:.1em}
 .rival-locked strong {color:#fff}
+.rival-lost {background:#000;border:1px solid #fff;color:#fff;font-family:var(--font-mono);font-size:11px}
 .points-fly-y {padding:4px 10px;background:var(--color-accent);color:#000;font-family:var(--font-mono);font-size:16px;font-weight:600;box-shadow:none}
 .streak-badge {padding:2px 8px;background:var(--color-accent);color:#000;font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.08em;box-shadow:none}
 .lock-stamp svg {background:#000;border:1px solid #fff}

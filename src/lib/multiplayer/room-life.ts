@@ -1,6 +1,6 @@
 import type { MatchEvent } from "../game/machine.ts";
 import { isParty } from "../game/rules.ts";
-import type { MatchPhase, MatchState } from "../game/types.ts";
+import type { ForfeitCause, MatchPhase, MatchState } from "../game/types.ts";
 
 /**
  * How long a guest, in a duel or a party, waits for a host that has dropped
@@ -127,6 +127,43 @@ export function hostLeftNotice(hostName: string | undefined, party: boolean): st
   return party
     ? `${hostName ?? "The host"} ended the party.`
     : `${hostName ?? "Your rival"} left the duel.`;
+}
+
+/**
+ * Why a duel's rival is missing from the results, said as the reason
+ * Rematch rests. A goodbye is final; a rival whose seat was given up after
+ * the wait only lost connection, and comes back by saying hello (the button
+ * returns with it). Calling both "left the duel" told the host a rival who
+ * had only slept on the results was gone for good.
+ */
+export function rivalGoneNotice(name: string | undefined, cause: ForfeitCause): string {
+  return cause === "dropped" ? `${name ?? "Your rival"} lost connection.` : hostLeftNotice(name, false);
+}
+
+/**
+ * How long a rival's rematch request counts as just said. A guest repeats it
+ * every 2.5 s until the host answers, so a request not heard for this long
+ * comes from a page that has gone quiet.
+ */
+export const ASK_FRESH_MS = 8_000;
+
+/**
+ * Who keeps a seat when a duel host on the relay calls a rematch: the host,
+ * and a rival who has just asked for one. A rival who said nothing takes its
+ * seat again by saying hello when the new room reaches it, which a closed tab
+ * never does. Kept seated, a rival whose tab had closed on the results looked
+ * present for the half minute the relay keeps a peer: Start was offered five
+ * seconds after the close, and the host then played alone until the wait for
+ * a lost guest ran out.
+ */
+export function rematchSeats(
+  state: Pick<MatchState, "players">,
+  selfId: string,
+  ask: { from: string; at: number } | null,
+  now: number,
+): string[] {
+  const asker = ask && now - ask.at < ASK_FRESH_MS ? ask.from : null;
+  return state.players.filter((p) => p.id === selfId || (p.id === asker && p.connected)).map((p) => p.id);
 }
 
 /**

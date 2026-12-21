@@ -60,7 +60,21 @@ export type MatchEvent =
   | { type: "RESUME"; now: number }
   | { type: "REVEAL_DONE"; now: number }
   | { type: "CONTINUE"; now: number }
-  | ({ type: "REMATCH"; seed: number; now: number; difficulty?: TimeDifficulty; matchLength?: MatchLengthId; atlas?: AtlasSpec; avoidLocationIds?: string[]; streetView?: boolean } & Rules)
+  | ({
+      type: "REMATCH";
+      seed: number;
+      now: number;
+      difficulty?: TimeDifficulty;
+      matchLength?: MatchLengthId;
+      atlas?: AtlasSpec;
+      avoidLocationIds?: string[];
+      streetView?: boolean;
+      /**
+       * The players who keep their seats (room-life.ts rematchSeats). The
+       * others take a seat again by saying hello. Absent: everyone here.
+       */
+      keep?: readonly string[];
+    } & Rules)
   | { type: "HOME"; now: number };
 
 /** Rule sets a match can be created with (rules.ts). Absent means the defaults. */
@@ -770,8 +784,11 @@ export function reduce(state: MatchState, event: MatchEvent): MatchState {
       const opts = matchOptions(event.difficulty ?? state.timeDifficulty, length);
       // A rematch never resurrects an absent seat: disconnected players are
       // dropped so the room waits for a real opponent instead of a ghost.
+      // Nor one that has not answered, when the caller says who has.
       const players = withHealth(
-        state.players.filter((p) => p.connected).map((p) => emptyPlayer(p.id, p.name, p.avatarId, p.kind)),
+        state.players
+          .filter((p) => p.connected && (!event.keep || event.keep.includes(p.id)))
+          .map((p) => emptyPlayer(p.id, p.name, p.avatarId, p.kind)),
         { mode: state.mode, ...rules },
       );
       const next: MatchState = {

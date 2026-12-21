@@ -5,6 +5,7 @@ import type { MatchState } from "../game/types.ts";
 import { handleSignaling } from "./signaling.server.ts";
 import { forfeitNote } from "../game/verdict.ts";
 import {
+  ASK_FRESH_MS,
   droppedEvent,
   GHOST_AFTER_MS,
   goodbyeEvent,
@@ -16,6 +17,8 @@ import {
   hostNotice,
   isHostGoodbye,
   lostTouchNotice,
+  rematchSeats,
+  rivalGoneNotice,
   waitsForGuest,
   yieldsRoomTo,
 } from "./room-life.ts";
@@ -173,6 +176,55 @@ test("a party guest gone from the roster is marked left, the party plays on, and
   assert.equal(gone.players.find((p) => p.id === "p-g1")?.connected, false);
   const seated = join(gone, "p-g1");
   assert.equal(seated.players.find((p) => p.id === "p-g1")?.connected, true);
+});
+
+test("a duel guest whose seat was given up on the results sits down again with its hello", () => {
+  const done: MatchState = { ...started(join(room(), "p-guest")), phase: "final_reveal" };
+  // Its phone slept on the results past the quick ghost timer.
+  const ghosted = reduce(done, droppedEvent("p-guest", now));
+  assert.equal(ghosted.phase, "final_reveal");
+  // Awake, the guest reads its own seat as gone, which is what makes it say
+  // hello again (a duel's guest as much as a party's).
+  assert.equal(asGuest(ghosted, "p-guest").players.find((p) => p.id === "p-guest")?.connected, false);
+  const asked = { from: "p-guest", at: now };
+  assert.deepEqual(rematchSeats(ghosted, "p-host", asked, now), ["p-host"], "a seat given up is not kept");
+  const back = join(ghosted, "p-guest");
+  assert.equal(back.players.find((p) => p.id === "p-guest")?.connected, true);
+  assert.deepEqual(rematchSeats(back, "p-host", asked, now), ["p-host", "p-guest"]);
+  // While it was missing, the host was told why, and that it may come back.
+  assert.equal(rivalGoneNotice("Guesty", "dropped"), "Guesty lost connection.");
+  assert.equal(rivalGoneNotice("Guesty", "left"), "Guesty left the duel.");
+  assert.equal(rivalGoneNotice(undefined, "dropped"), "Your rival lost connection.");
+});
+
+test("a host who calls a rematch keeps the seats that answered; its rival sits down again with a hello", () => {
+  const done: MatchState = { ...started(join(room(), "p-guest")), phase: "final_reveal" };
+  const rematch = (askedAt: number | null) =>
+    reduce(done, {
+      type: "REMATCH",
+      seed: 9,
+      now,
+      keep: rematchSeats(done, "p-host", askedAt === null ? null : { from: "p-guest", at: askedAt }, now),
+    });
+  // Nobody asked: the room opens with the host alone, and Start waits for
+  // the rival. A tab that closed on the results never answers.
+  const called = rematch(null);
+  assert.equal(called.phase, "rematch_pending");
+  assert.deepEqual(called.players.map((p) => p.id), ["p-host"]);
+  assert.equal(reduce(called, { type: "START_MATCH", now }).phase, "rematch_pending");
+  // A rival who is there finds itself without a seat, says hello, and sits down.
+  const back = join(called, "p-guest");
+  assert.deepEqual(back.players.map((p) => p.id), ["p-host", "p-guest"]);
+  assert.notEqual(reduce(back, { type: "START_MATCH", now }).phase, "rematch_pending");
+  // A rival who asked has just been heard from, and keeps its seat; one whose
+  // request stopped being said (its tab closed after asking) sits down again.
+  assert.deepEqual(rematch(now - 2_500).players.map((p) => p.id), ["p-host", "p-guest"]);
+  assert.deepEqual(rematch(now - ASK_FRESH_MS).players.map((p) => p.id), ["p-host"]);
+  // Without a list (the match server's own rooms), everyone here is kept.
+  assert.deepEqual(
+    reduce(done, { type: "REMATCH", seed: 9, now }).players.map((p) => p.id),
+    ["p-host", "p-guest"],
+  );
 });
 
 test("a guest whose own relay is failing is not told the host is the problem", () => {

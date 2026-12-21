@@ -81,6 +81,7 @@ import {
   toPublicSnapshot,
   type GameSettings,
   type LatLng,
+  type ForfeitCause,
   type MatchEvent,
   type MatchState,
   stageCues,
@@ -101,6 +102,8 @@ import {
   hostNotice,
   isHostGoodbye,
   lostTouchNotice,
+  rematchSeats,
+  rivalGoneNotice,
   waitsForGuest,
   yieldsRoomTo,
 } from "@/lib/multiplayer/room-life";
@@ -553,6 +556,13 @@ export function MatchApp({
   const [rematchAsk, setRematchAsk] = useState<string | null>(null);
   const [rematchSent, setRematchSent] = useState(false);
   const rematchWord = useRef<WireMessage | null>(null);
+  // Guests this host heard say goodbye, until they say hello again. A rival
+  // missing from the results either left or only lost connection, and the
+  // results say which (room-life.ts rivalGoneNotice).
+  const [saidBye, setSaidBye] = useState<string[]>([]);
+  // When the rival's rematch request was last heard (it is said again every
+  // 2.5 s): a request that stopped is not a rival who is still there.
+  const rematchAskAt = useRef(0);
   const finished = state.phase === "final_reveal" || state.phase === "match_complete";
   useEffect(() => {
     if (finished) return;
@@ -678,7 +688,10 @@ export function MatchApp({
         const host = hostRef.current;
         if (isHostGoodbye({ hostId: current.hostId || following || "" }, _from, host)) hostLeft();
         const event = goodbyeEvent(current, _from, host, Date.now());
-        if (event) dispatch(event);
+        if (event) {
+          if (host) setSaidBye((prev) => (prev.includes(_from) ? prev : [...prev, _from]));
+          dispatch(event);
+        }
         return;
       }
       // Mail read before this page has its room is not kept for later: the
@@ -690,6 +703,7 @@ export function MatchApp({
       const now = Date.now();
       if (msg.t === "hello") {
         if (msg.peerId !== _from) return;
+        setSaidBye((prev) => (prev.includes(_from) ? prev.filter((id) => id !== _from) : prev));
         dispatch({
           type: "PLAYER_JOIN",
           playerId: _from,
@@ -716,8 +730,10 @@ export function MatchApp({
       if (msg.t === "continue") dispatch({ type: "CONTINUE", now });
       // A guest's rematch is a request: the host may still be reading the
       // results. It shows on the host's screen until they accept.
-      if (msg.t === "rematch" && ["final_reveal", "match_complete"].includes(current.phase))
+      if (msg.t === "rematch" && ["final_reveal", "match_complete"].includes(current.phase)) {
+        rematchAskAt.current = now;
         setRematchAsk(_from);
+      }
     });
   }, [mode, serverMode, p2pOnMessage, p2pSend, dispatch, selfId, p2pHostId, following, hostLeft, askForSnapshot]);
 
@@ -792,11 +808,13 @@ export function MatchApp({
           ? "full"
           : null;
 
-  // A party guest the host marked as gone (the connection dropped long enough
-  // for the relay to forget it) who is back: still on the table, but every
-  // place would reveal without them and the final table would rank them as
-  // a leaver. Saying hello again marks the seat present.
-  const away = isParty(state) && state.players.some((p) => p.id === selfId && !p.connected);
+  // A guest the host marked as gone (the connection dropped long enough for
+  // the relay to forget it) who is back: still on the table, but every place
+  // would reveal without them and the final table would rank them as a
+  // leaver. Saying hello again marks the seat present. A duel's too: a guest
+  // whose phone slept on the results woke to a host that still read it as
+  // gone, and neither side could call a rematch.
+  const away = state.players.some((p) => p.id === selfId && !p.connected);
 
   // What a guest is told when the host has gone: on every screen of the
   // room, the waiting room and the results included, not only mid-round.
@@ -926,13 +944,14 @@ export function MatchApp({
     );
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [ghostKey, ghostGrace, dispatch]);
-  // Meanwhile the duel host is told, as a guest is told about its host. A
-  // party plays on without the missing guest and says nothing.
+  // Meanwhile the duel host is told, as a guest is told about its host, but
+  // in a status line rather than the guest's card: the host plays on, and the
+  // card sat over the reveal's Continue for the whole wait. A party plays on
+  // without the missing guest and says nothing.
   const lostGuest =
     ghostKey && waitsForGuest(state) && !ownTrouble
       ? state.players.find((p) => p.id === ghostKey.split(",")[0])
       : undefined;
-  const roomWord = hostWord ?? (lostGuest ? { text: lostTouchNotice(lostGuest.name), final: false } : null);
 
   // The guest's side of the same wait: a host gone from the roster and silent
   // mid-match (a closed tab says no goodbye), in a duel or a party, is waited
@@ -2037,15 +2056,21 @@ export function MatchApp({
   }
 
   if (state.phase === "final_reveal" || state.phase === "match_complete") {
-    // An online rival who has left the results (a goodbye, or gone from the
-    // relay for good): a Rematch would only open an empty room, so it rests
-    // with the reason, and New opponent is the way on. A rival back on the
-    // room link is seated again and the button comes back.
+    // An online rival who is not on the results (a goodbye, or its seat given
+    // up after the wait): a Rematch would only open an empty room, so it
+    // rests with the reason, and New opponent is the way on. A rival who
+    // comes back (by the room link, or a phone waking) says hello, is seated
+    // again and the button comes back.
     const rival =
       mode === "duel" && duelKind === "online" && !partyOn
         ? state.players.find((p) => p.id !== selfId)
         : undefined;
-    const rivalLeft = Boolean(rival && !rival.connected);
+    const rivalGone: ForfeitCause | null =
+      rival && !rival.connected
+        ? saidBye.includes(rival.id) || (state.forfeitBy === rival.id && state.forfeitCause !== "dropped")
+          ? "left"
+          : "dropped"
+        : null;
     return (
       <FinalResults
         state={state}
@@ -2075,10 +2100,17 @@ export function MatchApp({
             return;
           }
           const now = mode === "solo" ? performance.now() : Date.now();
+          // A duel host on the relay keeps only the seats that have just
+          // answered; its rival sits down again when the room reaches it.
+          const relayDuel = mode === "duel" && duelKind === "online" && !partyOn && !serverMode;
+          const kept = relayDuel
+            ? rematchSeats(state, selfId, rematchAsk ? { from: rematchAsk, at: rematchAskAt.current } : null, now)
+            : undefined;
           dispatch({
             type: "REMATCH",
             seed,
             now,
+            keep: kept,
             difficulty: settings.difficulty,
             matchLength: settings.matchLength,
             atlas: settings.atlas,
@@ -2088,16 +2120,15 @@ export function MatchApp({
             duelRule: settings.duelRule,
           });
           // Both have asked for it: no lobby stop on the way back in.
-          if (rematchAsk && state.players.some((p) => p.id === rematchAsk && p.connected))
-            dispatch({ type: "START_MATCH", now });
+          if (rematchAsk && kept?.includes(rematchAsk)) dispatch({ type: "START_MATCH", now });
         }}
         rematchNote={
           hostGone
             ? hostLeftNotice(hostName, partyOn)
             : hostSilent
             ? `Lost touch with ${hostName ?? "the host"}`
-            : rivalLeft
-            ? hostLeftNotice(rival?.name, false)
+            : rivalGone
+            ? rivalGoneNotice(rival?.name, rivalGone)
             : partyOn
               ? partyHost
                 ? "Play again brings everyone back to the room."
@@ -2121,7 +2152,7 @@ export function MatchApp({
                 ? "Waiting…"
                 : undefined
         }
-        rematchPending={rematchSent || hostSilent || hostGone || rivalLeft || (partyOn && !partyHost)}
+        rematchPending={rematchSent || hostSilent || hostGone || Boolean(rivalGone) || (partyOn && !partyHost)}
         onHome={quit}
         onNewOpponent={() => leaveTo("/duel")}
       />
@@ -3008,7 +3039,7 @@ export function MatchApp({
       {/* One notice at a time: the host's card stands aside while this page's
           own connection is failing (hostContact), and once the room has
           ended, reconnecting is no longer news. */}
-      {connectionNotice && !roomWord?.final && (
+      {connectionNotice && !hostWord?.final && (
         <p
           role="status"
           className={cn("absolute top-32 left-4 z-30 border border-border px-4 py-2 text-xs", mono ? "bg-bg" : "rounded-xl bg-bg/95")}
@@ -3016,9 +3047,22 @@ export function MatchApp({
           {connectionNotice}
         </p>
       )}
-      {roomWord && (
-        <div role="status" className={cn("host-silent", roomWord.final && "is-final")}>
-          <p>{roomWord.text}</p>
+      {/* The host waiting for a lost guest: play goes on under it, so it takes
+          no clicks, offers no one-tap Leave (Settings has Leave, with its
+          prompt), and steps aside for the reveal and its splash, which it
+          covered on a phone. */}
+      {lostGuest && (
+        <p
+          role="status"
+          className="rival-lost"
+          hidden={showingReveal || splashing || paused || whyShownAt > 0}
+        >
+          {lostTouchNotice(lostGuest.name)}
+        </p>
+      )}
+      {hostWord && (
+        <div role="status" className={cn("host-silent", hostWord.final && "is-final")}>
+          <p>{hostWord.text}</p>
           <button type="button" onClick={quit}>
             {partyOn ? "Leave party" : "Leave match"}
           </button>
