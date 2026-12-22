@@ -40,15 +40,18 @@
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <meta name="apple-mobile-web-app-title" content="ATLAS DUEL" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-    <!-- Link previews: %SITE_URL% is the production origin, filled in at build. -->
+    <!-- Link previews: %SITE_URL% is the production origin, filled in at build.
+         The pictures are drawn by scripts/build-link-preview.mjs; ?v= makes
+         chat apps fetch a new one. -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:title" content="ATLAS DUEL" />
     <meta property="og:description" content="Look around. Follow the clues. Find your place in the world. Play solo or challenge a friend in Atlas Duel." />
     <meta property="og:type" content="x:game" />
-    <meta property="og:image" content="%SITE_URL%/og.jpg" />
+    <meta property="og:image" content="%SITE_URL%/og.jpg?v=2" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="x:game:image" content="%SITE_URL%/x-banner.jpg" />
+    <meta property="og:image:alt" content="Atlas Duel: a beach photo beside a map with a line from Amsterdam to Cape Town" />
+    <meta property="x:game:image" content="%SITE_URL%/x-banner.jpg?v=2" />
     <meta property="x:game:image:width" content="1200" />
     <meta property="x:game:image:height" content="264" />
     <!-- The hero's first photo: a crop for phones, a 1280px copy or the full
