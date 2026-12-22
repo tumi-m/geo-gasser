@@ -161,3 +161,9 @@
   text-transform: uppercase;
   letter-spacing: 0.12em;
 }
+
+/* A tapped screen whose file is still on its way (navigation.ts). */
+.is-opening body::before {content:"";position:fixed;z-index:9999;top:env(safe-area-inset-top,0px);left:0;width:100%;height:4px;background:linear-gradient(90deg,transparent,var(--color-accent),transparent) 0 0/50% 100% no-repeat;animation:opening-bar 1.1s linear infinite;pointer-events:none}
+@keyframes opening-bar {from {background-position:-100% 0} to {background-position:200% 0}}
+.reduce-motion.is-opening body::before {animation:none;background:var(--color-accent)}
+@media (prefers-reduced-motion: reduce) {.is-opening body::before {animation:none;background:var(--color-accent)}}

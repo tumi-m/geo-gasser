@@ -56,7 +56,9 @@ const routes: RouteDef[] = [
  */
 function PartyRoute({ code }: { code: string }) {
   const [named, setNamed] = useState(() => loadSettings().namePrompted);
-  if (!named) return <PartyLobby invite={code} onJoin={() => setNamed(true)} />;
+  // The doorstep stays up until the room can take its place.
+  const join = () => void Promise.resolve(match.load()).catch(() => {}).then(() => setNamed(true));
+  if (!named) return <PartyLobby invite={code} onJoin={join} />;
   return <MatchApp key={`party-${code}`} mode="duel" roomCode={code} duelKind="online" party />;
 }
 

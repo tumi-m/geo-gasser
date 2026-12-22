@@ -63,17 +63,31 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: unknown 
   }
   render() {
     if (!this.state.error) return this.props.children;
-    const message =
-      this.state.error instanceof Error && this.state.error.message
+    // Each browser has its own words for a screen's file that did not arrive.
+    const offline =
+      this.state.error instanceof Error &&
+      /dynamically imported module|importing a module script|error loading/i.test(this.state.error.message);
+    const message = offline
+      ? "This screen didn't load. Check your connection, then try again."
+      : this.state.error instanceof Error && this.state.error.message
         ? this.state.error.message
         : "An unexpected error occurred. Try reloading the page.";
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
         <h1 className="font-display text-2xl">Something went wrong</h1>
         <p className="max-w-md text-sm break-words text-muted">{message}</p>
+        {offline && (
+          <button
+            type="button"
+            className="mt-2 h-11 rounded-[var(--radius-md)] bg-accent px-5 text-sm font-semibold text-accent-fg"
+            onClick={() => window.location.reload()}
+          >
+            Try again
+          </button>
+        )}
         <button
           type="button"
-          className="mt-2 h-11 rounded-[var(--radius-md)] bg-accent px-5 text-sm font-semibold text-accent-fg"
+          className={`h-11 rounded-[var(--radius-md)] px-5 text-sm font-semibold ${offline ? "text-fg underline" : "mt-2 bg-accent text-accent-fg"}`}
           onClick={() => window.location.assign("/")}
         >
           Back to the start

@@ -3359,3 +3359,11 @@ html:not(.theme-mono) .duel-lobby .lobby-title {text-shadow:0 2px 18px #04181d80
 /* Begun already finished, not removed: an animation taken away and given back starts over. */
 .from-shell .journey-copy .word-rise-clip > span {animation-delay:-2s!important}
 .from-shell .journey-image {transition:none}
+
+/* Icon buttons on a phone keep a finger's size when the browser's text is set
+   large: grown with it, they pushed Settings and Pause off the edge. */
+@media (max-width:600px) {
+  .hud-actions button[aria-label]:has(> svg:only-child),
+  .expedition-nav nav button[aria-label]:has(> svg:only-child),
+  .music-hud button[aria-label] {width:min(2.75rem,48px);height:min(2.75rem,48px);min-width:0;padding:0;flex-shrink:0}
+}

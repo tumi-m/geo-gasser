@@ -56,3 +56,5 @@ onto `main`.
 | first load, handover to the app | pass | photo, wordmark, headline and text at the same pixel at 320 to 1920 px; the headline does not enter twice |
 | first load, Mono home | improved | first picture 3.1 s before, 0.6 s after; same positions as the app at 320 to 1920 px, no layout shift |
 | opening a screen: warm, slow, failing twice, file gone | pass | home stays up until the match is ready, no blank frame; a missing file ends in a full page load |
+| bug check round 6: high contrast by link, slow tap, failed load, large text | fixed | each reproduced first, then rechecked in the browser; phone widths 360 and 390 px at 100, 150 and 200% text |
+| bug check round 6: online duel, three-player party, solo journeys, relay, 39,694 random matches | pass | no page errors; the duel recorded one win and one loss |

@@ -54,10 +54,16 @@ function reducedMotion() {
 export function navigate(to: string, opts: { replace?: boolean } = {}) {
   if (to === window.location.pathname + window.location.search && !opts.replace) return;
   const mine = ++trip;
+  opening(false);
   const loading = loadRoute(to.split(/[?#]/)[0]);
   if (loading) {
     const from = window.location.href;
-    const current = () => mine === trip && window.location.href === from;
+    const current = () => {
+      if (mine !== trip) return false;
+      opening(false);
+      return window.location.href === from;
+    };
+    opening(true);
     loading.then(
       () => current() && show(to, opts),
       // The file cannot be had: a full page load says so, or finds a new release.
@@ -66,6 +72,15 @@ export function navigate(to: string, opts: { replace?: boolean } = {}) {
     return;
   }
   show(to, opts);
+}
+
+let slow: ReturnType<typeof setTimeout> | undefined;
+/** A tap that has to wait for a file says so: a bar along the top (styles.css), unless it is quick. */
+function opening(on: boolean) {
+  clearTimeout(slow);
+  const { classList } = document.documentElement;
+  if (on) slow = setTimeout(() => classList.add("is-opening"), 200);
+  else classList.remove("is-opening");
 }
 
 function show(to: string, opts: { replace?: boolean }) {
