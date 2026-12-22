@@ -54,4 +54,5 @@ onto `main`.
 | round 5: dependencies | fail, fixed | 18 known vulnerabilities, now 0 |
 | first load, simulated slow phone | improved | first picture 4.1 s before, 0.8 s after (home and room link); no layout shift on home |
 | first load, handover to the app | pass | photo, wordmark, headline and text at the same pixel at 320 to 1920 px; the headline does not enter twice |
+| first load, Mono home | improved | first picture 3.1 s before, 0.6 s after; same positions as the app at 320 to 1920 px, no layout shift |
 | opening a screen: warm, slow, failing twice, file gone | pass | home stays up until the match is ready, no blank frame; a missing file ends in a full page load |

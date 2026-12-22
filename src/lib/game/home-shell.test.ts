@@ -21,4 +21,19 @@ describe("the opening drawn by index.html", () => {
     assert.ok(shell.includes(`srcset="${heroSrcSet(place)}" sizes="${HERO_SIZES}"`));
     assert.ok(shell.includes(place.ph.replaceAll(", ", ",")));
   });
+  it("wears Mono's own colours and face for a Mono player", () => {
+    const mono = read("src/themes/mono.css");
+    const hero = mono.match(/\.match-stage,\n\.journey-hero \{([\s\S]*?)\}/)?.[1] ?? "";
+    const look = shell.match(/\.shell\.is-mono\{(.*?)\}/)?.[1] ?? "";
+    const value = (css: string, name: string) =>
+      css.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].replaceAll(", ", ",");
+    for (const name of ["--color-bg", "--color-fg"]) {
+      assert.ok(value(hero, name), name);
+      assert.equal(value(look, name), value(hero, name));
+    }
+    for (const name of ["--color-accent", "--font-display"]) {
+      assert.ok(value(mono, name), name);
+      assert.equal(value(look, name), value(mono, name));
+    }
+  });
 });

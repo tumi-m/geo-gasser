@@ -84,9 +84,11 @@
          the wordmark and the headline, where HomeScreen will put them
          (home-shell.test.ts holds the two to the same words and photo; the
          sizes are those of .journey-hero and .journey-copy in classic.css).
-         The app replaces it. Classic only: Mono waits for its own colours. -->
+         The app replaces it. Mono is the same layout in the colours and
+         face mono.css gives .journey-hero. -->
     <template id="home-shell">
       <style>
+        .shell.is-mono{--color-bg:#000000;--color-fg:#ffffff;--color-accent:#ff5500;--font-display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans","Nimbus Sans",sans-serif;background:#000;font-family:var(--font-display)}
         .shell{--gut:max(5vw,20px,(100vw - 1440px)/2);position:relative;isolation:isolate;display:flex;align-items:center;min-height:min(860px,max(640px,92svh));padding-top:84px;box-sizing:border-box;overflow:hidden;color:var(--color-fg)}
         .shell-photo{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:65% center}
         .shell-ph{position:absolute;inset:0;z-index:-3;background:linear-gradient(180deg,#56708c 0%,#2f6474 46%,#8a7a5c 60%,#27351f 100%)}
@@ -107,7 +109,7 @@
           .shell-copy h1{font-size:clamp(50px,16.6vw,84px);margin-bottom:16px}
           .shell-copy p{font-size:16px}
         }
-        @media (max-width:370px){.shell-brand{font-size:17px;gap:6px}.shell-brand svg{width:21px}}
+        @media (max-width:370px){.shell.is-mono{min-height:743px}.shell-brand{font-size:17px;gap:6px}.shell-brand svg{width:21px}}
         @media (orientation:landscape) and (max-height:520px){
           .shell{align-items:flex-start;min-height:0;height:318px;padding-top:66px}
           .shell-brand{top:16px}
@@ -135,6 +137,7 @@
     <!-- Every other way in (a room link, /play) opens on the wordmark while
          its own files arrive. -->
     <template id="link-shell">
+      <style>.is-mono[role=status]{color:#000;--color-accent:#ff5500;--font-display:"Helvetica Neue",Helvetica,Arial,"Liberation Sans","Nimbus Sans",sans-serif;font-family:var(--font-display)}</style>
       <div role="status" style="min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:10px">
         <span style="font:900 30px/1 var(--font-display);letter-spacing:-.02em">ATLAS<b style="color:var(--color-accent);font-weight:inherit">DUEL</b></span>
         <span style="font-size:15px">Loading…</span>
@@ -145,10 +148,9 @@
         var root = document.getElementById("root");
         var mono = document.getElementById("boot-paint").textContent.indexOf("#fff") >= 0;
         var home = location.pathname === "/";
-        if (home && mono) return;
         root.appendChild(document.getElementById(home ? "home-shell" : "link-shell").content.cloneNode(true));
         if (home) document.documentElement.classList.add("from-shell");
-        else if (mono) root.firstElementChild.style.color = "#000";
+        if (mono) root.lastElementChild.classList.add("is-mono");
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

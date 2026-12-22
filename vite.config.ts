@@ -66,12 +66,14 @@ function matchPreload(): Plugin {
         const chunks = Object.values(bundle ?? {}).filter((c) => c.type === "chunk");
         const match = chunks.find((c) => c.facadeModuleId?.endsWith("/match-app.tsx"));
         if (!match) throw new Error("no match-app chunk to preload");
+        const mono = chunks.find((c) => c.facadeModuleId?.includes("/mono.css"));
+        if (!mono) throw new Error("no Mono stylesheet chunk to preload");
         const files = [match.fileName, ...match.imports].filter((file) => !html.includes(file));
         return [
           {
             tag: "script",
             injectTo: "head",
-            children: `if(/^\\/(play|streak|duel\\/.|party\\/.)/.test(location.pathname))${JSON.stringify(files)}.forEach(function(f){var l=document.createElement("link");l.rel="modulepreload";l.href="/"+f;document.head.appendChild(l)})`,
+            children: `(function(){function get(f){var l=document.createElement("link");l.rel="modulepreload";l.href="/"+f;document.head.appendChild(l)}if(document.getElementById("boot-paint").textContent.indexOf("#fff")>=0)get(${JSON.stringify(mono.fileName)});if(/^\\/(play|streak|duel\\/.|party\\/.)/.test(location.pathname))${JSON.stringify(files)}.forEach(get)})()`,
           },
         ];
       },
