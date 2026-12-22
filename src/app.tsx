@@ -1,35 +1,47 @@
 import { useEffect, useState } from "react";
-import { CareerPage } from "@/components/game/career-page";
-import { DuelLobby } from "@/components/game/duel-lobby";
 import { HomeScreen } from "@/components/game/home-screen";
-import { MatchApp } from "@/components/game/match-app";
 import { MusicPlayer } from "@/components/game/music-player";
-import { PartyLobby } from "@/components/game/party-lobby";
 import { loadSettings } from "@/lib/game";
+import { whenIdle } from "@/lib/map/warm";
 import { MusicProvider } from "@/lib/music/music-context";
-import { navigate, type RouteDef } from "@/lib/navigation";
+import { lazyPage } from "@/lib/lazy-page";
+import { navigate, setRoutes, type RouteDef } from "@/lib/navigation";
 import { Router } from "@/lib/router";
+
+// The first download is the home page alone. Everything else is a file of its
+// own, fetched while the player reads (App, below).
+const match = lazyPage(() => import("@/components/game/match-app").then((m) => m.MatchApp));
+const duelLobby = lazyPage(() => import("@/components/game/duel-lobby").then((m) => m.DuelLobby));
+const partyLobby = lazyPage<{ invite?: string; onJoin?: () => void }>(() => import("@/components/game/party-lobby").then((m) => m.PartyLobby));
+const career = lazyPage(() => import("@/components/game/career-page").then((m) => m.CareerPage));
+const MatchApp = match.Page;
+const DuelLobby = duelLobby.Page;
+const PartyLobby = partyLobby.Page;
+const CareerPage = career.Page;
 
 const routes: RouteDef[] = [
   { path: "/", component: HomeScreen },
-  { path: "/play", component: () => <MatchApp mode="solo" />, title: "Solo" },
-  { path: "/streak", component: () => <MatchApp mode="solo" streak />, title: "Country Streak" },
-  { path: "/duel", component: DuelLobby, title: "Duel" },
-  { path: "/career", component: CareerPage, title: "Career" },
-  { path: "/duel/bot", component: () => <MatchApp mode="duel" duelKind="bot" />, title: "Duel vs Grok" },
+  { path: "/play", component: () => <MatchApp mode="solo" />, title: "Solo", load: match.load },
+  { path: "/streak", component: () => <MatchApp mode="solo" streak />, title: "Country Streak", load: match.load },
+  { path: "/duel", component: () => <DuelLobby />, title: "Duel", load: duelLobby.load },
+  { path: "/career", component: () => <CareerPage />, title: "Career", load: career.load },
+  { path: "/duel/bot", component: () => <MatchApp mode="duel" duelKind="bot" />, title: "Duel vs Grok", load: match.load },
   {
     path: "/duel/hotseat",
     component: () => <MatchApp mode="duel" duelKind="hotseat" />,
     title: "Pass and play",
+    load: match.load,
   },
-  { path: "/party", component: () => <PartyLobby />, title: "Party" },
+  { path: "/party", component: () => <PartyLobby />, title: "Party", load: partyLobby.load },
   {
     path: "/party/:code",
+    load: () => (loadSettings().namePrompted ? match : partyLobby).load(),
     title: (params) => `Party ${params.code.toUpperCase()}`,
     component: ({ params }) => <PartyRoute code={params.code.toUpperCase()} />,
   },
   {
     path: "/duel/:code",
+    load: match.load,
     title: (params) => `Room ${params.code.toUpperCase()}`,
     component: ({ params }) => {
       const code = params.code.toUpperCase();
@@ -48,6 +60,8 @@ function PartyRoute({ code }: { code: string }) {
   return <MatchApp key={`party-${code}`} mode="duel" roomCode={code} duelKind="online" party />;
 }
 
+setRoutes(routes);
+
 /** Unknown paths go home rather than to a dead end. */
 function NotFound() {
   useEffect(() => navigate("/", { replace: true }), []);
@@ -55,6 +69,13 @@ function NotFound() {
 }
 
 export function App() {
+  // The other screens arrive once this one has settled, the match first.
+  // Data-saver connections fetch each on the tap that needs it.
+  useEffect(() => whenIdle(() => {
+    void match.load()?.catch(() => {}).then(() => {
+      for (const page of [duelLobby, partyLobby, career]) page.load()?.catch(() => {});
+    });
+  }), []);
   // The music player sits beside the screens, not inside one: screens and
   // match phases swap whole trees, and the music must survive all of them.
   return (

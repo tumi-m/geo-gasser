@@ -340,6 +340,12 @@ Rules this repo has already paid for:
 - **A first poll is not news.** Mail kept for a page that has gone can describe
   a match that has ended. A fresh page skips snapshots a few seconds old and
   asks the host for the room as it is now.
+- **The first download is the home page alone.** Other screens are `lazyPage`s
+  in app.tsx, and a route that has one names its `load`, so `navigate` can wait
+  for it. A static import of a match file from the home page undoes that.
+- **index.html draws the hero before the app does.** Move or reword the hero in
+  home-screen.tsx or classic.css and `#home-shell` must follow, or it jumps.
+  home-shell.test.ts checks the words and the photo, not the positions.
 - **`null <= 5` is true.** A missed round's distance is Infinity on the host and
   null once it has crossed the wire as JSON. Check it is a number before
   comparing it.

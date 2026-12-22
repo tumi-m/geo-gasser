@@ -33,7 +33,6 @@ import {
   ZA_BOUNDS,
   ZoomGate,
 } from "@/lib/map/layers";
-import "leaflet/dist/leaflet.css";
 import { useTheme } from "@/lib/theme";
 
 /**

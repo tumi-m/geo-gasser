@@ -119,7 +119,11 @@ export function HomeScreen() {
   const allSolved = destinations.every((_, i) => picks[i] !== undefined);
   const upNext = nextUnsolved(picks, destination, destinations.length);
   // Photos fade in once they have arrived; until then the hero shows their colours.
-  const [arrived, setArrived] = useState<Record<number, true>>({});
+  // The first may be on screen already, drawn by index.html.
+  const [arrived, setArrived] = useState<Record<number, true>>((): Record<number, true> => {
+    const shown = document.querySelector<HTMLImageElement>(".shell-photo");
+    return shown?.complete && shown.naturalWidth > 0 ? { 0: true } : {};
+  });
   const markArrived = useCallback(
     (i: number) => setArrived((m) => (m[i] ? m : { ...m, [i]: true })),
     [],

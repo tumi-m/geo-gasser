@@ -1,4 +1,4 @@
-import { Component, useEffect, useRef, type ComponentType, type ErrorInfo, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useRef, type ComponentType, type ErrorInfo, type ReactNode } from "react";
 import { matchPath, usePathname, type Params, type RouteDef } from "./navigation";
 
 // The name in index.html, read once: every screen's title ends with it.
@@ -46,7 +46,9 @@ export function Router({ routes, fallback }: { routes: RouteDef[]; fallback: Com
   const Page = match.route.component;
   return (
     <ErrorBoundary key={match.route.path}>
-      <Page params={match.params} />
+      <Suspense fallback={<main className="min-h-dvh bg-bg" aria-busy="true" />}>
+        <Page params={match.params} />
+      </Suspense>
     </ErrorBoundary>
   );
 }

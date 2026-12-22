@@ -3352,3 +3352,10 @@ html:not(.theme-mono) .duel-lobby .lobby-title {text-shadow:0 2px 18px #04181d80
 @media (orientation: portrait) and (min-width: 641px) and (max-width: 1023px) {
   .scene-hint {position:absolute;left:12px;right:auto;bottom:80px;max-width:calc(50% - 24px);margin:0}
 }
+
+/* The first download draws the photo and headline from index.html, before the
+   app: when the app takes over they are already there, so they do not enter
+   again. main.tsx takes the class off once the page has settled. */
+/* Begun already finished, not removed: an animation taken away and given back starts over. */
+.from-shell .journey-copy .word-rise-clip > span {animation-delay:-2s!important}
+.from-shell .journey-image {transition:none}

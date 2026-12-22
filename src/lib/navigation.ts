@@ -13,7 +13,21 @@ export interface RouteDef {
   component: ComponentType<{ params: Params }>;
   /** The tab title before the app name; none for the home screen. */
   title?: string | ((params: Params) => string);
+  /** Fetches the screen's file; null when it is already here (lazy-page.tsx). */
+  load?: () => Promise<unknown> | null;
 }
+
+let routeTable: readonly RouteDef[] = [];
+/** The router's list, so `navigate` can have a screen's file in hand first. */
+export function setRoutes(routes: readonly RouteDef[]) {
+  routeTable = routes;
+}
+/** Fetches the file behind a path; null when there is nothing to wait for. */
+export function loadRoute(path: string): Promise<unknown> | null {
+  return routeTable.find((route) => matchPath(route.path, path))?.load?.() ?? null;
+}
+/** Counts navigations: a tap made while a file loads wins over the one before. */
+let trip = 0;
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
@@ -39,6 +53,22 @@ function reducedMotion() {
 /** Go to an in-app path. Screens swap with a short cross-fade where supported. */
 export function navigate(to: string, opts: { replace?: boolean } = {}) {
   if (to === window.location.pathname + window.location.search && !opts.replace) return;
+  const mine = ++trip;
+  const loading = loadRoute(to.split(/[?#]/)[0]);
+  if (loading) {
+    const from = window.location.href;
+    const current = () => mine === trip && window.location.href === from;
+    loading.then(
+      () => current() && show(to, opts),
+      // The file cannot be had: a full page load says so, or finds a new release.
+      () => current() && window.location.assign(to),
+    );
+    return;
+  }
+  show(to, opts);
+}
+
+function show(to: string, opts: { replace?: boolean }) {
   const go = () => {
     if (opts.replace) window.history.replaceState(null, "", to);
     else window.history.pushState(null, "", to);
