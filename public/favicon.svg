@@ -1,12 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#09090b"/>
-  <clipPath id="globe">
-    <circle cx="16" cy="16" r="10"/>
-  </clipPath>
-  <g clip-path="url(#globe)">
-    <rect x="6" y="6" width="10" height="20" fill="#c45c2a"/>
-    <rect x="16" y="6" width="10" height="20" fill="#3d8f6e"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#08262e"/>
+  <g transform="translate(3.20 3.20) scale(2.4000)">
+    <circle cx="12" cy="12" r="10" fill="none" stroke="#fbf3df" stroke-width="2.2"/>
+    <path d="M17.2 6.8 14.1 14.1 9.9 9.9Z" fill="#ff6a1f"/>
+    <path d="M6.8 17.2 9.9 9.9 14.1 14.1Z" fill="#fbf3df"/>
   </g>
-  <circle cx="16" cy="16" r="10" fill="none" stroke="#d5d8de" stroke-width="1.35"/>
-  <line x1="16" y1="6" x2="16" y2="26" stroke="#f4f4f0" stroke-width="1.25"/>
 </svg>
